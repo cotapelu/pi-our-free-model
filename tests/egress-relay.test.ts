@@ -168,7 +168,7 @@ check("a repeated header is joined the way the wire carries it", () => {
 
 check("the only official free lane may take the Bun transport", async () => {
   const { isOfficialFreeLane } =
-    await import("../../dist/packages/gateway/egress.js");
+    await import("../dist/packages/gateway/egress.js");
   assert.equal(
     isOfficialFreeLane("https://opencode.ai/inference/v1/models"),
     true,
@@ -299,7 +299,7 @@ check(
   "findBunExecutable resolves rather than throwing when Bun is absent",
   async () => {
     const { findBunExecutable } =
-      await import("../../dist/packages/gateway/egress.js");
+      await import("../dist/packages/gateway/egress.js");
     const found = findBunExecutable();
     assert.ok(found === undefined || typeof found === "string");
   },

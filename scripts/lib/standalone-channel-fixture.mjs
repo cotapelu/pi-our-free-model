@@ -7,7 +7,7 @@
  */
 
 /** 仅测试进程通过 --import 装载：真实渠道请求重定向至本机替身。 */
-import { lane } from "../../dist/eac.js";
+import { lane } from "../../dist/packages/core/eac.js";
 
 const original = globalThis.fetch;
 const fixture = process.env.OFM_TEST_UPSTREAM;

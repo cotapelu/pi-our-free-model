@@ -1,163 +1,154 @@
 #!/usr/bin/env node
 /**
- * Fix import paths in tests/ to match new build output structure.
+ * Sửa import trỏ vào `dist/` cho đúng layout hiện tại: `packages/` + `apps/`.
  *
- * Old: ../../dist/core/upstream.js
- * New: ../../dist/packages/core/upstream.js
+ * Ba lỗi mà script này lo:
+ *
+ *   1. **Sai độ sâu.** Bản port cũ để test ở `pi-extension/` nên import viết
+ *      `../../dist/…` (hai cấp lên). Test giờ ở `tests/`, chỉ cần một cấp:
+ *      `../../dist/…` từ `tests/` rơi vào `/home/quangtynu/Qcoder/dist/` — ngoài
+ *      repo — và module-not-found.
+ *   2. **Sai đường dẫn sau `dist/`.** Bản gốc là repo phẳng (`dist/core/…`,
+ *      `dist/index.js`); bản port dồn vào `dist/packages/core/…`, `dist/apps/…`.
+ *   3. **Import động** (`await import("../../dist/…")`) dính cả hai lỗi trên và
+ *      chỉ lộ ra lúc chạy đúng nhánh test.
+ *
+ * Cách làm: với mỗi import dạng `(../)+dist/<rest>`, phân giải ra đường dẫn tuyệt
+ * đối. Nếu file **tồn tại** thì giữ nguyên. Nếu không, đi tìm ứng viên trong
+ * `dist/` bằng tên file (và một vài đích đã biết), rồi ghi lại specifier với
+ * đúng độ sâu tính từ thư mục đang chứa file import.
+ *
+ * Chạy:  node scripts/fix-test-imports.mjs [--check]
+ *        --check: chỉ báo, không ghi (dùng cho CI).
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
-const TESTS_DIR = path.join(ROOT, "tests");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(here, "..");
+const DIST = path.join(ROOT, "dist");
+const checkOnly = process.argv.includes("--check");
 
-// Map from what comes after "../../dist/" to what it should be after "../../dist/"
-// Sorted by length descending so more specific paths are replaced first
-const PATH_MAP = [
-  // Direct files at packages/core/ (most specific first)
-  ["core/upstream.js", "packages/core/upstream.js"],
-  ["core/catalog.js", "packages/core/catalog.js"],
-  ["core/catalog-rows.js", "packages/core/catalog-rows.js"],
-  ["core/completion.js", "packages/core/completion.js"],
-  ["core/runtime.js", "packages/core/runtime.js"],
-  ["core/stats.js", "packages/core/stats.js"],
-  ["core/adapter.js", "packages/core/adapter.js"],
-  ["core/combos.js", "packages/core/combos.js"],
-  ["core/disclaimer.js", "packages/core/disclaimer.js"],
-  ["core/effort.js", "packages/core/effort.js"],
-  ["core/engine-payload.js", "packages/core/engine-payload.js"],
-  ["core/extensions.js", "packages/core/extensions.js"],
-  ["core/failure.js", "packages/core/failure.js"],
-  ["core/feed.js", "packages/core/feed.js"],
-  ["core/fingerprint.js", "packages/core/fingerprint.js"],
-  ["core/kilo.js", "packages/core/kilo.js"],
-  ["core/lane.js", "packages/core/lane.js"],
-  ["core/magpie-engine.js", "packages/core/magpie-engine.js"],
-  ["core/magpie-models.js", "packages/core/magpie-models.js"],
-  ["core/magpie-policy.js", "packages/core/magpie-policy.js"],
-  ["core/messages.js", "packages/core/messages.js"],
-  ["core/open-external.js", "packages/core/open-external.js"],
-  ["core/picks.js", "packages/core/picks.js"],
-  ["core/plugins.js", "packages/core/plugins.js"],
-  ["core/push.js", "packages/core/push.js"],
-  ["core/reload.js", "packages/core/reload.js"],
-  ["core/saver-store.js", "packages/core/saver-store.js"],
-  ["core/sponsor.js", "packages/core/sponsor.js"],
-  ["core/stream.js", "packages/core/stream.js"],
-  ["core/subscription-adapter.js", "packages/core/subscription-adapter.js"],
-  ["core/subscriptions.js", "packages/core/subscriptions.js"],
-  ["core/transport.js", "packages/core/transport.js"],
-  ["core/trust.js", "packages/core/trust.js"],
-  ["core/updater.js", "packages/core/updater.js"],
-  ["core/vault-anchor.js", "packages/core/vault-anchor.js"],
-  ["core/vault-data.js", "packages/core/vault-data.js"],
-  ["core/vault.js", "packages/core/vault.js"],
+/** Đích đã biết khi tên file không đủ để suy ra (gốc phẳng → bản port dồn cụm). */
+const KNOWN = {
+  "index.js": "apps/extension/main.js",
+  "adapter.js": "packages/core/adapter.js",
+  "kilo.js": "packages/core/kilo.js",
+  "opencode.js": "packages/core/opencode.js",
+  "eac.js": "packages/core/eac.js",
+  "catalog.js": "packages/core/catalog.js",
+  "upstream.js": "packages/core/upstream.js",
+  "providers/index.js": "packages/provider/index.js",
+  "providers/registry.json": "packages/provider/registry.json",
+};
 
-  // Directory prefixes
-  ["catalog.js", "packages/core/catalog.js"],
-  ["core/", "packages/core/"],
-  ["worker/", "packages/worker/"],
-  ["gateway/", "packages/gateway/"],
-  ["eac.js", "packages/core/eac.js"],
-  ["eac-lane.js", "packages/core/eac-lane.js"],
-  ["chan-relay.js", "packages/core/chan-relay.js"],
-  ["picks.js", "packages/core/picks.js"],
-  ["effort.js", "packages/core/effort.js"],
-  ["eac-login.js", "packages/core/eac-login.js"],
-  ["magpie-policy.js", "packages/core/magpie-policy.js"],
-  ["magpie-models.js", "packages/core/magpie-models.js"],
-  ["reload.js", "packages/core/reload.js"],
-  ["magpie-engine.js", "packages/core/magpie-engine.js"],
-  ["push.js", "packages/core/push.js"],
-  ["updater.js", "packages/core/updater.js"],
-  ["transport.js", "packages/core/transport.js"],
-  ["o2a/", "packages/core/o2a/"],
-  ["token-saver/", "packages/core/token-saver/"],
-  ["providers/", "packages/core/providers/"],
-  ["attribution.js", "packages/core/attribution.js"],
-  ["worker/auth-github.js", "packages/worker/auth-github.js"],
-  ["packages/core/providers/index.js", "packages/core/providers.js"],
-  ["adapter.js", "packages/core/adapter.js"],
-  ["combos.js", "packages/core/combos.js"],
-  ["disclaimer.js", "packages/core/disclaimer.js"],
-  ["extensions.js", "packages/core/extensions.js"],
-  ["plugins.js", "packages/core/plugins.js"],
-  ["subscriptions.js", "packages/core/subscriptions.js"],
-  ["subscription-adapter.js", "packages/core/subscription-adapter.js"],
-  ["eac-user.js", "packages/core/eac-user.js"],
-  ["messages.js", "packages/core/messages.js"],
-  ["fingerprint.js", "packages/core/fingerprint.js"],
-  ["upstream.js", "packages/core/upstream.js"],
-  ["vault-anchor.js", "packages/core/vault-anchor.js"],
-  ["vault-data.js", "packages/core/vault-data.js"],
-  ["vault.js", "packages/core/vault.js"],
-  ["chain-store.js", "packages/core/chain-store.js"],
-  ["chains.js", "packages/core/chains.js"],
-  ["engine-payload.js", "packages/core/engine-payload.js"],
-  ["saver-store.js", "packages/core/saver-store.js"],
-  ["failure.js", "packages/core/failure.js"],
-  ["trust.js", "packages/core/trust.js"],
-  ["feed.js", "packages/core/feed.js"],
-  ["open-external.js", "packages/core/open-external.js"],
-  ["sponsor.js", "packages/core/sponsor.js"],
-  ["aggregate.js", "packages/core/aggregate.js"],
-  ["stream.js", "packages/core/stream.js"],
-  ["client/sanitizer.js", "packages/console/sanitizer.js"],
+/** Mọi file trong dist/, gom theo tên file. */
+function distIndex() {
+  const byName = new Map();
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (!byName.has(entry.name)) byName.set(entry.name, full);
+    }
+  };
+  if (fs.existsSync(DIST)) walk(DIST);
+  return byName;
+}
+const DIST_BY_NAME = distIndex();
 
-  // standalone (already correct)
-  ["packages/standalone/", "packages/standalone/"],
-];
+/** Mọi import trỏ vào dist trong một đoạn văn bản. */
+function distImports(text) {
+  const out = [];
+  // from "…/dist/x.js"  |  import("…/dist/x.js")  |  new URL("…/dist/x.js", …)
+  const re = /(["'`])((?:\.\.\/)+dist\/[^'"`\n]+)\1/g;
+  for (const match of text.matchAll(re)) {
+    const spec = match[2];
+    // ví dụ trong comment (`../../dist/…`) không phải import thật
+    if (spec.includes("…")) continue;
+    out.push({ full: match[0], spec });
+  }
+  return out;
+}
+
+/**
+ * Đường dẫn tương ứng trong dist/ cho `rest` (phần sau `dist/`), hoặc null.
+ *
+ * Thử lần lượt: đúng như cũ → đích đã biết → cùng cụm `packages/<area>/` →
+ * cùng tên file duy nhất trong dist/.
+ */
+function resolveRest(rest) {
+  if (fs.existsSync(path.join(DIST, rest))) return rest;
+  if (rest in KNOWN) return KNOWN[rest];
+  for (const area of ["core", "gateway", "worker", "provider", "shared", "standalone", "console"]) {
+    const candidate = path.join("packages", area, rest);
+    if (fs.existsSync(path.join(DIST, candidate))) return candidate;
+  }
+  const base = path.basename(rest);
+  const hit = DIST_BY_NAME.get(base);
+  if (hit) return path.relative(DIST, hit).split(path.sep).join("/");
+  return null;
+}
+
+/** Specifier tương đối từ `fromDir` tới `dist/<rest>`. */
+function specFrom(fromDir, rest) {
+  let rel = path.relative(fromDir, path.join(DIST, rest)).split(path.sep).join("/");
+  if (!rel.startsWith(".")) rel = `./${rel}`;
+  return rel;
+}
 
 function fixFile(filePath) {
-  const content = fs.readFileSync(filePath, "utf8");
-  let newContent = content;
-  let changed = false;
-
-  for (const [oldPath, newPath] of PATH_MAP) {
-    const fullOld = `../../dist/${oldPath}`;
-    const fullNew = `../../dist/${newPath}`;
-    if (newContent.includes(fullOld)) {
-      newContent = newContent.split(fullOld).join(fullNew);
-      changed = true;
+  const text = fs.readFileSync(filePath, "utf8");
+  const fromDir = path.dirname(filePath);
+  let out = text;
+  const fixes = [];
+  for (const { full, spec } of distImports(text)) {
+    const rest = spec.replace(/^(?:\.\.\/)+dist\//, "");
+    const resolved = resolveRest(rest);
+    if (resolved === null) {
+      fixes.push([full, null, `không tìm thấy dist/${rest}`]);
+      continue;
     }
+    const want = specFrom(fromDir, resolved);
+    if (want === spec) continue;
+    out = out.split(full).join(full.replace(spec, want));
+    fixes.push([spec, want, ""]);
   }
-
-  if (changed) {
-    fs.writeFileSync(filePath, newContent);
-    console.log(`Fixed: ${path.relative(ROOT, filePath)}`);
-  }
-  return changed;
+  if (fixes.length === 0) return { changed: false, fixes };
+  if (!checkOnly) fs.writeFileSync(filePath, out);
+  return { changed: true, fixes };
 }
 
-function walkDir(dir) {
-  const files = [];
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
+function walkDir(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...walkDir(fullPath));
-    } else if (
-      entry.name.endsWith(".ts") ||
-      entry.name.endsWith(".mjs") ||
-      entry.name.endsWith(".js")
-    ) {
-      files.push(fullPath);
+      if (entry.name === "node_modules") continue;
+      walkDir(full, out);
+    } else if (/\.(ts|tsx|mjs|js)$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+const SCAN = ["tests", "scripts", "apps", "packages"].map((d) => path.join(ROOT, d));
+let changed = 0;
+const unresolved = [];
+for (const dir of SCAN) {
+  for (const file of walkDir(dir)) {
+    const result = fixFile(file);
+    if (result.changed) {
+      changed += 1;
+      console.log(`${checkOnly ? "CẦN SỬA" : "Fixed:"} ${path.relative(ROOT, file)}`);
+      for (const [from, to, why] of result.fixes) {
+        if (to === null) {
+          console.log(`    ! ${from} — ${why}`);
+          unresolved.push([path.relative(ROOT, file), from]);
+        } else console.log(`    ${from}  →  ${to}`);
+      }
     }
   }
-  return files;
 }
-
-function main() {
-  console.log("Fixing test import paths...\n");
-  const files = walkDir(TESTS_DIR);
-  let changed = 0;
-  for (const file of files) {
-    if (fixFile(file)) changed++;
-  }
-  console.log(`\nFixed ${changed} file(s).`);
-}
-
-main();
+console.log(`\n${changed} file cần sửa${unresolved.length ? `, ${unresolved.length} import không phân giải được` : ""}.`);
+if (unresolved.length > 0) process.exitCode = 1;

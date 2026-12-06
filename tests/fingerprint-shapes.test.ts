@@ -170,7 +170,7 @@ check(
   "a caller tool already carrying the official definition is left alone",
   async () => {
     const { officialToolDefinition } =
-      await import("../../dist/packages/core/o2a/official-tools.js");
+      await import("../dist/packages/core/o2a/official-tools.js");
     const definition = officialToolDefinition("read");
     const gate = {
       type: "function",

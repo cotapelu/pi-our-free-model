@@ -53,6 +53,10 @@ const ASSETS = [
   ],
   ["vendor/channel-pack/LICENSE", "dist/vendor/channel-pack/LICENSE"],
   ["vendor/channel-pack/NOTICE.md", "dist/vendor/channel-pack/NOTICE.md"],
+  // The vendored channel pack's own bundle: `scripts/lib/standalone-isolation-loader.mjs`
+  // forbids the standalone from resolving it by absolute URL, so it has to be
+  // present in `dist/` for that guard to guard anything at all.
+  ["vendor/channel-pack/pack.js", "dist/vendor/channel-pack/pack.js"],
   [
     "packages/standalone/channels/business.mjs",
     "dist/packages/standalone/channels/business.mjs",

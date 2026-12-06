@@ -28,7 +28,7 @@ import {
   signManifest,
   verifyManifestSignature,
   PINNED_MANIFEST_PUBLIC_KEY,
-} from "../dist/updater.js";
+} from "../dist/packages/core/updater.js";
 import { publishedBytes } from "./lib/published-bytes.mjs";
 
 const SHA = /^[0-9a-f]{40}$/;

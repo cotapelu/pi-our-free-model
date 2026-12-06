@@ -21,7 +21,7 @@ import {
   mintSessionId,
   sessionFor,
   gatewayHeaders,
-} from "../dist/fingerprint.js";
+} from "../dist/packages/core/fingerprint.js";
 import {
   KILO_BASE,
   OPENECODE_BASE,
@@ -30,7 +30,7 @@ import {
   isOpencodeFreeId,
   kiloEffortMap,
   safeId,
-} from "../dist/catalog.js";
+} from "../dist/packages/core/catalog.js";
 
 const failures = [];
 const notes = [];

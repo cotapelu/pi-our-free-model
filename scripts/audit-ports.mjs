@@ -6,16 +6,22 @@
  *
  *   1. **File**      — mỗi file code của `./dsh-our-free-model/` có bản port trên đĩa.
  *   2. **Export**    — mỗi export symbol của bản gốc có tên xuất hiện ở đâu đó
- *                      trong `pi-extension/`.
+ *                      trong bản port (`packages/` + `apps/` + `tests/` + `scripts/`).
  *   3. **Definition** — mỗi `function` / `class` / `method` của bản gốc có mặt
- *                      trong **đúng file port tương ứng** (không chỉ ở dâu đó).
+ *                      trong **cụm file port tương ứng** (không chỉ ở đâu đó).
  *
  * So sánh "đã được xử lý" ở đâu: script này chỉ trả lời "có tên đó không", nên
  * một hàm bị đổi hành vi vẫn qua được. Nó tồn tại để loại trừ lớp nhiễu lớn nhất
  * (file chưa có / symbol chưa có / định nghĩa bị xoá) để người review đọc đúng
  * chỗ còn nghi.
  *
- * Chạy:  node scripts/audit-ports.mjs [--verbose]
+ * Chạy:  node scripts/audit-ports.mjs [--verbose] [--json <path>]
+ *        DSH_DIR=/đường/dẫn/tới/bản-gốc để đọc nguồn từ chỗ khác.
+ *
+ * Lịch sử: bản đầu của script soi `pi-extension/` — thư mục đó đã bị xóa khi
+ * source chuyển sang `packages/` + `apps/`, nên script crash `ENOENT` và số
+ * liệu trong `docs/TODO.md` §0 là số của lần chạy *trước* khi đổi kiến trúc.
+ * Bản này soi đúng cây hiện tại.
  *
  * @module scripts/audit-ports.js
  */
@@ -27,8 +33,10 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const source = process.env.DSH_DIR ?? path.join(root, "dsh-our-free-model");
-const target = path.join(root, "pi-extension");
 const verbose = process.argv.includes("--verbose");
+const jsonOut = process.argv.includes("--json")
+  ? process.argv[process.argv.indexOf("--json") + 1]
+  : null;
 
 /** Directories the upstream keeps that are not code (docs, build outputs). */
 const SOURCE_SKIP_DIRS = new Set([
@@ -42,87 +50,146 @@ const SOURCE_SKIP_DIRS = new Set([
   ".turbo",
   "coverage",
 ]);
-/** Directories in the port that are build outputs. */
-const TARGET_SKIP_DIRS = new Set(["node_modules", "dist", "web", ".git"]);
+/** Directories in the port that are build outputs or a copy of the upstream. */
+const TARGET_SKIP_DIRS = new Set([
+  "node_modules",
+  "dist",
+  ".git",
+  "web",
+  "dsh-our-free-model",
+  ".trae-html-share-packages",
+  "_audit",
+  ".verify",
+  ".aoci",
+]);
 
 /**
  * Where a source file's port lives, when the convention does not hold.
  *
- * `null` means "deliberately not ported" — the reason is the value.
+ * Value là **mảng** vì một file nguồn có thể được dồn vào một cụm module của
+ * bản port (lượt 3 phải soi cả cụm). `null` (giá trị, không phải mảng rỗng) nghĩa
+ * là "cố ý không port" — lý do nằm trong comment cạnh đó.
  */
-const EXPLICIT = {
-  // ── giữ nguyên đường dẫn ──
-  "worker/dashboard.html": "worker/dashboard.html",
-  "worker/entry.js": "worker/entry.js",
-  "worker/wrangler.toml": "worker/wrangler.toml",
-  "src/o2a/assets/opencode_tools.json": "o2a/assets/opencode_tools.json",
-  "src/o2a/assets/opencode_prompt_v2.txt": "o2a/assets/opencode_prompt_v2.txt",
-  "src/o2a/SYNC.md": "o2a/SYNC.md",
-  "src/providers/registry.json": "providers/registry.json",
-  "src/sponsor.css": "client/sponsor.css",
-  "icon.svg": "icon.svg",
+const NOT_PORTED = null;
 
-  // ── đổi tên / dồn cụm ──
-  "adapter/kernel.js": "adapter.ts",
-  "adapter/dsh-llm.d.ts": "packages/standalone/frontend/types.ts",
-  "cordis.patch.yml": null,
-  "PACKAGING.md": null,
-  "README_EN.md": null,
-  "client.js": "client",
-  "index.js": "index.ts",
-  "src/token-saver.js": "token-saver/index.ts",
-  "src/token-saver/index.js": "token-saver/index.ts",
-  "src/token-saver/rtk/index.js": "token-saver/rtk-index.ts",
-  "src/route/classify.js": "gateway/classify.ts",
-  "src/bun-fetch.js": "loopback-fetch.ts",
-  "src/eac-login.js": "eac-login.ts",
-  "src/subscriptions.js": "subscriptions.ts",
-  "src/adapter.js": "adapter.ts",
-  "src/feed.js": "feed.ts",
-  "src/http.js": "gateway/forward-server.ts",
-  "src/forward.js": "gateway/forward-server.ts",
-  "src/core.js": "core/runtime.ts",
+const OVERRIDE = {
+  // ── gốc của bản gốc ──
+  "client.js": ["packages/console"],
+  "index.js": ["packages/provider/index.ts"],
+  "package.json": ["package.json"],
+  "tsconfig.json": ["tsconfig.json"],
+  "icon.svg": ["icon.svg"],
+  // docs/license: bản port viết lại bằng tài liệu riêng (README.vi.md, LICENSE,
+  // docs/TODO.md…) — không copy nguyên, nhưng cũng không được coi là "xong".
+  "README.md": NOT_PORTED,
+  "README_EN.md": NOT_PORTED,
+  "PACKAGING.md": NOT_PORTED,
+  LICENSE: NOT_PORTED,
+  "package-lock.json": NOT_PORTED,
+  "cordis.patch.yml": NOT_PORTED, // bản vá cho host cordis; bản port không có host
 
-  // ── worker/ đã dồn ──
-  "worker/gateway-node.mjs": "worker/node-host.ts",
-  "worker/verify-deployment.mjs": "worker/verify.ts",
-  "worker/auth-github.mjs": "worker/auth-github.ts",
+  // ── seam vào host ──
+  "adapter/kernel.js": ["packages/core/attribution.ts"],
+  "adapter/dsh-llm.d.ts": ["packages/standalone/frontend/types.ts"],
 
-  // ── docs của bản gốc: bản port đã viết lại, không giữ nguyên ──
-  "README.md": null,
-  "README_EN.md": null,
-  "PACKAGING.md": null,
-  LICENSE: null,
-  "package-lock.json": null,
+  // ── src/ dồn vào packages/ ──
+  "src/adapter.js": ["packages/core/adapter.ts"],
+  "src/http.js": ["packages/gateway/server.ts"],
+  "src/forward.js": ["packages/gateway/forward-server.ts"],
+  "src/core.js": ["packages/core/runtime.ts"],
+  "src/stream.js": ["packages/core/stream.ts"],
+  "src/messages.js": ["packages/core/messages.ts"],
+  "src/kilo.js": ["packages/core/kilo.ts"],
+  "src/upstream.js": ["packages/core/upstream.ts"],
+  "src/sponsor.js": ["packages/core/sponsor.ts"],
+  "src/subscriptions.js": ["packages/core/subscriptions.ts"],
+  "src/subscription-adapter.js": ["packages/core/subscription-adapter.ts"],
+  "src/subscription-completion.js": ["packages/core/subscription-completion.ts"],
+  "src/catalog.js": ["packages/core/catalog.ts"],
+  "src/aggregate.js": ["packages/core/aggregate.ts"],
+  "src/channel.js": ["packages/core/channel.ts"],
+  "src/chan-relay.js": ["packages/core/chan-relay.ts"],
+  "src/combos.js": ["packages/core/combos.ts"],
+  "src/eac.js": ["packages/core/eac.ts"],
+  "src/eac-login.js": ["packages/core/eac-login.ts"],
+  "src/eac-user.js": ["packages/core/eac-user.ts"],
+  "src/effort.js": ["packages/core/effort.ts"],
+  "src/egress.js": ["packages/gateway/egress.ts", "packages/core/egress-probe.ts"],
+  "src/magpie-engine.js": ["packages/core/magpie-engine.ts"],
+  "src/magpie-models.js": ["packages/core/magpie-models.ts"],
+  "src/magpie-policy.js": ["packages/core/magpie-policy.ts"],
+  "src/engine-payload.js": ["packages/core/engine-payload.ts"],
+  "src/open-external.js": ["packages/core/open-external.ts"],
+  "src/picks.js": ["packages/core/picks.ts"],
+  "src/plugins.js": ["packages/core/plugins.ts"],
+  "src/extensions.js": ["packages/core/extensions.ts"],
+  "src/disclaimer.js": ["packages/core/disclaimer.ts"],
+  "src/probe.js": ["packages/gateway/probe.ts"],
+  "src/recovery.js": ["packages/gateway/recovery.ts"],
+  "src/local-optimize.js": ["packages/gateway/optimize.ts"],
+  "src/store.js": ["packages/gateway/store.ts"],
+  "src/anthropic.js": ["packages/gateway/anthropic.ts"],
+  "src/gemini.js": ["packages/gateway/gemini.ts"],
+  "src/feed.js": ["packages/core/feed.ts"],
+  "src/reload.js": ["packages/core/reload.ts"],
+  "src/route/classify.js": ["packages/gateway/classify.ts"],
+  "src/semver.js": ["packages/core/semver.ts"],
+  "src/trust.js": ["packages/core/trust.ts"],
+  "src/updater.js": ["packages/core/updater.ts"],
+  "src/vault.js": ["packages/core/vault.ts"],
+  "src/vault-data.js": ["packages/core/vault-data.ts"],
+  "src/vault-anchor.js": ["packages/core/vault-anchor.ts"],
+  "src/model-test.js": ["packages/core/model-test.ts"],
+  "src/loopback-fetch.js": ["packages/core/loopback-fetch.ts"],
+  "src/bun-fetch.js": ["packages/core/loopback-fetch.ts"],
+  "src/gateway-keys.js": ["packages/gateway/store.ts"],
+  "src/image-pricing.d.ts": ["packages/core/image-pricing.ts"],
+  "src/sponsor.css": ["packages/console/sponsor.css"],
 
-  // ── src/*.js đã được dồn vào cụm thư mục của bản port ──
-  "src/anthropic.js": "gateway/anthropic.ts",
-  "src/gemini.js": "gateway/gemini.ts",
-  "src/store.js": "gateway/store.ts",
-  "src/probe.js": "gateway/probe.ts",
-  "src/recovery.js": "gateway/recovery.ts",
-  "src/deferred-response.js": "gateway/response-stream.ts",
-  "src/local-optimize.js": "gateway/optimize.ts",
-  "src/token-saver/rtk/index.js": "token-saver/applyFilter.ts",
-  "src/token-saver/rtk/registry.js": "token-saver/registry.ts",
-  "src/token-saver/rtk/constants.js": "token-saver/constants.ts",
-  "src/token-saver/rtk/autodetect.js": "token-saver/autodetect.ts",
-  "src/token-saver/rtk/applyFilter.js": "token-saver/applyFilter.ts",
-  "src/token-saver/rtk/hitLine.js": "token-saver/hitLine.ts",
-  "src/token-saver/filters": null,
+  // ── bundle sinh bằng esbuild: soi trên cả cụm ──
+  "src/o2a.js": ["packages/core/o2a.ts"],
+  "src/token-saver.js": ["packages/core/token-saver"],
+  "src/core/runtime.js": ["packages/core/runtime.ts"],
+  "src/core/stats.js": ["packages/core/stats.ts"],
+  "src/core/completion.js": ["packages/core/completion.ts"],
 
-  // ── dữ liệu, không phải code tay ──
-  "src/engine-parts/win32-x64.000.part": "magpie-engine.ts",
-  "src/engine-parts/win32-x64.001.part": "magpie-engine.ts",
-  "src/engine-parts/win32-x64.002.part": "magpie-engine.ts",
-  "src/engine-parts/win32-x64.003.part": "magpie-engine.ts",
-  "src/engine-parts/win32-x64.004.part": "magpie-engine.ts",
-  "src/engine-parts/win32-x64.005.part": "magpie-engine.ts",
-  "src/engine-parts/win32-x64.006.part": "magpie-engine.ts",
-  "src/image-pricing.d.ts": null,
+  // ── worker/ ──
+  "worker/worker.js": ["packages/worker/worker.js"],
+  "worker/entry.js": ["packages/worker/entry.js"],
+  "worker/dashboard.html": ["packages/worker/dashboard.html"],
+  "worker/wrangler.toml": ["packages/worker/wrangler.toml"],
+  "worker/gateway-node.mjs": ["packages/worker/node-host.ts"],
+  "worker/verify-deployment.mjs": ["packages/worker/verify.ts"],
+  "worker/auth-github.mjs": ["packages/worker/auth-github.ts"],
 
-  // ── KHÔNG port, kèm lý do duy nhất (AGENTS.md §5) ──
-  "vendor/magpie/bin": "binary không ship",
+  // ── server/ ──
+  "server/feedback/server.mjs": ["packages/standalone/feedback-server.ts"],
+
+  // ── dữ liệu nhị phân của engine: không ship, engine.json pin sha256 ──
+  "src/engine-parts/win32-x64.000.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.001.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.002.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.003.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.004.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.005.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.006.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.007.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.008.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.009.part": ["packages/core/magpie-engine.ts"],
+  "src/engine-parts/win32-x64.010.part": ["packages/core/magpie-engine.ts"],
+
+  // ── cụm accounts: đích đến đã biết trong docs/TODO.md §1 ──
+  "src/o2a/rewrite/tool-names.js": ["packages/core/o2a/rewrite/tool-names.ts"],
+  "src/o2a/rewrite/tool-shape.js": ["packages/core/o2a/rewrite/tool-shape.ts"],
+  "src/accounts/api/rpc.js": ["packages/core/accounts/api/rpc.ts"],
+  "src/accounts/core/backup.js": ["packages/core/accounts/core/backup.ts"],
+  "src/accounts/core/errors.js": ["packages/core/accounts/core/errors.ts"],
+  "src/accounts/core/index-store.js": ["packages/core/accounts/core/index-store.ts"],
+  "src/accounts/core/openai-chat-channel.js": ["packages/core/accounts/core/openai-chat-channel.ts"],
+  "src/accounts/core/queue.js": ["packages/core/accounts/core/queue.ts"],
+  "src/accounts/core/selection.js": ["packages/core/accounts/core/selection.ts"],
+  "src/accounts/core/upstream-signals.js": ["packages/core/accounts/core/upstream-signals.ts"],
+  "src/accounts/core/wire.js": ["packages/core/accounts/core/wire.ts"],
 };
 
 /** Extensions the port keeps as `.ts`/`.mjs` rather than translating wholesale. */
@@ -135,13 +202,12 @@ const CODE_EXT = new Set([
   ".json",
   ".css",
   ".html",
-  ".md",
-  ".txt",
   ".yml",
   ".toml",
   ".part",
   ".wasm",
   ".rs",
+  ".txt",
 ]);
 
 /** Nối file code của bản gốc theo thứ tự ổn định. */
@@ -174,54 +240,52 @@ function targetFiles(dir, out = []) {
   return out;
 }
 
-/** Đường dẫn tương ứng trong pi-extension/, hoặc `null` khi cố ý không port. */
+/** Chỉ số tên file của bản port, dùng cho tự động đoán. */
+function targetStems() {
+  const map = new Map();
+  for (const full of targetFiles(root)) {
+    const stem = path
+      .basename(full)
+      .replace(/\.(tsx|ts|jsx|js|mjs|d\.ts)$/, "");
+    if (!map.has(stem)) map.set(stem, []);
+    map.get(stem).push(path.relative(root, full));
+  }
+  return map;
+}
+
+const STEMS = targetStems();
+
+/** Lý do cho từng file cố ý không port (AGENTS.md §5 + tài liệu viết lại). */
+const REASON = {
+  "vendor/magpie/bin": "binary 68 MB không ship trong package (AGENTS.md §5)",
+  "README.md": "bản port viết lại bằng README.md / README.vi.md",
+  "README_EN.md": "bản port viết lại bằng README.md / README.vi.md",
+  "PACKAGING.md": "bản port viết lại bằng docs/TODO.md + README",
+  LICENSE: "bản port có LICENSE riêng",
+  "package-lock.json": "bản port có package-lock riêng",
+  "cordis.patch.yml": "bản vá cho host cordis; bản port không có host cordis",
+};
+
+/** Đường dẫn tương ứng trong bản port, `null` chỉ khi cố ý không port. */
 function portPathOf(rel) {
-  if (rel in EXPLICIT) return EXPLICIT[rel];
-  if (rel.startsWith("vendor/")) return rel;
-  if (rel.startsWith("packages/"))
-    return rel
-      .replace(/\.mjs$/, ".ts")
-      .replace(
-        /^packages\/desktop\/src-tauri\//,
-        "packages/desktop/src-tauri/",
-      );
-  if (rel.startsWith("worker/")) return rel.replace(/\.mjs$/, ".ts");
-  if (rel === "worker/worker.js") return "worker/entry.js";
-  if (rel.startsWith("scripts/")) return rel;
-  if (
-    rel.startsWith("adapter/") ||
-    rel.startsWith("catalog/") ||
-    rel.startsWith("feed/") ||
-    rel.startsWith("locale/")
-  ) {
-    return rel.replace(/\.js$/, ".ts").replace(/kernel\.ts$/, "kernel.js");
-  }
-  if (rel.startsWith("src/o2a/"))
-    return "o2a/" + rel.slice("src/o2a/".length).replace(/\.js$/, ".ts");
-  if (rel.startsWith("src/core/"))
-    return "core/" + rel.slice("src/core/".length).replace(/\.js$/, ".ts");
-  if (rel.startsWith("src/token-saver")) {
-    // 2.8.3 giữ phân cấp rtk/; bản port bỏ lớp rtk/ vì chính nó đã là cấp đó.
-    const flat = rel
-      .slice("src/token-saver/".length)
-      .replace(/^rtk\//, "")
-      .replace(/\.js$/, ".ts");
-    return "token-saver/" + flat;
-  }
-  if (rel.startsWith("src/providers/"))
-    return (
-      "providers/" + rel.slice("src/providers/".length).replace(/\.js$/, ".ts")
-    );
-  if (rel.startsWith("src/")) {
-    const name = rel.slice("src/".length);
-    const asTs = name.replace(/\.js$/, ".ts");
-    // 2.8.3 đoạn một số module đã chuyển sang cụm thư mục của bản port.
-    if (fs.existsSync(path.join(target, asTs))) return asTs;
-    if (fs.existsSync(path.join(target, asTs.replace(/\.ts$/, "/index.ts"))))
-      return asTs.replace(/\.ts$/, "/index.ts");
-    return asTs;
-  }
-  return rel;
+  if (rel in OVERRIDE) return OVERRIDE[rel];
+  if (rel.startsWith("vendor/") && rel.includes("/bin/")) return NOT_PORTED;
+  // 1:1 — cùng đường dẫn, .js/.mjs → .ts nếu bản port giữ dạng TS
+  const asTs = rel.replace(/\.js$/, ".ts").replace(/\.mjs$/, ".ts");
+  const direct = [rel, asTs].find(
+    (cand) =>
+      fs.existsSync(path.join(root, cand)) &&
+      fs.statSync(path.join(root, cand)).isFile(),
+  );
+  if (direct) return [direct];
+  // đoán theo tên file: chỉ nhận khi duy nhất — nhiều hơn phải khai tay
+  const stem = path.basename(rel).replace(/\.(tsx|ts|jsx|js|mjs)$/, "");
+  const hits = (STEMS.get(stem) ?? []).filter(
+    (cand) => !cand.startsWith("dsh-our-free-model"),
+  );
+  if (hits.length === 1) return [hits[0]];
+  // không đoán được: trả về đường dẫn dự kiến, để hiện là "THIẾU FILE"
+  return [rel.startsWith("scripts/") || rel.startsWith(".github/") ? rel : asTs];
 }
 
 /** Mọi export tên của một file JS/TS, theo cả hai cách viết. */
@@ -300,101 +364,57 @@ function definitionNames(text) {
   return names;
 }
 
-/**
- * Cụm file của bản port tương ứng một file nguồn.
- *
- * Vài file nguồn (`o2a.js`, `core.js`, `http.js`, `forward.js`,
- * `token-saver.js`) là **bundle sinh bằng esbuild** của cả cụm module; bản port
- * giữ dạng module riêng, nên lượt 3 phải soi trên cả cụm chứ không soi trên
- * một file — soi một file sẽ báo mỗi cái tên ở file lân cận là "thiếu".
- */
-const BUNDLES = new Set([
-  "src/o2a.js",
-  "src/core.js",
-  "src/http.js",
-  "src/forward.js",
-  "src/token-saver.js",
-  "src/core/runtime.js",
-  "src/adapter.js",
-  "src/stream.js",
-  "src/messages.js",
-  "src/kilo.js",
-  "src/sponsor.js",
-  "src/subscription-adapter.js",
-  "src/upstream.js",
-  "src/bun-fetch.js",
-  "src/magpie-engine.js",
-  "src/magpie-models.js",
-  "src/open-external.js",
-  "src/catalog.js",
-  "src/token-saver/index.js",
-  "packages/standalone/service.mjs",
-  "packages/standalone/management.mjs",
-]);
-
-/** Cụm file của bản port để soi definition. */
-function portGroup(portPath, rel) {
-  const corpus = portCorpus(portPath);
-  if (!BUNDLES.has(rel)) return corpus;
-  const extra = targetFiles(target)
-    .filter((file) => /\.(ts|tsx|mjs)$/.test(file))
-    .filter((file) => !/node_modules|\/dist\/|\/web\//.test(file))
-    .map((file) => {
-      try {
-        return fs.readFileSync(file, "utf8");
-      } catch {
-        return "";
-      }
-    });
-  return corpus + "\n" + extra.join("\n");
-}
-
 /** Tên nào xuất hiện (dạng từ nguyên) trong một đoạn văn bản. */
 function mentions(name, text) {
   return new RegExp(`\\b${name.replace(/[$]/g, "\\$")}\\b`).test(text);
 }
 
-/** Đọc toàn bộ file port đã map, + mọi sibling cùng thư mục cho lượt 3. */
-function portCorpus(portPath) {
-  if (portPath === null) return "";
-  const full = path.join(target, portPath);
+/** Đọc cụm file port đã map (một file hoặc cả thư mục). */
+function portCorpus(portPaths) {
   const chunks = [];
-  if (fs.existsSync(full) && fs.statSync(full).isFile()) {
-    chunks.push(fs.readFileSync(full, "utf8"));
-  } else if (fs.existsSync(full) && fs.statSync(full).isDirectory()) {
-    for (const file of targetFiles(full)) {
-      const text = fs.readFileSync(file, "utf8");
-      chunks.push(text);
+  for (const rel of portPaths) {
+    if (typeof rel !== "string") continue;
+    const full = path.join(root, rel);
+    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+      chunks.push(fs.readFileSync(full, "utf8"));
+    } else if (fs.existsSync(full) && fs.statSync(full).isDirectory()) {
+      for (const file of targetFiles(full)) {
+        chunks.push(fs.readFileSync(file, "utf8"));
+      }
     }
   }
   return chunks.join("\n");
 }
 
+if (!fs.existsSync(source)) {
+  console.error(
+    `Không thấy bản gốc ở ${source}.\n` +
+      `Chạy với DSH_DIR=/đường/tới/dsh-our-free-model hoặc đặt bản gốc vào ./dsh-our-free-model/.`,
+  );
+  process.exit(2);
+}
+
 const files = sourceFiles(source);
 let ported = 0;
-let missing = [];
-let exportGaps = [];
-let definitionGaps = [];
-let deliberate = [];
+const missing = [];
+const exportGaps = [];
+const definitionGaps = [];
+const deliberate = [];
 const rows = [];
 
 for (const full of files) {
   const rel = path.relative(source, full).split(path.sep).join("/");
   const ext = path.extname(rel);
   if (!CODE_EXT.has(ext)) continue;
-  if (rel.startsWith("vendor/") && rel.includes("/bin/")) {
-    deliberate.push([rel, EXPLICIT["vendor/magpie/bin"]]);
-    continue;
-  }
   const portRel = portPathOf(rel);
-  if (portRel === null) {
-    deliberate.push([rel, EXPLICIT[rel]]);
+  if (portRel === NOT_PORTED) {
+    deliberate.push([rel, REASON[rel] ?? "chưa khai tay trong OVERRIDE"]);
     continue;
   }
   const text = fs.readFileSync(full, "utf8");
-  const corpus = portGroup(portRel, rel);
+  const corpus = portCorpus(portRel);
   if (corpus === "") {
-    missing.push(rel);
+    missing.push([rel, portRel]);
     rows.push({
       rel,
       portRel,
@@ -427,16 +447,21 @@ for (const full of files) {
 }
 
 // ── lượt 2: toàn bộ export của bản gốc, soi trên toàn bộ bản port ────────────
-const allPortText = targetFiles(target)
-  .map((file) => fs.readFileSync(file, "utf8"))
+const allPortText = targetFiles(root)
+  .map((file) => {
+    try {
+      return fs.readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  })
   .join("\n");
 const projectGaps = [];
 const seenProject = new Set();
 for (const full of files) {
   const rel = path.relative(source, full).split(path.sep).join("/");
   if (!CODE_EXT.has(path.extname(rel))) continue;
-  const portRel = portPathOf(rel);
-  if (portRel === null) continue;
+  if (portPathOf(rel) === NOT_PORTED) continue;
   const text = fs.readFileSync(full, "utf8");
   for (const name of exportNames(text)) {
     if (seenProject.has(name)) continue;
@@ -446,7 +471,7 @@ for (const full of files) {
 }
 
 const codeFiles = files.filter((f) => CODE_EXT.has(path.extname(f)));
-console.log(`# Kiểm kê port — ${path.basename(source)} → pi-extension/`);
+console.log(`# Kiểm kê port — ${path.basename(source)} → packages/ + apps/`);
 console.log(
   `File code: ${codeFiles.length} · đã map: ${ported} · thiếu: ${missing.length} · cố ý không port: ${deliberate.length}`,
 );
@@ -459,7 +484,8 @@ console.log(
 
 if (missing.length > 0) {
   console.log(`\n## 1. FILE CHƯA CÓ (${missing.length})`);
-  for (const rel of missing) console.log(`  - ${rel}  →  ${portPathOf(rel)}`);
+  for (const [rel, portRel] of missing)
+    console.log(`  - ${rel}  →  ${Array.isArray(portRel) ? portRel.join(", ") : portRel}`);
 }
 if (projectGaps.length > 0) {
   console.log(
@@ -469,23 +495,35 @@ if (projectGaps.length > 0) {
 }
 if (definitionGaps.length > 0) {
   console.log(
-    `\n## 3. DEFINITION THIẾU TRONG ĐÚNG FILE PORT (${definitionGaps.length})`,
+    `\n## 3. DEFINITION THIẾU TRONG ĐÚNG CỤM FILE PORT (${definitionGaps.length})`,
   );
   for (const [rel, portRel, names] of definitionGaps) {
-    console.log(`  - ${rel} → ${portRel}`);
+    console.log(`  - ${rel} → ${Array.isArray(portRel) ? portRel.join(", ") : portRel}`);
     console.log(`      thiếu: ${names.join(", ")}`);
   }
 }
 if (exportGaps.length > 0 && verbose) {
   console.log(
-    `\n## 4. EXPORT THIẾU TRONG ĐÚNG FILE PORT (${exportGaps.length}, chỉ hiện với --verbose)`,
+    `\n## 4. EXPORT THIẾU TRONG ĐÚNG CỤM FILE PORT (${exportGaps.length}, chỉ hiện với --verbose)`,
   );
   for (const [rel, portRel, names] of exportGaps)
-    console.log(`  - ${rel} → ${portRel}\n      thiếu: ${names.join(", ")}`);
+    console.log(`  - ${rel} → ${Array.isArray(portRel) ? portRel.join(", ") : portRel}\n      thiếu: ${names.join(", ")}`);
 }
 if (deliberate.length > 0) {
-  console.log(`\n## CỐ Ý KHÔNG PORT (${deliberate.length})`);
+  console.log(`\n## CHƯA MAP TAY (${deliberate.length})`);
   for (const [rel, why] of deliberate) console.log(`  - ${rel} — ${why}`);
+}
+
+// gom theo thư mục để thấy khối công việc
+const byTop = new Map();
+for (const [rel] of missing) {
+  const top = rel.split("/")[0];
+  byTop.set(top, (byTop.get(top) ?? 0) + 1);
+}
+if (byTop.size > 0) {
+  console.log(`\n## THIẾU THEO THƯ MỤC`);
+  for (const [top, n] of [...byTop].sort((a, b) => b[1] - a[1]))
+    console.log(`  - ${top}: ${n}`);
 }
 
 fs.writeFileSync(
@@ -504,20 +542,40 @@ fs.writeFileSync(
     "## 1. File chưa có",
     ...(missing.length === 0
       ? ["(không)"]
-      : missing.map((rel) => `- \`${rel}\` → \`${portPathOf(rel)}\``)),
+      : missing.map(([rel, portRel]) => `- \`${rel}\` → \`${Array.isArray(portRel) ? portRel.join(", ") : portRel}\``)),
     "",
     "## 2. Export không xuất hiện trong toàn bộ bản port",
     ...(projectGaps.length === 0
       ? ["(không)"]
       : projectGaps.map(([rel, name]) => `- \`${name}\` — ${rel}`)),
     "",
-    "## 3. Definition thiếu trong đúng file port",
+    "## 3. Definition thiếu trong đúng cụm file port",
     ...(definitionGaps.length === 0
       ? ["(không)"]
       : definitionGaps.flatMap(([rel, portRel, names]) => [
-          `- \`${rel}\` → \`${portRel}\`: ${names.join(", ")}`,
+          `- \`${rel}\` → \`${Array.isArray(portRel) ? portRel.join(", ") : portRel}\`: ${names.join(", ")}`,
         ])),
     "",
   ].join("\n") + "\n",
 );
 console.log(`\nĐã ghi docs/audit-ports.md`);
+if (jsonOut) {
+  fs.writeFileSync(
+    jsonOut,
+    JSON.stringify(
+      {
+        source,
+        codeFiles: codeFiles.length,
+        ported,
+        missing,
+        exportGaps,
+        definitionGaps,
+        projectGaps,
+        deliberate,
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(`Đã ghi ${jsonOut}`);
+}

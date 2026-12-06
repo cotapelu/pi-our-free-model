@@ -397,7 +397,7 @@ check("a re-export without apply() is refused", async () => {
 
 // ── watchPackage ────────────────────────────────────────────────────────────
 check("watching a directory debounces and stops", async () => {
-  const { watchPackage } = await import("../../dist/packages/core/reload.js");
+  const { watchPackage } = await import("../dist/packages/core/reload.js");
   const dir = (await import("node:fs")).mkdtempSync("/tmp/ofm-watch-");
   const seen: string[] = [];
   let stop: () => void = () => {};
@@ -419,7 +419,7 @@ check("watching a directory debounces and stops", async () => {
 check(
   "watching a path that cannot be watched reports and returns a no-op stop",
   async () => {
-    const { watchPackage } = await import("../../dist/packages/core/reload.js");
+    const { watchPackage } = await import("../dist/packages/core/reload.js");
     let stopped = false;
     const stop = watchPackage("/definitely/not/a/real/path/xyz", {
       onChange: () => {

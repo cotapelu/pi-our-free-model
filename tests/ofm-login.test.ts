@@ -64,7 +64,7 @@ async function boot(notices: string[]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ofm-login-cmd-"));
   process.env.OFM_DATA_DIR = dir;
   const { registered, pi } = stubPi(notices);
-  const factory = (await import("../../dist/index.js")).default;
+  const factory = (await import("../dist/apps/extension/main.js")).default;
   await factory(pi as any);
   return { registered, command: registered["cmd:ofm"] };
 }

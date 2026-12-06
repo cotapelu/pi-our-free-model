@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 const { renumberToolCalls, DECOY_TOOL_NAMES, rewriteSseFrames } =
-  await import("../../dist/packages/gateway/response-stream.js");
+  await import("../dist/packages/gateway/response-stream.js");
 
 const encoder = new TextEncoder();
 

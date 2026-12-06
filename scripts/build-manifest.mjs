@@ -53,7 +53,7 @@ import {
   signManifest,
   verifyManifestSignature,
   PINNED_MANIFEST_PUBLIC_KEY,
-} from "../dist/updater.js";
+} from "../dist/packages/core/updater.js";
 import { publishedBytes } from "./lib/published-bytes.mjs";
 
 const root = path.join(fileURLToPath(new URL("..", import.meta.url)));

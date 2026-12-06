@@ -13,8 +13,8 @@
 // standalone must still never touch is the host-facing half (index.ts mounts
 // pi's extension API) and the vendored pack's own bundle.
 const forbidden = [
-  new URL("../../dist/index.js", import.meta.url).href,
-  new URL("../../dist/adapter.js", import.meta.url).href,
+  new URL("../../dist/apps/extension/main.js", import.meta.url).href,
+  new URL("../../dist/packages/core/adapter.js", import.meta.url).href,
   new URL("../../dist/vendor/channel-pack/pack.js", import.meta.url).href,
 ];
 

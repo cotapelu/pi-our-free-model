@@ -20,7 +20,7 @@ import {
   SEAL_AAD,
   IV_BYTES,
   TAG_BYTES,
-} from "../dist/vault.js";
+} from "../dist/packages/core/vault.js";
 
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const inside = (root, target) => {

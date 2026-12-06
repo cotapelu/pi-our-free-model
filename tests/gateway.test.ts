@@ -219,13 +219,13 @@ async function main() {
   process.env.OFM_OPENECODE_CHAT_BASE = `${base}/inference/openai/v1`;
 
   const { buildLaneModels } =
-    await import("../../dist/packages/gateway/dispatch.js");
+    await import("../dist/packages/gateway/dispatch.js");
   const { startGateway } =
-    await import("../../dist/packages/gateway/server.js");
-  const { kiloModels } = await import("../../dist/kilo.js");
-  const { opencodeModels } = await import("../../dist/opencode.js");
+    await import("../dist/packages/gateway/server.js");
+  const { kiloModels } = await import("../dist/packages/core/kilo.js");
+  const { opencodeModels } = await import("../dist/packages/core/opencode.js");
 
-  const { quotaReading } = await import("../../dist/packages/gateway/probe.js");
+  const { quotaReading } = await import("../dist/packages/gateway/probe.js");
   // The gateway is built from an explicit lane list: the two keyless lanes are
   // always present, and the co-paid / aggregate lanes depend on the host (a seal
   // that opens, a key the user pasted) — so they are simply not listed here.

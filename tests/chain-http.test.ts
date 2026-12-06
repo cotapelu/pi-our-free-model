@@ -590,11 +590,11 @@ await check(
           },
         ],
       ]);
-      const { runChain } = await import("../../dist/packages/gateway/chain.js");
+      const { runChain } = await import("../dist/packages/gateway/chain.js");
       const { resolveModel } =
-        await import("../../dist/packages/gateway/dispatch.js");
+        await import("../dist/packages/gateway/dispatch.js");
       const { classifyFailure } =
-        await import("../../dist/packages/gateway/classify.js");
+        await import("../dist/packages/gateway/classify.js");
       const models = buildLaneModels([
         {
           id: "ofm-kilo",
