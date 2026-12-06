@@ -25,7 +25,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/copy-registry.mjs && node scripts/fix-dist-imports.mjs",
-    "build:console": "tsc -p packages/console/tsconfig.json || true",
+    "build:console": "tsc -p packages/console/tsconfig.json",
     "build:server": "tsc -p tsconfig.json && node scripts/copy-registry.mjs",
     "build:standalone": "tsc -p tsconfig.json && tsc -p packages/standalone/tsconfig.json && node scripts/copy-registry.mjs && node scripts/build-standalone-ui.mjs",
     "build:desktop": "tsc -p packages/desktop/tsconfig.json",
