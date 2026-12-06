@@ -32,14 +32,20 @@
 | `locale/`, `server/`, root docs | 9 file                    | —            | 0                           | map tay/chưa port                                          |
 | **TỔNG**               | **657 file code**                   | **~331.801** | **384 đã map**               | **271 file thiếu · 380 file đã map có drift · 134 export không có ở đâu** |
 
-Build/test tại thời điểm kiểm kê (2026-12-06): `tsc` strict **0 lỗi** (một
-project); **62/66 suite xanh, 1.269 check pass / 17 fail** — chín suite từng đỏ
-(`aggregate`, `chain-http`, `egress-relay`, `ofm-login`, `plugins`, `providers`,
-`reload`, `session-map`, `tool-hygiene`) đã xanh sau khi port lại `providers`,
-`mintSessionId`, session-store và sửa import `dist/` sai cấp; bốn suite còn đỏ
-cùng một gốc: cụm `o2a/` lỗi thời so với 2.9.1. Smoke thật: 4 dialect + `/v1/models`
-+ `/v1/events` trên `dist/apps/server/main.js`; console + `/api/management/summary`
-+ `assets/app.js` trên `dist/apps/standalone/main.js`.
+Build/test tại thời điểm kiểm kê (2026-12-06): `tsc` strict **0 lỗi** (root +
+desktop; console riêng và đang đỏ 24 lỗi cú pháp); **66/66 suite xanh, 1.284 check
+pass, 0 fail**. Mười hai suite từng đỏ (`aggregate`, `chain-http`, `egress-relay`,
+`fingerprint`, `fingerprint-shapes`, `gateway`, `ofm-login`, `plugins`, `providers`,
+`reload`, `session-map`, `tool-hygiene`) đã xanh, theo ba nhóm nguyên nhân:
+
+| Nhóm | Nguyên nhân | Sửa |
+| --- | --- | --- |
+| Tooling | `scripts/audit-ports.mjs` soi `pi-extension/` đã xóa → crash ENOENT, không ai đo lại; test viết `../../dist/` rơi ra ngoài repo | viết lại audit cho cây `packages/`+`apps/`; `fix-test-imports.mjs` phân giải file thật trong `dist/` |
+| Thiếu port | `packages/core/providers.ts` là bản **giả** 113 dòng (vocabulary cũ, 19 id hardcode) thay vì port của `src/providers/index.js`; `mintSessionId` không tồn tại; `sessionForConversation` bỏ qua tham số `dir` mà test truyền; entry không export `default` | port registry thật + registry 2.9.1 (77 hàng); port `mintSessionId`/`mintRequestId`; cache session-store theo đường dẫn store; export `default` |
+| Lỗi thời | cụm `o2a/` lỗi thời: `asset-source.ts` đọc asset từ `dist/o2a/assets/` trong khi `copy-registry.mjs` copy sang chỗ khác → mọi lần đọc rơi về `''` **im lặng**: mất `<env>` block, mất bộ tool chính thức, `officialToolDefinition` trả `undefined` | mang hai asset inline + fallback; port `o2a/rewrite/{tool-names,tool-shape}.ts`; `restoreToolName` ủy quyền `map.resolve()`; test legacy-session dựng id theo `scripts/stable-session-test.mjs` của bản gốc |
+
+Smoke thật: 4 dialect + `/v1/models` + `/v1/events` trên `dist/apps/server/main.js`;
+console + `/api/management/summary` + `assets/app.js` trên `dist/apps/standalone/main.js`.
 
 ## 2. `packages/` — chi tiết theo bản 2.8.3
 

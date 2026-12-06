@@ -74,13 +74,19 @@ const ASSETS = [
   // opaque `clint_` name with nothing official appended. Nothing throws, which
   // is what makes it the worst shape of the same bug (dsh pins the identical
   // hazard for `registry.json` in AGENTS.md §7).
+  //
+  // The destination is next to the compiled module — `dist/packages/core/o2a/assets/`
+  // — because that is what `new URL("./assets/…", import.meta.url)` resolves to from
+  // `dist/packages/core/o2a/asset-source.js`. Copying to `dist/o2a/assets/` instead
+  // shipped a file nobody read, which is exactly how the fingerprint degraded for
+  // months without a single error line.
   [
     "packages/core/o2a/assets/opencode_prompt_v2.txt",
-    "dist/o2a/assets/opencode_prompt_v2.txt",
+    "dist/packages/core/o2a/assets/opencode_prompt_v2.txt",
   ],
   [
     "packages/core/o2a/assets/opencode_tools.json",
-    "dist/o2a/assets/opencode_tools.json",
+    "dist/packages/core/o2a/assets/opencode_tools.json",
   ],
   // The service reads its own version from beside itself, exactly as dsh's does.
   ["packages/standalone/package.json", "dist/packages/standalone/package.json"],

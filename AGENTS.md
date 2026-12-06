@@ -38,28 +38,36 @@ Bản gốc **2.9.1** nằm tại `./dsh-our-free-model/` (không trong git): **
 
 | Nhóm                   | Gốc                                 | Đã port                       | Còn lại (đo ngày 2026-12-06)                    |
 | ---------------------- | ----------------------------------- | ----------------------------- | ----------------------------------------------- |
-| `packages/core/`       | lanes, chains, stats, catalog, o2a  | phần lớn                      | `accounts/**` (26 file), `o2a/rewrite/**` (2), `gateway-keys.js`, `bun-fetch.js` |
-| `packages/gateway/`    | HTTP server, protocol, trust, store | phần lớn                      | drift trong file đã map (xem `docs/audit-ports.md`) |
+| `packages/core/`       | lanes, chains, stats, catalog, o2a  | phần lớn, `o2a/rewrite/**` ✅ | `accounts/**` (24 file, đang port), drift trong file đã map |
+| `packages/gateway/`    | HTTP server, protocol, trust, store | phần lớn                      | `gateway-keys.ts` chưa có; `egress.ts` thiếu ~300 dòng exit-pool (đang port) |
 | `packages/provider/`   | pi extension entry                  | ✅ Đã tạo                     | entry point                                     |
-| `packages/standalone/` | 55 file                             | ~52                           | `feedback.mjs`, `motion/index.ts`, `motion/field.tsx`, `system/*` (6), `components/provider-icon.tsx` |
-| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                   | ~7.500 dòng                                      |
+| `packages/standalone/` | 55 file                             | ~52                           | `feedback`, `motion/index.ts` + `field.tsx`, `system/*` (6), `components/provider-icon.tsx` (đang port) |
+| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                   | **~7.500 dòng + 24 lỗi cú pháp** (đang port)    |
 | `packages/shared/`     | utils dùng chung                    | ✅ Đã tạo                     | —                                                |
 | `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port                     | —                                                |
 | `apps/`                | 3 entry point                       | ✅ Đã tạo                     | —                                                |
-| `tests/`               | 66 file test                        | 66                            | **12/66 suite đỏ lúc đo**, đang sửa              |
-| `scripts/`             | 191 file                            | 30                            | **161 file** (~41.000 dòng, phần lớn là test script fake-kernel) |
+| `tests/`               | 66 file test                        | 66                            | ✅ **66/66 xanh, 1.284 check, 0 fail**           |
+| `scripts/`             | 191 file                            | 30                            | **210 file** (~41.000 dòng, phần lớn là test script fake-kernel; đang port) |
 | `vendor/`              | 158 file                            | 158 (chỉ khác `pack.js.orig`) | —                                                |
-| `packages/desktop/`    | Rust shell (Tauri)                  | logic TS + shell              | Rust giữ nguyên (§5)                             |
+| `packages/desktop/`    | Rust shell (Tauri)                  | logic TS + shell ✅           | Rust giữ nguyên (§5)                             |
 
-**Chưa port (đo): 271 file — `scripts/` 161 + upstream `packages/` 29 + `src/` 24 +
-`.github/` 5 + `locale/` 2 + `server/` 1. Ngoài ra 380 file đã map có drift và 78
-export không xuất hiện ở bất kỳ đâu trong bản port.**
+**Chưa port (đo): 247 file — `scripts/` 210 + `src/` 21 + upstream `packages/` 10 +
+`.github/` 5 + `server/` 1. Ngoài ra 350 file đã map có drift và 139 export không
+xuất hiện ở bất kỳ đâu trong bản port.**
 
-**Bằng chứng test (không phải trang trí):** `node tests/run-all.mjs` — 62/66 suite
-xanh, 1269 check pass / 17 fail tại thời điểm đo. Bốn suite còn đỏ
-(`fingerprint`, `fingerprint-shapes`, `gateway`, `session-map`) cùng một gốc: cụm
-`o2a/` của bản port lỗi thời so với 2.9.1 (thiếu `<env>` block, thiếu bộ tool
-chính thức, thiếu `o2a/rewrite/**`).
+**Bằng chứng test (không phải trang trí):** `node tests/run-all.mjs` — **66/66 suite
+xanh, 1.284 check pass, 0 fail** (2026-12-06, sau khi port cụm `o2a/`). Lộ trình
+từ 12 suite đỏ → 4 → 0:
+
+| Giai đoạn | Suite đỏ | Nguyên nhân đã sửa |
+| --------- | -------- | ------------------- |
+| Đo lần đầu | 12/66 | — |
+| Sau khi sửa tooling đo + import `dist/` + port registry + `mintSessionId` | 8/66 | `../../dist/` rơi ra ngoài repo; `providers.ts` là bản giả; `sessionForConversation` bỏ qua tham số `dir`; entry không export `default` |
+| Sau khi port cụm `o2a/` | 4→0/66 | `o2a/asset-source.ts` đọc asset từ `dist/o2a/assets/` trong khi `copy-registry.mjs` copy sang chỗ khác → mọi lần đọc rơi về `''` im lặng: mất `<env>` block, mất bộ tool chính thức |
+
+**Chưa xanh**: `npm run build:console` — 24 lỗi cú pháp trong `packages/console/`
+(chủ yếu `import { createElement: h }` kiểu JSDoc, và vài chỗ thiếu/thừa `}`).
+Console là phần còn thiếu lớn nhất (~7.500 dòng `client.js`).
 
 ## 4. Quy tắc làm việc
 
