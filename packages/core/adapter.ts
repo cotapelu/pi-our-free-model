@@ -43,11 +43,11 @@
  * | DSH export | Home in pi-extension |
  *|---|---|
  * `ROUTE_MAIN`, `ROUTE_REGION`, `ROUTE_LABELS` | here |
- * `FreeModelAdapter` | `gateway/dispatch.ts` (the turn loop), `gateway/chain.ts` (the walk) |
+ * `FreeModelAdapter` | `core/model-adapter.ts` (the harness turn loop), `gateway/dispatch.ts` (a gateway-side turn), `gateway/chain.ts` (the walk) |
  * `providerRetryPolicy` — retryable set, no RATE_LIMIT/REGION | `gateway/classify.ts` (`retryableCodes`, `shouldAdvance`) |
  * `imageRequestPricing` | `image-pricing.ts` (`FALLBACK_IMAGE_PRICING`) |
  * `listModels`/`resolveModel`/`prepareCall` | `catalog.ts` + `gateway/dispatch.ts` (`resolveModel`, `modelRows`) |
- * `runStream`/`runCombo`/`runSingle`/`runSubscription` | `gateway/dispatch.ts` + `gateway/chain.ts` + `subscription-adapter.ts` |
+ * `runStream`/`runCombo`/`runSingle`/`runSubscription` | `core/model-adapter.ts` + `gateway/dispatch.ts` + `gateway/chain.ts` + `subscription-adapter.ts` |
  * `nextOrSilence`, `CHAIN_SILENCE_MS`, `SILENT_CANDIDATE` | here |
  * `commitsAnswer` | here (chunk-level); `gateway/chain.ts` has the byte-level sibling |
  * `buildPayload` | here (composed from `messages.ts`) |
@@ -485,4 +485,116 @@ export function imageRequestPricing(): typeof FALLBACK_IMAGE_PRICING {
 /** `providerInfo` for one route: the heading the picker shows. */
 export function providerInfo(provider: string): { id: string; name: string } {
   return { id: provider, name: ROUTE_LABELS[provider] ?? provider };
+}
+
+/**
+ * The keyless anonymous lane — the only one the quota breaker and the passive
+ * availability learner describe. Every other lane carries its own channel tag
+ * and its own accounting, so a verdict about *this* lane's exit says nothing
+ * about them and must never be recorded against them.
+ *
+ * The predicate is deliberately about what the entry *is not*: sealed, kilo,
+ * aggregate, extension, chain and subscription rows each own a credential, a
+ * budget or an account, and the free lane is what remains.
+ */
+export function isFreeLaneEntry(entry: any): boolean {
+  if (entry === null || entry === undefined) return false;
+  if (entry.freeLane === true) return true;
+  return (
+    entry.sealed !== true &&
+    entry.kilo !== true &&
+    entry.aggregate !== true &&
+    entry.extension !== true &&
+    entry.combo !== undefined &&
+    entry.subscription !== true
+  );
+}
+
+/** What the lane's local quota gate is holding shut, as a classified failure. */
+export function freeLaneGateRefusal(gate: any): {
+  message: string;
+  code: string;
+  providerRetryAfterMs?: number;
+  laneQuota: true;
+  laneState: string;
+} {
+  // A recorded timestamp is the one thing that tells the user *when* the wall
+  // went up; a gate that never recorded one is reported without it rather than
+  // minted a date after the fact.
+  const since = Number.isFinite(gate.since) ? new Date(gate.since).toISOString() : "";
+  const until = Number.isFinite(gate.retryAt)
+    ? new Date(gate.retryAt).toISOString()
+    : "";
+  // A client-gate refusal is not a clock the user can wait out — it is a refusal
+  // that stays until the exit or the host changes — so it names the fix instead
+  // of a time. A quota 429 does lift, so it names when.
+  const lifted =
+    gate.state === "locked"
+      ? "changing the lane exit lifts it"
+      : `it lifts at ${until}`;
+  return {
+    message:
+      `our free model is holding this lane shut locally: a ${gate.state === "locked" ? "client-gate refusal" : "quota 429"}${since ? ` recorded at ${since}` : ""}` +
+      ` opened a cooldown on this exit${gate.message ? ` (${gate.message})` : ""} — ${lifted}; use "解除车道锁定" on the settings page to retry now, or switch the lane's exit proxy. Kilo and extension channels are unaffected`,
+    code: "QUOTA",
+    ...(Number.isFinite(gate.retryAt)
+      ? { providerRetryAfterMs: Math.max(1000, gate.retryAt - Date.now()) }
+      : {}),
+    laneQuota: true,
+    laneState: gate.state,
+  };
+}
+
+/**
+ * The upstream session a turn rides on.
+ *
+ * A turn without a conversation id lands on the reserved "global" session,
+ * shared by every such turn on this machine. Minting a fresh session per
+ * id-less turn is not an option: the free lane accounts quota per session, so a
+ * new id per request would burn the allowance into 429s. The stable shared
+ * session is the price of that quota model — {@link warnGlobalSessionOnce}
+ * makes it visible once instead of letting concurrent id-less conversations
+ * silently share state.
+ *
+ * A `purpose` (a title generation, a summary) is folded into the seed so two
+ * different purposes from one conversation do not collide on the same session.
+ */
+export function sessionSeed(options: {
+  purpose?: string;
+  sessionId?: string;
+}): string | undefined {
+  const purpose =
+    typeof options.purpose === "string" && options.purpose.trim() !== ""
+      ? options.purpose.trim()
+      : "";
+  if (purpose !== "")
+    return `${purpose}:${options.sessionId ?? "global"}`;
+  return options.sessionId;
+}
+
+/**
+ * Warn once per process about an id-less turn.
+ *
+ * One flag, not per-turn: the first id-less turn that lands on the reserved
+ * "global" session is what the user needs to hear about, not every title
+ * generation or summary that follows it. Returns whether the warning was new,
+ * so a caller can log without owning the flag.
+ */
+let globalSessionWarned = false;
+
+export function warnGlobalSessionOnce(
+  options: { sessionId?: string },
+  warn?: (message: string) => void,
+): boolean {
+  if (globalSessionWarned) return false;
+  if (
+    typeof options.sessionId === "string" &&
+    options.sessionId.trim() !== ""
+  )
+    return false;
+  globalSessionWarned = true;
+  warn?.(
+    'our-free-model: a turn arrived without a conversation id; it shares the reserved "global" upstream session with every other id-less turn',
+  );
+  return true;
 }

@@ -1,12 +1,12 @@
 # Kiểm kê port — sinh tự động bởi `scripts/audit-ports.mjs`
 
-> Nguồn: `/home/quangtynu/Qcoder/pi-our-free-model/dsh-our-free-model`. Chạy `node scripts/audit-ports.mjs [--verbose]` để tạo lại.
+> Nguồn: `/home/quangtynu/Qcoder/pi-our-free-model/.worktrees/gw/dsh-our-free-model`. Chạy `node scripts/audit-ports.mjs [--verbose]` để tạo lại.
 > Con số này trả lời "có tên không", không trả lời "đúng hành vi không".
 
 - File code: **657**
 - Đã map: **390** · thiếu: **249**
-- Export quét: **1973** · không thấy ở đâu: **78**
-- File đã map nhưng có drift: **336**
+- Export quét: **1973** · không thấy ở đâu: **139**
+- File đã map nhưng có drift: **351**
 
 ## 1. File chưa có
 - `.github/workflows/build-macos.yml` → `.github/workflows/build-macos.yml`
@@ -260,87 +260,151 @@
 - `src/token-saver/compact/index.js` → `src/token-saver/compact/index.ts`
 
 ## 2. Export không xuất hiện trong toàn bộ bản port
-- `RPC_PATH` — src/accounts/api/rpc.js
-- `RPC_METHOD` — src/accounts/api/rpc.js
-- `RPC_METHODS` — src/accounts/api/rpc.js
-- `readEnvelope` — src/accounts/api/rpc.js
-- `writeEnvelope` — src/accounts/api/rpc.js
-- `writeFailure` — src/accounts/api/rpc.js
-- `createRpcGateway` — src/accounts/api/rpc.js
-- `normalizeProviderOrder` — src/accounts/core/backup.js
-- `ACCOUNT_ERROR_CODES` — src/accounts/core/errors.js
-- `AccountError` — src/accounts/core/errors.js
-- `SlotAbortedError` — src/accounts/core/errors.js
-- `hasCode` — src/accounts/core/errors.js
-- `PROVIDER_REF_PREFIXES` — src/accounts/core/index-store.js
-- `ACCOUNT_REF_PATTERN` — src/accounts/core/index-store.js
-- `isKnownProvider` — src/accounts/core/index-store.js
-- `accountCredentialRef` — src/accounts/core/index-store.js
-- `normalizeAccountRow` — src/accounts/core/index-store.js
-- `normalizeRateLimits` — src/accounts/core/index-store.js
-- `normalizeDisabledModels` — src/accounts/core/index-store.js
-- `normalizePermanentLocks` — src/accounts/core/index-store.js
-- `normalizeGatewayEnabled` — src/accounts/core/index-store.js
-- `AccountIndexStore` — src/accounts/core/index-store.js
-- `isProviderVisible` — src/accounts/core/index-store.js
-- `createOpenAiChatChannel` — src/accounts/core/openai-chat-channel.js
-- `QUEUE_DEADLINE_MS` — src/accounts/core/queue.js
-- `sleepWithSignal` — src/accounts/core/queue.js
-- `withQueueRotation` — src/accounts/core/queue.js
-- `isCoolingDown` — src/accounts/core/selection.js
-- `selectCandidates` — src/accounts/core/selection.js
-- `allAccountsCoolingDownForModel` — src/accounts/core/selection.js
-- `withCooldown` — src/accounts/core/selection.js
-- `sweepExpiredCooldowns` — src/accounts/core/selection.js
-- `shouldAdvanceCounter` — src/accounts/core/selection.js
-- `QUEUE_BUSINESS_CODES` — src/accounts/core/upstream-signals.js
-- `isQueueCode` — src/accounts/core/upstream-signals.js
-- `isBillingCode` — src/accounts/core/upstream-signals.js
-- `looksLikeBillingText` — src/accounts/core/upstream-signals.js
-- `payloadNodes` — src/accounts/core/upstream-signals.js
-- `parseQueueInfo` — src/accounts/core/upstream-signals.js
-- `retryAfterMsFromHeaders` — src/accounts/core/upstream-signals.js
-- `throwIfQueued` — src/accounts/core/upstream-signals.js
-- `CHUNK` — src/accounts/core/wire.js
-- `normalizeMessages` — src/accounts/core/wire.js
-- `flattenText` — src/accounts/core/wire.js
-- `collectImageRefs` — src/accounts/core/wire.js
-- `hasImages` — src/accounts/core/wire.js
-- `splitReasoning` — src/accounts/core/wire.js
-- `readUsage` — src/accounts/core/wire.js
-- `mapFinishReason` — src/accounts/core/wire.js
-- `settleStream` — src/accounts/core/wire.js
-- `buildChatBody` — src/accounts/core/wire.js
-- `toChatMessage` — src/accounts/core/wire.js
-- `toChatContent` — src/accounts/core/wire.js
-- `recordsCooldown` — src/accounts/providers/cline/adapter.js
-- `canonicalModelId` — src/accounts/providers/gemini/adapter.js
-- `PROVIDER_QODER` — src/accounts/providers/qoder/adapter.js
-- `PROVIDER_QODER_CN` — src/accounts/providers/qoder/adapter.js
-- `WIRE_PREFIX` — src/o2a/rewrite/tool-names.js
-- `LEGACY_WIRE_PREFIXES` — src/o2a/rewrite/tool-names.js
-- `DIGEST_LENGTH` — src/o2a/rewrite/tool-names.js
-- `WIRE_NAME_LIMIT` — src/o2a/rewrite/tool-names.js
-- `ALL_PREFIXES` — src/o2a/rewrite/tool-names.js
-- `isMintedName` — src/o2a/rewrite/tool-names.js
-- `namespaceOf` — src/o2a/rewrite/tool-names.js
-- `digestOf` — src/o2a/rewrite/tool-names.js
-- `foldName` — src/o2a/rewrite/tool-names.js
-- `mintWireName` — src/o2a/rewrite/tool-names.js
-- `ToolNames` — src/o2a/rewrite/tool-names.js
-- `OFFICIAL_ALIASES` — src/o2a/rewrite/tool-names.js
-- `officialFor` — src/o2a/rewrite/tool-names.js
-- `SHAPES` — src/o2a/rewrite/tool-shape.js
-- `declaredName` — src/o2a/rewrite/tool-shape.js
-- `withName` — src/o2a/rewrite/tool-shape.js
-- `fromLegacyFunctions` — src/o2a/rewrite/tool-shape.js
-- `shapeTools` — src/o2a/rewrite/tool-shape.js
-- `rewriteHistory` — src/o2a/rewrite/tool-shape.js
-- `pruneUnknownTools` — src/o2a/rewrite/tool-shape.js
-- `dropDanglingChoice` — src/o2a/rewrite/tool-shape.js
+- `mountMotionField` — packages/standalone/frontend/motion/field.tsx
+- `useMotionField` — packages/standalone/frontend/motion/field.tsx
+- `useSpotlight` — packages/standalone/frontend/motion/hooks.ts
+- `useTilt` — packages/standalone/frontend/motion/hooks.ts
+- `useReveal` — packages/standalone/frontend/motion/hooks.ts
+- `useMagnetic` — packages/standalone/frontend/motion/hooks.ts
+- `useParallax` — packages/standalone/frontend/motion/hooks.ts
+- `lerp` — packages/standalone/frontend/motion/index.ts
+- `motionPreference` — packages/standalone/frontend/motion/index.ts
+- `saveMotionPreference` — packages/standalone/frontend/motion/index.ts
+- `motionAllowed` — packages/standalone/frontend/motion/index.ts
+- `pressScale` — packages/standalone/frontend/motion/index.ts
+- `easeOutExpo` — packages/standalone/frontend/motion/index.ts
+- `PROVIDER_ICONS` — packages/standalone/frontend/system/provider-icons.ts
+- `verifyChannelCreditsRpc` — scripts/channel-credits-rpc-test.mjs
+- `verifyChannelCreditsUi` — scripts/channel-credits-ui-test.mjs
+- `verifyChannelImagePricing` — scripts/channel-image-pricing-test.mjs
+- `verifyChannelModelActions` — scripts/channel-model-actions-test.mjs
+- `verifyChannelPrFixes` — scripts/channel-pr-fixes-test.mjs
+- `verifyChannelQueuePolicies` — scripts/channel-queue-policy-test.mjs
+- `verifyChannelQueueRotation` — scripts/channel-queue-rotation-test.mjs
+- `verifyChannelStorageCompatibility` — scripts/channel-storage-compat-test.mjs
+- `fakeContext` — scripts/lib/fake-kernel.mjs
+- `FakeRequest` — scripts/lib/fake-kernel.mjs
+- `callRoute` — scripts/lib/fake-kernel.mjs
+- `loadPlaywright` — scripts/lib/playwright.mjs
+- `loadChromium` — scripts/lib/playwright.mjs
+- `bareNameOf` — scripts/publish-scoped.mjs
+- `scopedNameOf` — scripts/publish-scoped.mjs
+- `transformRegistrationFile` — scripts/publish-scoped.mjs
+- `scopedManifest` — scripts/publish-scoped.mjs
+- `buildScopedPackage` — scripts/publish-scoped.mjs
+- `verifyScopedRename` — scripts/publish-scoped.mjs
+- `verifyQoderEffortOrder` — scripts/qoder-effort-order-test.mjs
+- `REMOVAL_MANIFEST` — scripts/source-rewrite/018-test.mjs
+- `verifyChannelFilters` — scripts/standalone-channel-filter-test.mjs
+- `verifyLoginLaunchers` — scripts/standalone-login-terminal-test.mjs
+- `verifyLoginTerminal` — scripts/standalone-login-terminal-test.mjs
+- `verifyModelOperation` — scripts/standalone-model-operation-test.mjs
+- `verifySettingsHost` — scripts/standalone-settings-host-test.mjs
+- `BILLING_BUSINESS_CODES` — src/accounts/core/upstream-signals.js
+- `HOSTS` — src/accounts/providers/cline/product.js
+- `PATHS` — src/accounts/providers/cline/product.js
+- `REASONING_EFFORTS` — src/accounts/providers/cline/product.js
+- `DEFAULT_REASONING_EFFORT` — src/accounts/providers/cline/product.js
+- `MAX_OUTPUT_TOKENS` — src/accounts/providers/cline/product.js
+- `DEFAULT_CREDENTIAL_REF` — src/accounts/providers/cline/product.js
+- `FALLBACK_MODELS` — src/accounts/providers/cline/product.js
+- `isFreeModel` — src/accounts/providers/cline/product.js
+- `isRegionForbidden` — src/accounts/providers/cline/product.js
+- `isRotatableFailure` — src/accounts/providers/cline/product.js
+- `classifyHttp` — src/accounts/providers/cline/product.js
+- `classifyInBand` — src/accounts/providers/cline/product.js
+- `parseResetAt` — src/accounts/providers/cline/product.js
+- `PROBE_ENDPOINTS` — src/accounts/providers/gemini/product.js
+- `UPSTREAM_FLASH` — src/accounts/providers/gemini/product.js
+- `TIERS` — src/accounts/providers/gemini/product.js
+- `TIER_BUDGETS` — src/accounts/providers/gemini/product.js
+- `DEFAULT_TIER` — src/accounts/providers/gemini/product.js
+- `IDENTITY_HEADERS` — src/accounts/providers/gemini/product.js
+- `LOAD_CODE_ASSIST_BODY` — src/accounts/providers/gemini/product.js
+- `IDLE_TIMEOUT_MS` — src/accounts/providers/gemini/product.js
+- `SIGSTORE_LIMIT` — src/accounts/providers/gemini/product.js
+- `modelSpec` — src/accounts/providers/gemini/product.js
+- `canonicalArguments` — src/accounts/providers/gemini/product.js
+- `SignatureCache` — src/accounts/providers/gemini/product.js
+- `looksLikeSignatureError` — src/accounts/providers/gemini/product.js
+- `isSessionOverflow` — src/accounts/providers/gemini/product.js
+- `isContextOverflow` — src/accounts/providers/gemini/product.js
+- `isQuotaText` — src/accounts/providers/gemini/product.js
+- `isEndpointProblem` — src/accounts/providers/gemini/product.js
+- `isQuotaLike` — src/accounts/providers/gemini/product.js
+- `RATE_LIMIT_COOLDOWN_MS` — src/accounts/providers/gemini/product.js
+- `AUTH_COOLDOWN_MS` — src/accounts/providers/gemini/product.js
+- `MAX_ROTATIONS` — src/accounts/providers/gemini/product.js
+- `QUOTA_BUCKETS` — src/accounts/providers/gemini/product.js
+- `readQuota` — src/accounts/providers/gemini/product.js
+- `LOBSTERAI_KINDS` — src/accounts/providers/lobsterai/errors.js
+- `isCredentialTerminal` — src/accounts/providers/lobsterai/errors.js
+- `MAX_ATTEMPTS` — src/accounts/providers/lobsterai/errors.js
+- `COOLDOWN_FALLBACK_MS` — src/accounts/providers/lobsterai/errors.js
+- `EFFORT_LEVELS` — src/accounts/providers/lobsterai/product.js
+- `resolveModels` — src/accounts/providers/lobsterai/product.js
+- `OK_CODE` — src/accounts/providers/loomy/product.js
+- `AUTH_DEAD_CODE` — src/accounts/providers/loomy/product.js
+- `EFFORTS` — src/accounts/providers/loomy/product.js
+- `PREFERRED_DEFAULT_EFFORT` — src/accounts/providers/loomy/product.js
+- `rankByBalance` — src/accounts/providers/loomy/product.js
+- `readBalance` — src/accounts/providers/loomy/product.js
+- `resolveEffort` — src/accounts/providers/loomy/product.js
+- `fallbackAsRemote` — src/accounts/providers/loomy/product.js
+- `ADAPTIVE_ONLY_PREFIX` — src/accounts/providers/minimax/product.js
+- `imageCapableModels` — src/accounts/providers/minimax/product.js
+- `reasoningInfo` — src/accounts/providers/minimax/product.js
+- `thinkingField` — src/accounts/providers/minimax/product.js
+- `refuseReason` — src/accounts/providers/minimax/product.js
+- `mapStopReason` — src/accounts/providers/minimax/product.js
+- `ADAPTIVE_PREFIX` — src/accounts/providers/minimax/product.js
+- `PRODUCTS` — src/accounts/providers/qoder/product.js
+- `QUEUE_CODE` — src/accounts/providers/qoder/product.js
+- `BILLING_CODES` — src/accounts/providers/qoder/product.js
+- `QODER_MODELS` — src/accounts/providers/qoder/product.js
+- `QODER_CN_MODELS` — src/accounts/providers/qoder/product.js
+- `modelsFor` — src/accounts/providers/qoder/product.js
+- `effortMenu` — src/accounts/providers/qoder/product.js
+- `isQueuePayload` — src/accounts/providers/qoder/product.js
+- `isBillingPayload` — src/accounts/providers/qoder/product.js
+- `buildInferPayload` — src/accounts/providers/qoder/product.js
+- `PREFIXES` — src/accounts/providers/raccoon/product.js
+- `THINKING_ON` — src/accounts/providers/raccoon/product.js
+- `THINKING_OFF` — src/accounts/providers/raccoon/product.js
+- `THINKING_STATES` — src/accounts/providers/raccoon/product.js
+- `DEFAULT_THINKING` — src/accounts/providers/raccoon/product.js
+- `REFRESH_WINDOW_MS` — src/accounts/providers/raccoon/product.js
+- `IMAGE_CAPABILITY_OVERRIDES` — src/accounts/providers/raccoon/product.js
+- `thinkingType` — src/accounts/providers/raccoon/product.js
+- `resolveImageCapability` — src/accounts/providers/raccoon/product.js
+- `DEFAULT_FUNCTION` — src/accounts/providers/trae/product.js
+- `MAX_COMPLETION_TOKENS` — src/accounts/providers/trae/product.js
+- `DEFAULT_CHANNELS` — src/accounts/providers/trae/product.js
+- `TRAE_KINDS` — src/accounts/providers/trae/product.js
+- `isRotatableStreamCode` — src/accounts/providers/trae/product.js
+- `classifyInBandFrame` — src/accounts/providers/trae/product.js
+- `toSoloBody` — src/accounts/providers/trae/product.js
+- `parseBatchModels` — src/accounts/providers/trae/product.js
+- `CAPTCHA_TTL_MS` — src/accounts/providers/zcode/product.js
+- `FAST_EMPTY_MS` — src/accounts/providers/zcode/product.js
+- `TUNING` — src/accounts/providers/zcode/product.js
+- `LEVEL_ORDER` — src/accounts/providers/zcode/product.js
+- `sortLevels` — src/accounts/providers/zcode/product.js
+- `isCaptchaRejected` — src/accounts/providers/zcode/product.js
+- `isConcurrencyLimited` — src/accounts/providers/zcode/product.js
+- `isUnusualActivity` — src/accounts/providers/zcode/product.js
+- `CaptchaRequirements` — src/accounts/providers/zcode/product.js
+- `buildSystemBlocks` — src/accounts/providers/zcode/product.js
+- `catalogFamilyKeys` — src/catalog.js
+- `upstreamCapabilities` — src/catalog.js
+- `capabilityTagsOf` — src/catalog.js
+- `LOBSTERAI_BANNED_MARKERS` — vendor/channel-pack/src/lobsterai-errors.ts
 
 ## 3. Definition thiếu trong đúng cụm file port
 - `adapter/dsh-llm.d.ts` → `packages/standalone/frontend/types.ts`: attributionHeaders
+- `client.js` → `packages/console`: balanceText, usePerfFigures, PerfCharts, usePerfSeries, PerfTrendChart, perfTone, niceCeil, formatLatency, formatSpeed, isFreePoolModel, LaneExits, ToggleRow, SubscriptionWindow, ModelPicker, ChainCapacity, LaneLockBanner, SPONSOR_CARD_URL, SPONSOR_LOGO, levelName, CAPABILITY_TAGS, capabilityTags, tickLabel, hourLabel, magnitude, perfFigures, toggleModel, laneNote, EAC_LOGIN_KEY, clearAll, raf, LEDGER_EMPTY, ttftSum, pslot, aslot, byModel, AGG_AUTH, SAVER_LEVEL, LANE_LABEL, AGG_UNUSABLE, parseModelIds, miniBtn, clearKey, fileRef, readEpoch, clearCredentials, sameWindow, strategyLabels, osEnabled
+- `index.js` → `packages/provider/index.ts`: readPackageVersion, distributionOf, fetchPoolSnapshot, eacAuthStatus, feedView, pushUpdate, settleOutletWatch, syncForward, syncForwardOnce, syncRelay, syncRelayOnce, chanRelayKey, rotateChanRelayKey, chanGatewayTarget, syncChanRelay, syncChanRelayOnce, chanRelayStatus, measureGatewayLatency, readOutletStatus, syncFreeLaneProxies, syncEgressOnce, scheduleOutletRestart, reloadFromDisk, syncWatcher, eventsRoute, helloPayload, sanitizeSettings, imageResolver, perfSnapshot, ackedSet, publicTokenSaver, publicAggregate, publicProviderRegistry, publicLocalOptimize, optimizeConfig, clientSnippets, publicCombo, publicSettings, buildSummary, PKG_URL, PKG_DIR, ENTRY_URL, MANAGED_MESSAGE, packageVersion, pendingUpgrade, forwardError, forwardNotice, outletRelay, outletError, outletNode, profileNameOf, sealedCredentialOf, POOL_STALE_MS, gatewayRoot, eacAuthCache, eacAuthRootOf, eacLoginPoller, MANAGED_FEED_VIEW, updateNotifiedFor, refreshUpdatePush, modelRuntime, runForwarded, forwardSyncInFlight, relaySyncInFlight, currentLan, settledForward, chanRelay, chanRelayError, chanRelaySyncInFlight, targetNow, latencyMeasureInFlight, outletSyncInFlight, outletFingerprint, OUTLET_STABLE_MS, outletUpSince, outletRestartAttempts, outletRestartTimer, pendingKey, safeReload, fenceConnection, channelPack, logAdmissionRejection, egressWarned, rawProxies, maxTries, MAX_IMAGE_BYTES, hostPath, POOL_REASONS, PERF_FRESH_MS, perfCache, perfPending, markerAt, apiPrefix, pluginAsset, upstreamPath, egressPatch, MAX_API_BODY_BYTES, OPTIMIZATION_KINDS, publicView, lanAddress, shownKey, shownLanKey, forwardInfo, bunReady, unprobed
+- `packages/standalone/channels/business.mjs` → `packages/standalone/channels/business.mjs`: isUndiciFormData, dealloc, hasDebug, isAutodetect, isRequest, shouldManageUnconsumed, shouldSuspendAfterHeaders, getMaxStartLineLength, getMaxHeaderLength, getMaxBodyPayload, shouldContinueWithoutData, isConnect, isDebug, shouldSkipBody, getState, getPosition, getParsed, getErrorCode, getMethod, getStatus, hasConnectionClose, hasConnectionUpgrade, getContentLength, getChunkSize, getRemainingContentLength, getRemainingChunkSize, hasContentLength, hasTransferEncoding, hasChunkedTransferEncoding, hasUpgrade, hasTrailers, getErrorDescription, setShouldAutodetect, setShouldContinueWithoutData, setIsRequest, setIsConnect, setDebug, setShouldManageUnconsumed, setShouldSuspendAfterHeaders, setMaxStartLineLength, setMaxHeaderLength, setMaxBodyPayload, setShouldSkipBody, setActiveCallbacks, setActiveEvents, simpleCreate, simpleDestroy, getMilo, setMiloEnabled, getMiloEnabled, pauseResponseStream, resumeResponseStream, closeClients, isReplacedHeader, buildResumeHeaders, getContentType, isCompressibleContentType, kWebAssemblyNotSupportedError, WebAssemblyNotSupportedError, kMaxRedirectsError, MaxRedirectsError, defaultWebSocketMaxFragments, defaultWebSocketMaxPayloadSize, require_simd, wasmModule, Callbacks, CallbackActives, EventActives, States, ParserFields, milo, require_no_simd, require_parser_h1, kPausedByHandler, BUFFER_PAGE_SIZE, INITIAL_BUFFER_SIZE, BODY_KIND_CONTENT_LENGTH, EVENT_RANGE_SIZE, EVENT_HEADERS_SIZE, miloEnabled, miloInstance, H1Parser, parseLen, headersEnd, parseData, consumedTotal, errorName, errorDescription, firstEvent, eventLen, shouldUpgrade, bodyKind, charsetSeparator, languageSeparator, isContinuation, localMaxConcurrentStreams, remoteMaxConcurrentStreams, kRetireClient, kRetiring, ret2, CacheController, finalUrl, redirectCacheControl, hopDirectives, finish304, targetSize, targetCount, abortReason, COMPRESS_THRESHOLD, hasZstd, storedBody, expiresMs, maxTimeValue, minParserItems, maxParserItems, bytesPerParserItem, parserItemLimit, dataSize, eventSize, maxReconnectionTime, BILLING_BUSINESS_CODES, LOBSTERAI_BANNED_MARKERS, freeString, pointers, setEventFieldSize, probeCredentialOnce
 - `packages/standalone/channels/worker.mjs` → `packages/standalone/channels/worker.ts`: friendlyModelId, modelAliases, clean, idx, aliases, unavailable, alias, key, aliasesByModel, baseRow, incomingModel
 - `packages/standalone/frontend/agents.tsx` → `packages/standalone/frontend/agents.tsx`: attached, toggle, clientReveal, accountReveal
 - `packages/standalone/frontend/app.tsx` → `packages/standalone/frontend/app.tsx`: pluginPages, pageIds, pluginPage
@@ -352,6 +416,8 @@
 - `packages/standalone/frontend/settings-data.mjs` → `packages/standalone/frontend/settings-data.mjs`: laneExits, freeLane
 - `packages/standalone/frontend/settings.tsx` → `packages/standalone/frontend/settings.tsx`: clearExits, cleared
 - `packages/standalone/frontend/usage.tsx` → `packages/standalone/frontend/usage.tsx`: MetricValue, animated
+- `packages/standalone/management.mjs` → `packages/standalone/management.ts`: validateFreeLane, outletMask, injectPluginBridge, servePluginAsset, touchSession, renewed, routableRows, routableIds, PLUGIN_ASSET_RE, pluginAssetPath, pluginPageAsset, pluginBase
+- `packages/standalone/service.mjs` → `packages/standalone/service.ts`: applyFreeLaneExits, completeCatalog, completeState, familyKeysById, routableRows, publicRows, coreRoutable, coreMembership
 - `packages/standalone/web/app.js` → `packages/standalone/web/app.js`: K5
 - `scripts/build-legacy-payload.mjs` → `scripts/build-legacy-payload.mjs`: exportedNames, bundleToFile, o2aInlineAssets, keepParentExternals, source, names, segment, aliased, barrel, built, o2aModules, seenExports, o2aSpecs, coreSpecs, manifestFiles, countFiles, absolute, plainFiles, partSlots, partBudget, mod, gzipAsync
 - `scripts/build-magpie-engine.mjs` → `scripts/build-magpie-engine.mjs`: patchDir, patches, patchDigests
@@ -359,29 +425,35 @@
 - `scripts/build-standalone-channels.mjs` → `scripts/build-standalone-channels.mjs`: qoderWasmPaths, qoderWasmPath
 - `scripts/pack-standalone.mjs` → `scripts/pack-standalone.mjs`: sourceFiles
 - `scripts/source-rewrite/contracts.mjs` → `packages/standalone/channels/contracts.ts`: installChannelSourceHooks, importChannelModule, extractChannelModels, extractRpcMethods, extractErrorClassifierProbes, resolveCitation, checkCitations, readChannelContracts, validateChannelContracts, buildProviderRegistrySnapshot, missingSourceFiles, BlockAssembler, HERE, REPO_ROOT, KNOWN_STATUS, FIXED_STATUS, RED_STATUSES, CHANNEL_SRC, BASELINE_DIR, ACCOUNT_PROVIDERS, REQUIRED_SOURCE_FILES, PRODUCT_MODULES, REQUIRED_FACETS, HOST_STUB, hooksInstalled, transpile, typescript, sourceRoot, url, out, owner, rows, kept, file, lines, startIndex, depth, opened, endIndex, match, lobsterai, trae, compat, probe, resolved, problems, fail, declared, frozenRpc, liveRpc, products, byId, frozenIds, liveIds, onlyFrozen, onlyLive, frozenModels, liveModels, actual, frozenHas, liveHas, frozen, live, evidence, cite, rotation, endpoints, protectedInputs, absolute, bytes, reds, registry, providers
-- `src/accounts/providers/cline/adapter.js` → `packages/core/adapter.ts`: createClineAdapter, refresh, resolveToken, fetchRecommended, fetchRecommendedExtra, fetchAllIds, planUsage, requestLogSnapshot, HISTORY_LIMIT, requestLog, ref, stored, parsed, response, access, startedAt, available, rows, limits
-- `src/accounts/providers/gemini/adapter.js` → `packages/core/adapter.ts`: createGeminiAdapter, refresh, resolveProject, consume, readFrame, frameChunks, buildRequest, mapGeminiFinish, firstUserText, safeParse, canonicalLength, projectCache, sessionGenerations, available, stored, ref, parsed, response, cached, fromCredential, project, spec, normalized, imageRefs, resolved, accountId, baseSessionId, generation, endpointIndex, refreshed, signatureRetried, sessionBumped, droppedSignatures, rotations, activeCredential, activeEntry, quotaLike, cooldown, kind, decoder, sawContent, sawToolCall, bestTotal, terminated, data, joined, chunks, inner, args, total, frame, output, settled, contents, part, signature, inline
+- `src/accounts/providers/cline/adapter.js` → `packages/core/adapter.ts`: createClineAdapter, refresh, resolveToken, fetchRecommended, fetchRecommendedExtra, fetchAllIds, planUsage, requestLogSnapshot, HISTORY_LIMIT, requestLog, ref, stored, parsed, response, access, startedAt, available, limits
+- `src/accounts/providers/gemini/adapter.js` → `packages/core/adapter.ts`: createGeminiAdapter, refresh, resolveProject, consume, readFrame, frameChunks, buildRequest, mapGeminiFinish, firstUserText, safeParse, canonicalLength, projectCache, sessionGenerations, available, stored, ref, parsed, response, cached, fromCredential, project, spec, normalized, imageRefs, resolved, accountId, baseSessionId, endpointIndex, refreshed, signatureRetried, sessionBumped, droppedSignatures, rotations, activeCredential, activeEntry, quotaLike, kind, decoder, sawContent, sawToolCall, bestTotal, terminated, data, joined, chunks, inner, args, total, frame, output, settled, contents, part, signature, inline
 - `src/accounts/providers/lobsterai/adapter.js` → `packages/core/adapter.ts`: createLobsteraiAdapter, refresh, mapErrorCode, ref, stored, parsed, response
-- `src/accounts/providers/loomy/adapter.js` → `packages/core/adapter.ts`: createLoomyAdapter, balanceOf, nextAccount, poolProxy, refresh, balanceCache, BALANCE_TTL_MS, BALANCE_FAILURE_TTL_MS, cached, response, candidates, withBalance, credential, balance, known, allowPermanent, ranked, spendable, chosen, ref, stored, parsed, envelope, available, rows, mapped
-- `src/accounts/providers/minimax/adapter.js` → `packages/core/adapter.ts`: createMinimaxAdapter, refresh, consume, DEFAULT_FIRST_TOKEN_MS, DEFAULT_CHUNK_MS, available, stored, ref, parsed, response, imageRefs, inlined, bytes, normalized, resolved, kind, sawContent, sawToolUse, firstFrame, usageEmitted, terminated, startUsage, piece, current, output, settled, rows, curated, modalities
-- `src/accounts/providers/qoder/adapter.js` → `packages/core/adapter.ts`: createQoderAdapter, refresh, waitForQueue, consume, defaultFrames, defaultSleep, QUEUE_HITS_BEFORE_ROTATE, QUEUE_MS_BEFORE_ROTATE, QUOTA_COOLDOWN_MS, product, available, stored, ref, parsed, response, normalized, tried, refreshed, lastKind, lastStatus, resolved, kind, frames, wait, terminated, sawContent, sawToolCall, usageEmitted, delivered, queueHits, attempts, toolCalls, piece, index, current, cached, output, settled, onAbort
-- `src/accounts/providers/raccoon/adapter.js` → `packages/core/adapter.ts`: createRaccoonAdapter, refresh, poolProxy, balance, resolveToken, CLIENT_HEADERS, ref, stored, parsed, response, access, available, rows, curated, data
-- `src/accounts/providers/trae/adapter.js` → `packages/core/adapter.ts`: createTraeAdapter, refresh, consume, checkinDeviceId, flatten, toSoloMessage, DEFAULT_FIRST_TOKEN_MS, DEFAULT_CHUNK_MS, available, stored, ref, parsed, host, response, access, normalized, imageRefs, functionName, refreshed, lastKind, lastStatus, resolved, chatBody, solo, toolCalls, terminated, sawContent, sawToolCall, firstFrame, usageEmitted, delivered, piece, index, current, settled, base, calls
-- `src/accounts/providers/zcode/adapter.js` → `packages/core/adapter.ts`: createZcodeAdapter, refresh, consume, handleFrame, captcha, available, stored, ref, parsed, response, normalized, imageRefs, resolved, accountId, concurrencyAttempt, captchaAttempt, quotaRound, probeRejected, needsCaptcha, startedAt, kind, contentType, sawContent, sawToolUse, usageEmitted, terminated, succeededWithoutCaptcha, decoder, data, colon, piece, current, output, settled, rows, curated
-- `src/adapter.js` → `packages/core/adapter.ts`: globalSessionWarned, state, snapshot, controller, onAbort, cleanup, started, rejectedTurn, candidates, tried, committed, turnModel, recordRejectedTurn, kilo, freeLane, gate, since, lifted, sessionSeed, recoveryId, attemptMessages, attemptBudget, nextIndex, totalUsage, rejectedInputUsage, trustedOutcome, collectUsage, trusted, turnRecorded, finishTurn, attemptSavings, payloadFor, patch, attemptStarted, recovering, savingsSink, renameMap, remainingMs, expired, timeoutMs, delivered, continuationScheduled, usageAdded, advanceVerdict, elapsed, maxTokensCut, silentStop, remainingTokens, continuationBudget, nextMessages, failedEnding, normalEnding, answered, terminal, credential, constructor
+- `src/accounts/providers/loomy/adapter.js` → `packages/core/adapter.ts`: createLoomyAdapter, balanceOf, nextAccount, poolProxy, refresh, balanceCache, BALANCE_TTL_MS, BALANCE_FAILURE_TTL_MS, cached, response, candidates, withBalance, balance, known, allowPermanent, ranked, spendable, chosen, ref, stored, parsed, envelope, available, mapped
+- `src/accounts/providers/minimax/adapter.js` → `packages/core/adapter.ts`: createMinimaxAdapter, refresh, consume, DEFAULT_FIRST_TOKEN_MS, DEFAULT_CHUNK_MS, available, stored, ref, parsed, response, imageRefs, inlined, bytes, normalized, resolved, kind, sawContent, sawToolUse, firstFrame, usageEmitted, terminated, startUsage, piece, current, output, settled, curated, modalities
+- `src/accounts/providers/qoder/adapter.js` → `packages/core/adapter.ts`: createQoderAdapter, refresh, waitForQueue, consume, defaultFrames, defaultSleep, QUEUE_HITS_BEFORE_ROTATE, QUEUE_MS_BEFORE_ROTATE, QUOTA_COOLDOWN_MS, product, available, stored, ref, parsed, response, normalized, tried, refreshed, lastKind, lastStatus, resolved, kind, frames, terminated, sawContent, sawToolCall, usageEmitted, delivered, queueHits, attempts, toolCalls, piece, index, current, cached, output, settled, onAbort
+- `src/accounts/providers/raccoon/adapter.js` → `packages/core/adapter.ts`: createRaccoonAdapter, refresh, poolProxy, balance, resolveToken, CLIENT_HEADERS, ref, stored, parsed, response, access, available, curated, data
+- `src/accounts/providers/trae/adapter.js` → `packages/core/adapter.ts`: createTraeAdapter, refresh, consume, checkinDeviceId, flatten, toSoloMessage, DEFAULT_FIRST_TOKEN_MS, DEFAULT_CHUNK_MS, available, stored, ref, parsed, response, access, normalized, imageRefs, functionName, refreshed, lastKind, lastStatus, resolved, chatBody, solo, toolCalls, terminated, sawContent, sawToolCall, firstFrame, usageEmitted, delivered, piece, index, current, settled, base, calls
+- `src/accounts/providers/zcode/adapter.js` → `packages/core/adapter.ts`: createZcodeAdapter, refresh, consume, handleFrame, captcha, available, stored, ref, parsed, response, normalized, imageRefs, resolved, accountId, concurrencyAttempt, captchaAttempt, quotaRound, probeRejected, needsCaptcha, startedAt, kind, contentType, sawContent, sawToolUse, usageEmitted, terminated, succeededWithoutCaptcha, decoder, data, colon, piece, current, output, settled, curated
+- `src/adapter.js` → `packages/core/adapter.ts`: snapshot, controller, onAbort, cleanup, started, rejectedTurn, candidates, tried, committed, turnModel, recordRejectedTurn, recoveryId, attemptMessages, attemptBudget, nextIndex, totalUsage, rejectedInputUsage, trustedOutcome, collectUsage, trusted, turnRecorded, finishTurn, attemptSavings, payloadFor, patch, attemptStarted, recovering, savingsSink, renameMap, remainingMs, expired, timeoutMs, delivered, continuationScheduled, usageAdded, advanceVerdict, elapsed, maxTokensCut, silentStop, remainingTokens, continuationBudget, nextMessages, failedEnding, normalEnding, answered, terminal, constructor
 - `src/aggregate.js` → `packages/core/aggregate.ts`: refusalTexts, emittedRefusals, emitRefusal
-- `src/anthropic.js` → `packages/gateway/anthropic.ts`: isObject, harnessImage, toolResultBlocks, assistantBlocks, reasoningEffortFor, sseFrame, contentDelta, ensureState, closeStreamingBlock, openStreamingBlock, toolSlot, openToolBlock, closeToolBlock, closeAllBlocks, hasToolBlock, anthropicFrames, usageOf, parseInput, anthropicMessage, toAnthropicUsage, foldAnthropicOutcome, countTokens, BALANCED_AT, DEEP_AT, budget, callId, maxTokens, slot, another, fragment, carried, failure, parsed, calls, bySlot, byId, textChars, images, rows, toolChars, toolCount, toolTokens
+- `src/anthropic.js` → `packages/gateway/anthropic.ts`: sseFrame, contentDelta, ensureState, closeStreamingBlock, openStreamingBlock, toolSlot, openToolBlock, closeToolBlock, closeAllBlocks, hasToolBlock, anthropicFrames, usageOf, parseInput, anthropicMessage, toAnthropicUsage, foldAnthropicOutcome, countTokens, slot, another, fragment, carried, failure, parsed, bySlot, byId, textChars, images, rows, toolChars, toolCount, toolTokens
+- `src/catalog.js` → `packages/core/catalog.ts`: terminalFreeName, catalogFamilyKey, catalogFamilyKeys, upstreamCapabilities, localCapabilitiesFor, capabilityTagsOf, FAMILY_ALIASES, strippedTerminal, fromWire
 - `src/chan-relay.js` → `packages/core/chan-relay.ts`: foldDeveloperRole, shouldFoldRequest, readBody, RequestBodyTooLargeError, RELAY_BODY_LIMIT, buffer, folded, messages, contentType, chunks, size, settled, settle, bodyLimit, buffered, constructor
 - `src/core/completion.js` → `packages/core/completion.ts`: bare, ns
+- `src/core/runtime.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, laneGate, clearLaneBreaker, recordPassiveResult, noteFreeLaneOutcome, familyKeysById, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
 - `src/core/stats.js` → `packages/core/stats.ts`: empty
+- `src/core.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, laneGate, clearLaneBreaker, recordPassiveResult, noteFreeLaneOutcome, familyKeysById, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
 - `src/eac.js` → `packages/core/eac.ts`: loadEacRootCa, eacTrustCa, EAC_ROOT_CA_PEM, EAC_ROOT_CA_FINGERPRINT256, proxyUrl, forward, abortDial, proxyAuth, seen, observe, detail
-- `src/egress.js` → `packages/gateway/egress.ts, packages/core/egress-probe.ts`: parseExitEntry, setFreeLaneProxies, setFreeLaneProxy, setFreeLaneMaxTries, freeLaneProxyActive, freeLaneExitSnapshot, clearLaneExits, exitUsable, laneExitCandidates, noteLaneExitResult, isAbuseRefusal, laneRetryAfterMs, sessionOf, envProxyFor, laneProxyEcho, peekBody, relayFetch, laneProxiedFetch, renderMihomoConfig, findMihomoBinary, mihomoNames, mihomoSearchRoots, scanMihomo, statOrNull, notExecutable, outletLabel, readOutletSelection, lastDelay, controllerJson, READY_TIMEOUT_MS, laneExits, laneMaxTries, LANE_ABUSE_COOLDOWN_MS, LANE_TRANSPORT_COOLDOWN_MS, LANE_QUOTA_DEFAULT_MS, LANE_QUOTA_MAX_MS, ABUSE_MARKERS, pool, seen, cleared, usable, hash, ordered, laneRoundRobin, seconds, date, noProxy, bare, httpProxy, fromEnv, poolExits, fallbackProxy, isPost, bunProxy, retryAfterMs, peeked, reader, total, headerObject, onAbort, webBody, dir, mixedPort, apiPort, secret, outletAuth, configPath, spawnError, stat, roots, installs, prefix, ranked, delay
+- `src/egress.js` → `packages/gateway/egress.ts, packages/core/egress-probe.ts`: outletAuth, configPath, spawnError
 - `src/extensions.js` → `packages/core/extensions.ts`: COVER_NAME_RE
 - `src/feed.js` → `packages/core/feed.ts`: feedbackBaseOf, safeVerifyUrl, feedbackCall, createFeedback, URGENT_TRUST_MS, FEEDBACK_DEFAULT_BASE, FEEDBACK_MAX_TITLE, FEEDBACK_MAX_DETAIL, FEEDBACK_KINDS, feedbackFail, code, call, token, auth, kind, detail
+- `src/forward.js` → `packages/gateway/forward-server.ts`: forwardedArgs, recordForwardedArgs, namedEarlier, finalArgs, emitToolFrame, toolArgsTruncated, emitAction, actualArgsCut, wireOutcome
 - `src/gateway-keys.js` → `packages/gateway/store.ts`: fail, isRecord, normalizeLabel, normalizeScopes, normalizeModels, normalizeCreatedAt, normalizeRecords, metadataOf, tokenDigest, validToken, validateCreateInput, createGatewayKey, listGatewayKeys, revokeGatewayKey, authenticateGatewayKey, gatewayKeyAllows, GATEWAY_KEY_SCOPES, MAX_GATEWAY_KEYS, MAX_GATEWAY_KEY_MODELS, MAX_GATEWAY_KEY_LABEL_LENGTH, SCOPE_SET, SCOPE_INDEX, TOKEN_PREFIX, TOKEN_RANDOM_LENGTH, PREFIX_LENGTH, ID_RE, DIGEST_RE, MODEL_RE, ownKeys, sameKeys, actual, sorted, seen, prefixes, digests, allowedKeys, normalized, createdAt, supplied, matched, expected, equal
-- `src/gemini.js` → `packages/gateway/gemini.ts`: fields, geminiError, schema, functionPart, estimate, geminiEndpoint, upstreamError, MAX_PENDING_BYTES, methods, inline, file, ids, flush, kinds, blocks, thinking, effort, budget, prompt, cached, thoughts, input, secrets, safeMessage, rows, pageSize, pageToken, size, identity, declared, slots, sentIds, sentSignatures, signature, pendingBytes, truncated, sawText, sawThought, send, flushCall, hash, slot, result, failed, failure
+- `src/gemini.js` → `packages/gateway/gemini.ts`: geminiError, functionPart, estimate, geminiEndpoint, upstreamError, MAX_PENDING_BYTES, methods, secrets, safeMessage, rows, pageSize, pageToken, identity, declared, slots, sentIds, sentSignatures, signature, pendingBytes, truncated, sawText, sawThought, send, flushCall, hash, slot, failed, failure
+- `src/http.js` → `packages/gateway/server.ts`: deadlineFor, headRead, rawHtml, isHtmlPage, statusCarriesNoVerdict, completeData, valueText
+- `src/kilo.js` → `packages/core/kilo.ts`: listingETag, rawMeta, rawDetail, providerName, providerSuffix
 - `src/local-optimize.js` → `packages/gateway/optimize.ts`: splitCommandWords, commandStart, executableName, readFacts, asksForTitle, asksForFilepaths, SUBCOMMAND_TAKING, FILE_READERS, GREP_VALUE_FLAGS, GREP_PATTERN_FLAGS, BLANK, started, escapes, name, patternGiven, systemTexts, topLevel, conversational, suggestionMarked, DETECTORS, end, facts
-- `src/model-test.js` → `packages/core/model-test.ts`: siteRootFor, metricOf, tickOf, perfFrom, pointOf, seriesFrom, readSeries, readPerf, BUN_MISSING_DETAIL_PREFIX, bunDetail, transportReady, METRICS_TIMEOUT_MS, WINDOW_HOURS, SETTLING_GAP, path, n, rate, latency, speed, series, ticks, reference, ts, rows, url, models, perf
+- `src/magpie-engine.js` → `packages/core/magpie-engine.ts`: engineAppearanceBridge, gatewayURL, runController, webPort, ownedID, savedKey, webKey, agentHome, agentRoaming, agentLocal, revisionFile, previousRevision, spawnFailed, nominated
 - `src/o2a/gateway-body.js` → `packages/core/o2a/gateway-body.ts`: options
 - `src/o2a/headers.js` → `packages/core/o2a/headers.ts`: entropy
 - `src/o2a/identity.js` → `packages/core/o2a/identity.ts`: encodePhaseField, encodeFixedBase62, mintSessionIdentifier, FIELD_BITS, FIELD_MASK, COUNTER_ONE, PAYLOAD_OFFSET, PAYLOAD_BYTES, PAYLOAD_CHARS, MS_PER_DAY, processSalt, stored, period, stamp, field, text, payload
@@ -389,6 +461,7 @@
 - `src/o2a/official-tools.js` → `packages/core/o2a/official-tools.ts`: SHELL_OS, SHELL_NAME, fn
 - `src/o2a/tool-renames.js` → `packages/core/o2a/tool-renames.ts`: isWireToolName, LEGACY_CLIENT_TOOL_PREFIXES, DIGEST_HEX, COUNTER_SUFFIX, split, allHex, issued, OFFICIAL_BY_SPELLING, drifted, namespace, bare, lower
 - `src/o2a/toolshape.js` → `packages/core/o2a/toolshape.ts`: deLiteralize, carriesOfficialDefinition, withWireName, withDeLiteralizedDescription, declarationsFromLegacyFunctions, assignWireName, remapToolReferences, carriesContent, servedName, rewriteFlatRecord, rewriteChatRecord, rewriteClaudeRecord, dropUnservedHistory, shapeToolSurface, SHAPED, wrapper, rendered, target, schema, targetSchema, canonical, existing, minted, nested, mapped, blocks, records, ctx, rewrite, preserved, state, officialName, unique, seenWire
+- `src/o2a.js` → `packages/core/o2a.ts`: OFFICIAL_PROMPT_V2, OFFICIAL_TOOLS_V2, description2
 - `src/probe.js` → `packages/gateway/probe.ts`: probeModel, buildPing, detectEgress, probeCatalog, ECHO_SOURCES, PING_PROMPT, started, body, parsed, controller, relayAbort, response, payload, ip, country, results, cursor, workers, index, startedAt, result
 - `src/recovery.js` → `packages/gateway/recovery.ts`: OMITTED
 - `src/route/classify.js` → `packages/gateway/classify.ts`: selectedVerdict, exponent, accountAuth, accountPermission, accountRate, providerCapacity, missingModel, transientServer, TEXT_RULES, STATUS_RULES, candidates, textRules, statusRules, selected, label, requestError, amount
@@ -410,7 +483,10 @@
 - `src/token-saver/compact/registry.js` → `packages/core/token-saver/registry.ts`: ALL, byName
 - `src/token-saver/inject.js` → `packages/core/token-saver/inject.ts`: stripContent, stripRows, result, value, position
 - `src/token-saver/prompts.js` → `packages/core/token-saver/prompts.ts`: answerBoundary, answerLevels, codeBoundary, codeLevels
+- `src/token-saver.js` → `packages/core/token-saver`: compactField, LINE_NUMBER2, PORCELAIN_ROW2
 - `src/updater.js` → `packages/core/updater.ts`: proxyPrefix, escaped
+- `src/upstream.js` → `packages/core/upstream.ts`: declaredToolName
+- `vendor/channel-pack/pack.js` → `vendor/channel-pack/pack.js`: isUndiciFormData, dealloc, hasDebug, isAutodetect, isRequest, shouldManageUnconsumed, shouldSuspendAfterHeaders, getMaxStartLineLength, getMaxHeaderLength, getMaxBodyPayload, shouldContinueWithoutData, isConnect, isDebug, shouldSkipBody, getState, getPosition, getParsed, getErrorCode, getMethod, getStatus, hasConnectionClose, hasConnectionUpgrade, getContentLength, getChunkSize, getRemainingContentLength, getRemainingChunkSize, hasContentLength, hasTransferEncoding, hasChunkedTransferEncoding, hasUpgrade, hasTrailers, getErrorDescription, setShouldAutodetect, setShouldContinueWithoutData, setIsRequest, setIsConnect, setDebug, setShouldManageUnconsumed, setShouldSuspendAfterHeaders, setMaxStartLineLength, setMaxHeaderLength, setMaxBodyPayload, setShouldSkipBody, setActiveCallbacks, setActiveEvents, simpleCreate, simpleDestroy, getMilo, setMiloEnabled, getMiloEnabled, pauseResponseStream, resumeResponseStream, closeClients, isReplacedHeader, buildResumeHeaders, getContentType, isCompressibleContentType, kWebAssemblyNotSupportedError, WebAssemblyNotSupportedError, kMaxRedirectsError, MaxRedirectsError, defaultWebSocketMaxFragments, defaultWebSocketMaxPayloadSize, require_simd, wasmModule, Callbacks, CallbackActives, EventActives, States, ParserFields, milo, require_no_simd, require_parser_h1, kPausedByHandler, BUFFER_PAGE_SIZE, INITIAL_BUFFER_SIZE, BODY_KIND_CONTENT_LENGTH, EVENT_RANGE_SIZE, EVENT_HEADERS_SIZE, miloEnabled, miloInstance, H1Parser, parseLen, headersEnd, parseData, consumedTotal, errorName, errorDescription, firstEvent, eventLen, shouldUpgrade, bodyKind, charsetSeparator, languageSeparator, isContinuation, localMaxConcurrentStreams, remoteMaxConcurrentStreams, kRetireClient, kRetiring, ret2, CacheController, finalUrl, redirectCacheControl, hopDirectives, finish304, targetSize, targetCount, abortReason, COMPRESS_THRESHOLD, hasZstd, storedBody, expiresMs, maxTimeValue, minParserItems, maxParserItems, bytesPerParserItem, parserItemLimit, dataSize, eventSize, maxReconnectionTime, BILLING_BUSINESS_CODES, LOBSTERAI_BANNED_MARKERS, LOBSTERAI_SUSPENDED_ATTRIBUTIONS, pointers, setEventFieldSize, probeCredentialOnce
 - `vendor/channel-pack/src/index.ts` → `vendor/channel-pack/src/index.ts`: waitMs, quotaMarker
 - `vendor/channel-pack/src/lobsterai-adapter.ts` → `vendor/channel-pack/src/lobsterai-adapter.ts`: resetAtMs, when, suspendedUntil, suspendedResetAtMs
 - `vendor/channel-pack/src/lobsterai-errors.ts` → `vendor/channel-pack/src/lobsterai-errors.ts`: isLobsteraiSuspendedNotice, parseLobsteraiSuspendedResetAt, LOBSTERAI_SUSPENDED_SUBJECT, LOBSTERAI_SUSPENDED_RESUME_PATTERN, match, parsed

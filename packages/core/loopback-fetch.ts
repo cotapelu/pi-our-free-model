@@ -1,7 +1,18 @@
 /**
- * Private engine traffic must not use the host's replaceable fetch or proxy.
+ * The **Node** half of the two transports private engine traffic may use.
  *
  * Ported from dsh's `src/loopback-fetch.js`.
+ *
+ * Why there are two: `src/bun-fetch.js` is a genuinely second transport, not a
+ * variant of this one — it runs the request inside a Bun subprocess, which has
+ * both a different TLS/client fingerprint and a *per-request* `proxy` option
+ * that Node's own fetch lacks. The OpenCode inference lane needs both properties,
+ * because a local proxy plugin there rewrites and corrupts the request body. So
+ * the distinction is kept rather than collapsed: this module stays Node's own
+ * `http` stack pointed at loopback (no subprocess, no second runtime, no
+ * replaceable global `fetch` or env proxy), and the Bun transport lives in its
+ * own module — `packages/gateway/bun-fetch.ts` — which `packages/gateway/egress.ts`
+ * picks per lane. Deleting either half would leave a lane with no way out.
  *
  * @module pi-extension/loopback-fetch.js
  */
