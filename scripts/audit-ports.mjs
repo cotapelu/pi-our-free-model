@@ -241,7 +241,15 @@ for (const name of ACCOUNT_PROVIDER_DIRS) {
   }
 }
 
-/** Extensions the port keeps as `.ts`/`.mjs` rather than translating wholesale. */
+/**
+ * Extensions the port keeps as `.ts`/`.mjs` rather than translating wholesale.
+ *
+ * Image/font assets are in the list on purpose: the audit's job is "does a port
+ * of this file exist on disk", and a missing `icon.svg` is exactly the bug this
+ * caught (the standalone vite build failed on `../../../../icon.svg?inline` for
+ * four months because the audit's extension list had no `.svg` and so never
+ * asked the question).
+ */
 const CODE_EXT = new Set([
   ".js",
   ".mjs",
@@ -257,6 +265,12 @@ const CODE_EXT = new Set([
   ".wasm",
   ".rs",
   ".txt",
+  ".svg",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".woff",
+  ".woff2",
 ]);
 
 /** Nối file code của bản gốc theo thứ tự ổn định. */
