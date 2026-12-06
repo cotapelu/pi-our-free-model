@@ -34,6 +34,7 @@
     "install": "npm run build && node scripts/install-local.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "test": "node tests/run-all.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:pi-extension": "npm run build && node tests/run-all.mjs",
     "verify:upstream": "node scripts/reverify-upstream.ts",
     "start:server": "node dist/apps/server/main.js",

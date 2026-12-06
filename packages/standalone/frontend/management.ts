@@ -21,6 +21,14 @@ export async function management<T>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  /**
+   * `signOutOn401` decides whether a 401 kicks the whole console session. It
+   * must by default (a management session that expired really is gone); the
+   * feedback page opts out, because there a 401 means only that the *feedback
+   * token* lapsed and the console session is still good — it clears that one
+   * token instead of logging the operator out of their own machine.
+   */
+  options?: { signOutOn401?: boolean },
 ): Promise<T> {
   const response = await fetch(`/api/management${path}`, {
     method: body === undefined ? "GET" : "POST",
@@ -33,7 +41,7 @@ export async function management<T>(
       ? AbortSignal.any([signal, AbortSignal.timeout(30000)])
       : AbortSignal.timeout(30000),
   });
-  if (response.status === 401)
+  if (response.status === 401 && options?.signOutOn401 !== false)
     window.dispatchEvent(new CustomEvent("ofm:unauthorized"));
   const value = await response.json().catch(() => {
     throw new Error(`服务返回了无效响应 (${response.status})`);

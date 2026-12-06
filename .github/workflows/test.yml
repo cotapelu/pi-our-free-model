@@ -1,0 +1,97 @@
+name: test
+
+# The required check contexts in ruleset 24626699 are literal strings, including
+# the workflow and event labels. Explicit job names must match those contexts;
+# GitHub's combined display labels do not change the names reported by each job.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: test / offline (pull_request)
+    runs-on: ubuntu-latest
+    steps:
+      # Catalog revision checks need the history of the published files.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # `--ignore-scripts`: this package's `install` lifecycle script builds the
+      # tree, which the job spells out itself below instead of hiding in a hook.
+      - run: npm install --ignore-scripts
+      # Upstream runs `node scripts/test-all.mjs --mode "$TEST_MODE"` — the port
+      # has no `scripts/test-all.mjs`. Its runner is `node tests/run-all.mjs`,
+      # and upstream's `--mode contributor` intent (never spend a contributor's
+      # quota wall on a PR) is already the port's default: the live suites
+      # (`*-integration.ts`, `acceptance-live.ts`) are opt-in through `--live`
+      # and are skipped otherwise, so the contributor/all split has no mapping
+      # to make. The suites are spawned as plain `node <suite>.ts` and import
+      # from `dist/`, so the build is a prerequisite upstream got for free from
+      # running TypeScript in-process.
+      - name: Validate code or the complete main tree
+        env:
+          TEST_MODE: ${{ github.event_name == 'pull_request' && 'contributor' || 'all' }}
+        run: |
+          npm run build
+          node tests/run-all.mjs
+
+  release-readiness:
+    name: test / release-readiness (pull_request)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      # Upstream runs `npm run test:release`; the port's equivalent gate is
+      # `npm run check` (build → every offline suite → lint). It is the same
+      # three-part release-readiness question upstream asks, answered with this
+      # package's scripts, and it is the reason the job name above is unchanged.
+      - run: npm run check
+
+  # The whole node-side tree is kept under strict TypeScript checking — upstream
+  # narrows this to its adapter seam because its browser halves have their own
+  # entry points; here the browser half (packages/standalone/frontend, which is
+  # excluded from the root tsconfig and has its own) is checked by the
+  # standalone-frontend job below. This job installs development dependencies
+  # without running lifecycle scripts.
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts
+      - run: npm run typecheck
+
+  standalone-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # Upstream: `npm ci --prefix packages/standalone --ignore-scripts` then
+      # `npm run typecheck:standalone` then the two `--check` scripts. The port
+      # folds its frontend typecheck into `npm run build:standalone`
+      # (`tsc -p tsconfig.json` → `tsc -p packages/standalone/tsconfig.json` →
+      # copy the registry → build the UI), so that one command is the port's
+      # `typecheck:standalone`; the two `--check` invocations stay exactly as
+      # upstream wrote them, because both scripts already implement `--check`.
+      - run: npm ci --prefix packages/standalone --ignore-scripts
+      - run: npm run build:standalone
+      - run: node scripts/build-standalone-ui.mjs --check
+      - run: node scripts/build-legacy-payload.mjs --check
