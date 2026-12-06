@@ -300,6 +300,42 @@ function portPathOf(rel) {
   return [rel.startsWith("scripts/") || rel.startsWith(".github/") ? rel : asTs];
 }
 
+/**
+ * Source files that are **esbuild bundles** of a whole cluster, not modules.
+ *
+ * The port deliberately keeps those clusters as separate files, so scanning
+ * "the file this maps to" reports every name that lives in a *sibling* module
+ * as missing — hundreds of lines of noise that buries the real gaps (egress,
+ * catalog, contracts). For these, pass 3 scans the whole port tree instead,
+ * exactly as the old script's `BUNDLES` set did.
+ */
+const BUNDLE_SOURCES = new Set([
+  "index.js",
+  "client.js",
+  "src/o2a.js",
+  "src/core.js",
+  "src/core/runtime.js",
+  "src/http.js",
+  "src/forward.js",
+  "src/stream.js",
+  "src/messages.js",
+  "src/kilo.js",
+  "src/sponsor.js",
+  "src/subscription-adapter.js",
+  "src/upstream.js",
+  "src/bun-fetch.js",
+  "src/magpie-engine.js",
+  "src/magpie-models.js",
+  "src/open-external.js",
+  "src/catalog.js",
+  "src/token-saver.js",
+  "src/token-saver/index.js",
+  "packages/standalone/service.mjs",
+  "packages/standalone/management.mjs",
+  "packages/standalone/channels/business.mjs",
+  "vendor/channel-pack/pack.js",
+]);
+
 /** Mọi export tên của một file JS/TS, theo cả hai cách viết. */
 function exportNames(text) {
   const names = new Set();
@@ -406,6 +442,17 @@ if (!fs.existsSync(source)) {
   process.exit(2);
 }
 
+/** Toàn bộ văn bản của bản port — dùng cho lượt 2 và cho các file bundle. */
+const allPortText = targetFiles(root)
+  .map((file) => {
+    try {
+      return fs.readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  })
+  .join("\n");
+
 const files = sourceFiles(source);
 let ported = 0;
 const missing = [];
@@ -424,7 +471,9 @@ for (const full of files) {
     continue;
   }
   const text = fs.readFileSync(full, "utf8");
-  const corpus = portCorpus(portRel);
+  const corpus = BUNDLE_SOURCES.has(rel)
+    ? allPortText
+    : portCorpus(portRel);
   if (corpus === "") {
     missing.push([rel, portRel]);
     rows.push({
@@ -459,15 +508,6 @@ for (const full of files) {
 }
 
 // ── lượt 2: toàn bộ export của bản gốc, soi trên toàn bộ bản port ────────────
-const allPortText = targetFiles(root)
-  .map((file) => {
-    try {
-      return fs.readFileSync(file, "utf8");
-    } catch {
-      return "";
-    }
-  })
-  .join("\n");
 const projectGaps = [];
 const seenProject = new Set();
 for (const full of files) {
