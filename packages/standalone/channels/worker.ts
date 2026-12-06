@@ -22,6 +22,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { createCredentials } from "./credentials.js";
 import { attachments } from "./images.js";
 import { toChatMessages, toToolDefs } from "../../../messages.js";
+import { RPC_METHOD, RPC_PATH } from "../../../accounts/api/rpc.js";
 import {
   apply,
   toGenerateOptions,
@@ -173,17 +174,17 @@ async function models() {
 }
 
 async function rpc(call: any, signal?: AbortSignal) {
-  const route = routes.get("/api/channel-pack");
+  const route = routes.get(RPC_PATH);
   if (!route) throw new Error("渠道管理接口未注册");
   const response = await route.fetch(
-    new Request("http://localhost/api/channel-pack", {
+    new Request(`http://localhost${RPC_PATH}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       signal,
       body: JSON.stringify({
         type: "client-request",
         rpcId: "standalone",
-        method: "channel-pack",
+        method: RPC_METHOD,
         payload: call,
       }),
     }),

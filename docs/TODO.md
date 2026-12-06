@@ -17,13 +17,16 @@
 ## 0. KIỂM KÊ TOÀN BỘ (lần chạy audit-ports.mjs mới nhất)
 
 ```
-File code: 609 · đã map: 383 · thiếu: 220 · cố ý không port: 6
-Export quét: 1718 · không thấy ở bất kỳ đâu: 59
-Drift trong file đã map: 292 (export 14 · definition 72)
+File code: 657 · đã map: 403 · thiếu: 252 · cố ý không port: 2
+Export quét: 1973 · không thấy ở bất kỳ đâu: 28
+Drift trong file đã map: 352 (export 30 · definition 99)
 ```
 
 > Số từ `node scripts/audit-ports.mjs` — trả lời "có tên không", **không**
 > trả lời "đúng hành vi không". Ghi `docs/audit-ports.md`.
+>
+> Cụm `src/accounts/**` (28 file) đã map hết: 0 file thiếu, 0 export thiếu,
+> 0 definition thiếu. Xem §1.5.
 
 ---
 
@@ -91,6 +94,35 @@ quét), không phải gap thực sự. Các gap thực sự đã được xử l
 | ------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `upstream.js` | `packages/core/upstream.ts` | ✅ Đã bổ sung ~20 định nghĩa (O2A_PORTED_VERSION, sessionForConversation, endpointFor, applyFingerprint, v.v.) |
 | `egress.js`   | `packages/core/egress.ts`   | ⏳ Đang tạo mới                                                                                                |
+
+### 1.5 Cụm tài khoản `src/accounts/**` → `packages/core/accounts/**` — ✅ XONG
+
+Port từng file từ bản 2.9.1 của `./dsh-our-free-model/` (28 file, ~9.600 dòng),
+giữ nguyên đường dẫn con (`api/`, `core/`, `providers/<kênh>/`) và mọi tên export:
+
+| Nhóm              | File port                                                                              | Nội dung giữ nguyên                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| core              | `accounts/core/errors.ts`                                                               | 9 mã lỗi đóng băng, `AccountError`/`ModelQueuedError`/`SlotAbortedError`, `hasCode`                     |
+| core              | `accounts/core/queue.ts`                                                               | `SerialQueue`, `ModelGate`, `sleepWithSignal`, `withQueueRotation` (3 hit / 20s rồi xoay; 180 lần, 10s, 30 phút) |
+| core              | `accounts/core/selection.ts`                                                           | thứ tự thủ công của user, cooldown theo (account, model), chỉ nới chưa rút ngắn, quét stamp hết hạn       |
+| core              | `accounts/core/index-store.ts`                                                        | chuẩn hoá row/rate-limit/blacklist/lock, ghi cả document một lượt, recovery từ credential-ref            |
+| core              | `accounts/core/upstream-signals.ts`                                                    | nhận diện queue/billing (status, SSE, JSON lồng), `retry-after` (0 là giá trị thật), `checkQueuedResponse` |
+| core              | `accounts/core/wire.ts`                                                               | `normalizeMessages`, SSE reader có idle timeout, usage, truncation, Anthropic/OpenAI tool shape          |
+| core              | `accounts/core/openai-chat-channel.ts`                                                | factory dùng chung cho 4 kênh OpenAI-chat                                                               |
+| core              | `accounts/core/backup.ts`                                                              | validate trước khi ghi, ghi credential trước index, mirror lock cũ                                      |
+| api               | `accounts/api/rpc.ts`                                                                 | 45 method đóng băng, envelope `client-request`/`server-response`, `writeFailure`                          |
+| providers (9 kênh) | `accounts/providers/<kênh>/adapter.ts` + `product.ts` (+ `lobsterai/errors.ts`)       | adapter, bảng model tĩnh, bộ phân loại lỗi đúng thứ tự của từng nhà cung cấp                             |
+
+**Nối vào chỗ port đang thiếu:** `packages/standalone/channels/runtime.ts` giờ
+chặn method ngoài bảng `RPC_METHODS` trước khi qua worker thread;
+`packages/standalone/channels/worker.ts` dùng `RPC_PATH`/`RPC_METHOD` từ
+`@ofm/core/accounts/api/rpc.js` thay vì literal. Đã thêm 19 dòng OVERRIDE vào
+`scripts/audit-ports.mjs` để audit soi đúng cụm file port.
+
+**Chưa port (cố ý):** `scripts/channel-*-test.mjs` của upstream test
+`vendor/channel-pack/src/*` (bản absorb cũ, API khác: `withQueueAccountRotation`,
+`throwIfModelQueued`, `LlmError`…), không test `src/accounts/**` — nên không có
+test script nào được thêm vào repo này.
 
 ---
 
@@ -200,6 +232,7 @@ node scripts/audit-ports.mjs                     # kiểm kê drift
 
 | Ngày       | Việc                                                                                                                                                                         |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-06 | Port cụm `src/accounts/**` (bản 2.9.1) → `packages/core/accounts/**`: 28 file, giữ nguyên queue/cooldown/selection policy, RPC envelope 45 method, index-store, wire, 9 kênh. Nối `RPC_METHODS` vào `channels/runtime.ts`, `RPC_PATH`/`RPC_METHOD` vào `channels/worker.ts`. Audit: 19 file accounts ra khỏi "thiếu", 0 export/definition thiếu. Build sạch, test 62 pass / 4 fail (4 lỗi cũ). |
 | 2026-11-11 | Viết lại AGENTS.md, GOAL.md, BAOCAO.md, TODO.md theo kiến trúc mới `packages/` + `apps/`                                                                                     |
 | 2026-11-11 | G12 xong: nền tảng extension đầy đủ (`plugins.ts` + `extensions.ts` + 62 check). `src/` chỉ còn phần mihomo của `egress.js` (cố ý)                                           |
 | 2026-11-11 | G11 xong: `o2a/` khớp nguồn + nối vào lane thật; fix bug build (`assets/` không vào `dist/`); kênh extension trong catalog; `semver.ts`; nhóm gap nhỏ                        |

@@ -190,6 +190,28 @@ const OVERRIDE = {
   "src/accounts/core/selection.js": ["packages/core/accounts/core/selection.ts"],
   "src/accounts/core/upstream-signals.js": ["packages/core/accounts/core/upstream-signals.ts"],
   "src/accounts/core/wire.js": ["packages/core/accounts/core/wire.ts"],
+  // Mười kênh tài khoản bên dưới `src/accounts/providers/`: mỗi kênh có
+  // `adapter.js` + `product.js`, lobsterai có thêm `errors.js`. Cùng hình dạng
+  // với cụm core ở trên — một file nguồn ↔ một file port.
+  "src/accounts/providers/cline/adapter.js": ["packages/core/accounts/providers/cline/adapter.ts"],
+  "src/accounts/providers/cline/product.js": ["packages/core/accounts/providers/cline/product.ts"],
+  "src/accounts/providers/gemini/adapter.js": ["packages/core/accounts/providers/gemini/adapter.ts"],
+  "src/accounts/providers/gemini/product.js": ["packages/core/accounts/providers/gemini/product.ts"],
+  "src/accounts/providers/lobsterai/adapter.js": ["packages/core/accounts/providers/lobsterai/adapter.ts"],
+  "src/accounts/providers/lobsterai/errors.js": ["packages/core/accounts/providers/lobsterai/errors.ts"],
+  "src/accounts/providers/lobsterai/product.js": ["packages/core/accounts/providers/lobsterai/product.ts"],
+  "src/accounts/providers/loomy/adapter.js": ["packages/core/accounts/providers/loomy/adapter.ts"],
+  "src/accounts/providers/loomy/product.js": ["packages/core/accounts/providers/loomy/product.ts"],
+  "src/accounts/providers/minimax/adapter.js": ["packages/core/accounts/providers/minimax/adapter.ts"],
+  "src/accounts/providers/minimax/product.js": ["packages/core/accounts/providers/minimax/product.ts"],
+  "src/accounts/providers/qoder/adapter.js": ["packages/core/accounts/providers/qoder/adapter.ts"],
+  "src/accounts/providers/qoder/product.js": ["packages/core/accounts/providers/qoder/product.ts"],
+  "src/accounts/providers/raccoon/adapter.js": ["packages/core/accounts/providers/raccoon/adapter.ts"],
+  "src/accounts/providers/raccoon/product.js": ["packages/core/accounts/providers/raccoon/product.ts"],
+  "src/accounts/providers/trae/adapter.js": ["packages/core/accounts/providers/trae/adapter.ts"],
+  "src/accounts/providers/trae/product.js": ["packages/core/accounts/providers/trae/product.ts"],
+  "src/accounts/providers/zcode/adapter.js": ["packages/core/accounts/providers/zcode/adapter.ts"],
+  "src/accounts/providers/zcode/product.js": ["packages/core/accounts/providers/zcode/product.ts"],
 };
 
 /** Extensions the port keeps as `.ts`/`.mjs` rather than translating wholesale. */
