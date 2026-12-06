@@ -57,6 +57,7 @@ const TARGET_SKIP_DIRS = new Set([
   ".git",
   "web",
   "dsh-our-free-model",
+  ".worktrees",
   ".trae-html-share-packages",
   "_audit",
   ".verify",
@@ -91,6 +92,10 @@ const OVERRIDE = {
   // ── seam vào host ──
   "adapter/kernel.js": ["packages/core/attribution.ts"],
   "adapter/dsh-llm.d.ts": ["packages/standalone/frontend/types.ts"],
+
+  // ── dữ liệu đã dồn vào cụm của bản port ──
+  "locale/en.json": ["packages/core/locale/en.json"],
+  "locale/zh.json": ["packages/core/locale/zh.json"],
 
   // ── src/ dồn vào packages/ ──
   "src/adapter.js": ["packages/core/adapter.ts"],
@@ -264,12 +269,19 @@ const REASON = {
   LICENSE: "bản port có LICENSE riêng",
   "package-lock.json": "bản port có package-lock riêng",
   "cordis.patch.yml": "bản vá cho host cordis; bản port không có host cordis",
+  "packages/desktop/src-tauri/": "Rust shell của Tauri — chỉ port logic (AGENTS.md §5)",
+  "packages/standalone/web/": "bundle vite đã hash — đầu ra build, tái sinh bởi build:standalone",
 };
 
 /** Đường dẫn tương ứng trong bản port, `null` chỉ khi cố ý không port. */
 function portPathOf(rel) {
   if (rel in OVERRIDE) return OVERRIDE[rel];
   if (rel.startsWith("vendor/") && rel.includes("/bin/")) return NOT_PORTED;
+  // Rust shell của Tauri: giữ nguyên, chỉ port logic (AGENTS.md §5)
+  if (rel.startsWith("packages/desktop/src-tauri/")) return NOT_PORTED;
+  // Bundle vite đã hash: đầu ra build, `npm run build:standalone` tái sinh
+  if (/^packages\/standalone\/web\/[^/]*-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(rel))
+    return NOT_PORTED;
   // 1:1 — cùng đường dẫn, .js/.mjs → .ts nếu bản port giữ dạng TS
   const asTs = rel.replace(/\.js$/, ".ts").replace(/\.mjs$/, ".ts");
   const direct = [rel, asTs].find(

@@ -1,0 +1,34 @@
+{
+  // The desktop shell's browser half. The root tsconfig builds the Node half
+  // (`service-host.ts`) with `"types": ["node"]` and no DOM lib, so the titlebar
+  // and anything else that touches `document`/`window` compiles here instead —
+  // exactly the split `packages/console/` already uses. Without this file the
+  // browser half is never type-checked at all.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "rootDir": "..",
+    "outDir": "../../dist/packages",
+    "declaration": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": "../..",
+    "paths": {
+      "@ofm/core/*": ["packages/core/*"],
+      "@ofm/gateway/*": ["packages/gateway/*"],
+      "@ofm/provider/*": ["packages/provider/*"],
+      "@ofm/standalone/*": ["packages/standalone/*"],
+      "@ofm/console/*": ["packages/console/*"],
+      "@ofm/shared/*": ["packages/shared/*"],
+      "@ofm/desktop/*": ["packages/desktop/*"],
+      "@ofm/worker/*": ["packages/worker/*"]
+    }
+  },
+  "include": ["ui/**/*.ts", "ui/**/*.tsx"],
+  "exclude": ["node_modules", "src-tauri"]
+}

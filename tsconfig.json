@@ -40,6 +40,7 @@
     "packages/console/sponsor-ui.ts",
     "packages/console/**",
     "packages/standalone/**",
+    "packages/desktop/ui",
     "vendor/**"
   ]
 }
