@@ -5,8 +5,8 @@
 
 - File code: **657**
 - Đã map: **623** · thiếu: **16**
-- Export quét: **1973** · không thấy ở đâu: **0**
-- File đã map nhưng có drift: **94**
+- Export quét: **1973** · không thấy ở đâu: **15**
+- File đã map nhưng có drift: **109**
 
 ## 1. File chưa có
 - `.github/workflows/build-macos.yml` → `.github/workflows/build-macos.yml`
@@ -27,10 +27,27 @@
 - `server/feedback/server.mjs` → `packages/standalone/feedback-server.ts`
 
 ## 2. Export không xuất hiện trong toàn bộ bản port
-(không)
+- `mountMotionField` — packages/standalone/frontend/motion/field.tsx
+- `useMotionField` — packages/standalone/frontend/motion/field.tsx
+- `useSpotlight` — packages/standalone/frontend/motion/hooks.ts
+- `useTilt` — packages/standalone/frontend/motion/hooks.ts
+- `useReveal` — packages/standalone/frontend/motion/hooks.ts
+- `useMagnetic` — packages/standalone/frontend/motion/hooks.ts
+- `useParallax` — packages/standalone/frontend/motion/hooks.ts
+- `lerp` — packages/standalone/frontend/motion/index.ts
+- `motionPreference` — packages/standalone/frontend/motion/index.ts
+- `saveMotionPreference` — packages/standalone/frontend/motion/index.ts
+- `motionAllowed` — packages/standalone/frontend/motion/index.ts
+- `pressScale` — packages/standalone/frontend/motion/index.ts
+- `easeOutExpo` — packages/standalone/frontend/motion/index.ts
+- `PROVIDER_ICONS` — packages/standalone/frontend/system/provider-icons.ts
+- `upstreamCapabilities` — src/catalog.js
 
 ## 3. Definition thiếu trong đúng cụm file port
 - `adapter/dsh-llm.d.ts` → `packages/standalone/frontend/types.ts`: attributionHeaders
+- `client.js` → `packages/console`: balanceText, usePerfFigures, PerfCharts, usePerfSeries, PerfTrendChart, perfTone, niceCeil, formatLatency, formatSpeed, isFreePoolModel, LaneExits, ToggleRow, SubscriptionWindow, LaneLockBanner, SPONSOR_CARD_URL, SPONSOR_LOGO, levelName, CAPABILITY_TAGS, capabilityTags, tickLabel, hourLabel, magnitude, perfFigures, toggleModel, laneNote, EAC_LOGIN_KEY, clearAll, raf, LEDGER_EMPTY, ttftSum, pslot, aslot, byModel, AGG_AUTH, SAVER_LEVEL, LANE_LABEL, AGG_UNUSABLE, parseModelIds, miniBtn, clearKey, fileRef, readEpoch, clearCredentials, sameWindow, strategyLabels, osEnabled
+- `index.js` → `packages/provider/index.ts`: readPackageVersion, distributionOf, fetchPoolSnapshot, eacAuthStatus, pushUpdate, settleOutletWatch, syncForwardOnce, syncRelay, syncRelayOnce, chanRelayKey, rotateChanRelayKey, chanGatewayTarget, syncChanRelay, syncChanRelayOnce, chanRelayStatus, measureGatewayLatency, readOutletStatus, syncFreeLaneProxies, syncEgressOnce, scheduleOutletRestart, reloadFromDisk, syncWatcher, eventsRoute, helloPayload, sanitizeSettings, imageResolver, perfSnapshot, ackedSet, publicTokenSaver, publicAggregate, publicProviderRegistry, publicLocalOptimize, optimizeConfig, clientSnippets, publicCombo, publicSettings, buildSummary, PKG_URL, PKG_DIR, ENTRY_URL, MANAGED_MESSAGE, packageVersion, pendingUpgrade, forwardError, forwardNotice, outletRelay, outletError, outletNode, profileNameOf, sealedCredentialOf, POOL_STALE_MS, gatewayRoot, eacAuthCache, eacAuthRootOf, eacLoginPoller, MANAGED_FEED_VIEW, refreshUpdatePush, runForwarded, forwardSyncInFlight, relaySyncInFlight, currentLan, settledForward, chanRelay, chanRelayError, chanRelaySyncInFlight, targetNow, latencyMeasureInFlight, outletSyncInFlight, outletFingerprint, OUTLET_STABLE_MS, outletUpSince, outletRestartAttempts, outletRestartTimer, safeReload, fenceConnection, channelPack, logAdmissionRejection, egressWarned, rawProxies, MAX_IMAGE_BYTES, hostPath, POOL_REASONS, PERF_FRESH_MS, perfCache, perfPending, markerAt, apiPrefix, pluginAsset, upstreamPath, egressPatch, MAX_API_BODY_BYTES, OPTIMIZATION_KINDS, publicView, lanAddress, shownKey, shownLanKey, bunReady
+- `packages/standalone/channels/business.mjs` → `packages/standalone/channels/business.mjs`: freeString
 - `packages/standalone/channels/worker.mjs` → `packages/standalone/channels/worker.ts`: friendlyModelId, modelAliases, clean, idx, aliases, unavailable, alias, key, aliasesByModel, baseRow, incomingModel
 - `packages/standalone/frontend/agents.tsx` → `packages/standalone/frontend/agents.tsx`: attached, toggle, clientReveal, accountReveal
 - `packages/standalone/frontend/app.tsx` → `packages/standalone/frontend/app.tsx`: pluginPages, pageIds, pluginPage
@@ -42,6 +59,8 @@
 - `packages/standalone/frontend/settings-data.mjs` → `packages/standalone/frontend/settings-data.mjs`: laneExits, freeLane
 - `packages/standalone/frontend/settings.tsx` → `packages/standalone/frontend/settings.tsx`: clearExits, cleared
 - `packages/standalone/frontend/usage.tsx` → `packages/standalone/frontend/usage.tsx`: MetricValue, animated
+- `packages/standalone/management.mjs` → `packages/standalone/management.ts`: validateFreeLane, outletMask, touchSession, routableRows, routableIds, pluginAssetPath, pluginPageAsset, pluginBase
+- `packages/standalone/service.mjs` → `packages/standalone/service.ts`: applyFreeLaneExits, completeCatalog, completeState, routableRows, publicRows, coreRoutable, coreMembership
 - `packages/standalone/web/app.js` → `packages/standalone/web/app.js`: K5
 - `scripts/build-legacy-payload.mjs` → `scripts/build-legacy-payload.mjs`: exportedNames, bundleToFile, o2aInlineAssets, keepParentExternals, source, names, segment, aliased, barrel, built, o2aModules, seenExports, o2aSpecs, coreSpecs, manifestFiles, countFiles, absolute, plainFiles, partSlots, partBudget, mod, gzipAsync
 - `scripts/build-magpie-engine.mjs` → `scripts/build-magpie-engine.mjs`: patchDir, patches, patchDigests
@@ -51,16 +70,23 @@
 - `src/adapter.js` → `packages/core/adapter.ts`: globalSessionWarned, state, snapshot, controller, onAbort, cleanup, started, rejectedTurn, candidates, tried, committed, turnModel, recordRejectedTurn, kilo, freeLane, gate, since, lifted, sessionSeed, recoveryId, attemptMessages, attemptBudget, nextIndex, totalUsage, rejectedInputUsage, trustedOutcome, collectUsage, trusted, turnRecorded, finishTurn, attemptSavings, payloadFor, patch, attemptStarted, recovering, savingsSink, renameMap, remainingMs, expired, timeoutMs, delivered, continuationScheduled, usageAdded, advanceVerdict, elapsed, maxTokensCut, silentStop, remainingTokens, continuationBudget, nextMessages, failedEnding, normalEnding, answered, terminal, credential, constructor
 - `src/aggregate.js` → `packages/core/aggregate.ts`: refusalTexts, emittedRefusals, emitRefusal
 - `src/anthropic.js` → `packages/gateway/anthropic.ts`: isObject, harnessImage, toolResultBlocks, assistantBlocks, reasoningEffortFor, sseFrame, contentDelta, ensureState, closeStreamingBlock, openStreamingBlock, toolSlot, openToolBlock, closeToolBlock, closeAllBlocks, hasToolBlock, anthropicFrames, usageOf, parseInput, anthropicMessage, toAnthropicUsage, foldAnthropicOutcome, countTokens, BALANCED_AT, DEEP_AT, budget, callId, maxTokens, slot, another, fragment, carried, failure, parsed, calls, bySlot, byId, textChars, images, rows, toolChars, toolCount, toolTokens
+- `src/catalog.js` → `packages/core/catalog.ts`: terminalFreeName, catalogFamilyKey, upstreamCapabilities, localCapabilitiesFor, FAMILY_ALIASES, strippedTerminal, fromWire
 - `src/chan-relay.js` → `packages/core/chan-relay.ts`: foldDeveloperRole, shouldFoldRequest, readBody, RequestBodyTooLargeError, RELAY_BODY_LIMIT, buffer, folded, messages, contentType, chunks, size, settled, settle, bodyLimit, buffered, constructor
 - `src/core/completion.js` → `packages/core/completion.ts`: bare, ns
+- `src/core/runtime.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, recordPassiveResult, noteFreeLaneOutcome, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
 - `src/core/stats.js` → `packages/core/stats.ts`: empty
+- `src/core.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, recordPassiveResult, noteFreeLaneOutcome, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
 - `src/eac.js` → `packages/core/eac.ts`: loadEacRootCa, eacTrustCa, EAC_ROOT_CA_PEM, EAC_ROOT_CA_FINGERPRINT256, proxyUrl, forward, abortDial, proxyAuth, seen, observe, detail
 - `src/egress.js` → `packages/gateway/egress.ts, packages/core/egress-probe.ts`: parseExitEntry, setFreeLaneProxies, setFreeLaneProxy, setFreeLaneMaxTries, freeLaneProxyActive, freeLaneExitSnapshot, clearLaneExits, exitUsable, laneExitCandidates, noteLaneExitResult, isAbuseRefusal, laneRetryAfterMs, sessionOf, envProxyFor, laneProxyEcho, peekBody, relayFetch, laneProxiedFetch, renderMihomoConfig, findMihomoBinary, mihomoNames, mihomoSearchRoots, scanMihomo, statOrNull, notExecutable, outletLabel, readOutletSelection, lastDelay, controllerJson, READY_TIMEOUT_MS, laneExits, laneMaxTries, LANE_ABUSE_COOLDOWN_MS, LANE_TRANSPORT_COOLDOWN_MS, LANE_QUOTA_DEFAULT_MS, LANE_QUOTA_MAX_MS, ABUSE_MARKERS, pool, seen, cleared, usable, hash, ordered, laneRoundRobin, seconds, date, noProxy, bare, httpProxy, fromEnv, poolExits, fallbackProxy, isPost, bunProxy, retryAfterMs, peeked, reader, total, headerObject, onAbort, webBody, dir, mixedPort, apiPort, secret, outletAuth, configPath, spawnError, stat, roots, installs, prefix, ranked, delay
 - `src/extensions.js` → `packages/core/extensions.ts`: COVER_NAME_RE
 - `src/feed.js` → `packages/core/feed.ts`: feedbackBaseOf, safeVerifyUrl, feedbackCall, createFeedback, URGENT_TRUST_MS, FEEDBACK_DEFAULT_BASE, FEEDBACK_MAX_TITLE, FEEDBACK_MAX_DETAIL, FEEDBACK_KINDS, feedbackFail, code, call, token, auth, kind, detail
+- `src/forward.js` → `packages/gateway/forward-server.ts`: forwardedArgs, recordForwardedArgs, namedEarlier, emitToolFrame, toolArgsTruncated, emitAction, actualArgsCut, wireOutcome
 - `src/gateway-keys.js` → `packages/gateway/store.ts`: fail, isRecord, normalizeLabel, normalizeScopes, normalizeModels, normalizeCreatedAt, normalizeRecords, metadataOf, tokenDigest, validToken, validateCreateInput, createGatewayKey, listGatewayKeys, revokeGatewayKey, authenticateGatewayKey, gatewayKeyAllows, GATEWAY_KEY_SCOPES, MAX_GATEWAY_KEYS, MAX_GATEWAY_KEY_MODELS, MAX_GATEWAY_KEY_LABEL_LENGTH, SCOPE_SET, SCOPE_INDEX, TOKEN_PREFIX, TOKEN_RANDOM_LENGTH, PREFIX_LENGTH, ID_RE, DIGEST_RE, MODEL_RE, ownKeys, sameKeys, actual, sorted, seen, prefixes, digests, allowedKeys, normalized, createdAt, supplied, matched, expected, equal
 - `src/gemini.js` → `packages/gateway/gemini.ts`: fields, geminiError, schema, functionPart, estimate, geminiEndpoint, upstreamError, MAX_PENDING_BYTES, methods, inline, file, ids, flush, kinds, blocks, thinking, effort, budget, prompt, cached, thoughts, input, secrets, safeMessage, rows, pageSize, pageToken, size, identity, declared, slots, sentIds, sentSignatures, signature, pendingBytes, truncated, sawText, sawThought, send, flushCall, hash, slot, result, failed, failure
+- `src/http.js` → `packages/gateway/server.ts`: deadlineFor, headRead, statusCarriesNoVerdict, completeData, valueText
+- `src/kilo.js` → `packages/core/kilo.ts`: listingETag, rawMeta, rawDetail, providerName, providerSuffix
 - `src/local-optimize.js` → `packages/gateway/optimize.ts`: splitCommandWords, commandStart, executableName, readFacts, asksForTitle, asksForFilepaths, SUBCOMMAND_TAKING, FILE_READERS, GREP_VALUE_FLAGS, GREP_PATTERN_FLAGS, BLANK, started, escapes, name, patternGiven, systemTexts, topLevel, conversational, suggestionMarked, DETECTORS, end, facts
+- `src/magpie-engine.js` → `packages/core/magpie-engine.ts`: engineAppearanceBridge, gatewayURL, runController, webPort, ownedID, webKey, agentRoaming, previousRevision, spawnFailed, nominated
 - `src/model-test.js` → `packages/core/model-test.ts`: siteRootFor, metricOf, tickOf, perfFrom, pointOf, seriesFrom, readSeries, readPerf, BUN_MISSING_DETAIL_PREFIX, bunDetail, transportReady, METRICS_TIMEOUT_MS, WINDOW_HOURS, SETTLING_GAP, path, n, rate, latency, speed, series, ticks, reference, ts, rows, url, models, perf
 - `src/o2a/gateway-body.js` → `packages/core/o2a/gateway-body.ts`: options
 - `src/o2a/headers.js` → `packages/core/o2a/headers.ts`: entropy
@@ -69,6 +95,7 @@
 - `src/o2a/official-tools.js` → `packages/core/o2a/official-tools.ts`: SHELL_OS, SHELL_NAME, fn
 - `src/o2a/tool-renames.js` → `packages/core/o2a/tool-renames.ts`: isWireToolName, LEGACY_CLIENT_TOOL_PREFIXES, DIGEST_HEX, COUNTER_SUFFIX, split, allHex, issued, OFFICIAL_BY_SPELLING, drifted, namespace, bare, lower
 - `src/o2a/toolshape.js` → `packages/core/o2a/toolshape.ts`: deLiteralize, carriesOfficialDefinition, withWireName, withDeLiteralizedDescription, declarationsFromLegacyFunctions, assignWireName, remapToolReferences, carriesContent, servedName, rewriteFlatRecord, rewriteChatRecord, rewriteClaudeRecord, dropUnservedHistory, shapeToolSurface, SHAPED, wrapper, rendered, target, schema, targetSchema, canonical, existing, minted, nested, mapped, blocks, records, ctx, rewrite, preserved, state, officialName, unique, seenWire
+- `src/o2a.js` → `packages/core/o2a.ts`: description2
 - `src/probe.js` → `packages/gateway/probe.ts`: probeModel, buildPing, detectEgress, probeCatalog, ECHO_SOURCES, PING_PROMPT, started, body, parsed, controller, relayAbort, response, payload, ip, country, results, cursor, workers, index, startedAt, result
 - `src/recovery.js` → `packages/gateway/recovery.ts`: OMITTED
 - `src/route/classify.js` → `packages/gateway/classify.ts`: selectedVerdict, exponent, accountAuth, accountPermission, accountRate, providerCapacity, missingModel, transientServer, TEXT_RULES, STATUS_RULES, candidates, textRules, statusRules, selected, label, requestError, amount
@@ -91,7 +118,9 @@
 - `src/token-saver/compact/registry.js` → `packages/core/token-saver/registry.ts`: ALL, byName
 - `src/token-saver/inject.js` → `packages/core/token-saver/inject.ts`: stripContent, stripRows, result, value, position
 - `src/token-saver/prompts.js` → `packages/core/token-saver/prompts.ts`: answerBoundary, answerLevels, codeBoundary, codeLevels
+- `src/token-saver.js` → `packages/core/token-saver`: LINE_NUMBER2, PORCELAIN_ROW2
 - `src/updater.js` → `packages/core/updater.ts`: proxyPrefix, escaped
+- `src/upstream.js` → `packages/core/upstream.ts`: declaredToolName
 - `vendor/channel-pack/src/index.ts` → `vendor/channel-pack/src/index.ts`: waitMs, quotaMarker
 - `vendor/channel-pack/src/lobsterai-adapter.ts` → `vendor/channel-pack/src/lobsterai-adapter.ts`: resetAtMs, when, suspendedUntil, suspendedResetAtMs
 - `vendor/channel-pack/src/lobsterai-errors.ts` → `vendor/channel-pack/src/lobsterai-errors.ts`: isLobsteraiSuspendedNotice, parseLobsteraiSuspendedResetAt, LOBSTERAI_SUSPENDED_SUBJECT, LOBSTERAI_SUSPENDED_RESUME_PATTERN, match, parsed
