@@ -242,6 +242,26 @@ export function wireFor(modelId: string): string {
   return "chat";
 }
 
+/**
+ * The headers the gateway fingerprints a genuine client by — the v2 set
+ * (`o2a/headers.js`), with the pooled keyless credential `Bearer public`.
+ *
+ * Re-exported as `src/upstream.js` does: the lane builds its transport metadata through the o2a
+ * header constructor, so a single authoritative set exists. The `user-agent` (and the v2 UA
+ * generally) the pi-extension lane actually sends is pinned separately in `fingerprint.js`.
+ *
+ * @param {object} [options]
+ * @param {string} options.session - canonical session (all four session headers)
+ * @param {boolean} [options.stream] - drives the default `accept`
+ * @param {string} [options.accept] - explicit `accept` override
+ * @param {string} [options.project] - caller project signal
+ * @param {string} [options.childSession] - child session for `x-opencode-session-id`
+ * @param {boolean} [options.anthropic] - add the Messages-lane beta header
+ */
+export function gatewayHeaders(options?: any) {
+  return o2aGatewayHeaders(options);
+}
+
 const TITLE_MARKERS =
   /generate a title|write a title|create a title|come up with a title|title (?:for|of) (?:this|the) (?:conversation|chat|session|exchange|request)|conversation title|summarize (?:this|the) conversation/i;
 
@@ -309,13 +329,22 @@ export function randomProjectId(): string {
   return randomProjectID();
 }
 
-/** Restore the caller's tool spelling in a streaming delta or a final payload. */
+/**
+ * Restore the caller's tool spelling in a streaming delta or a final payload.
+ *
+ * A {@link ToolRenameMap} carries the full recovery contract — exact handle first, then the
+ * folded/case fallbacks and the legacy-namespace strip — so a map that knows how to `resolve`
+ * is deferred to (dsh's `src/upstream.js`); a plain alias map is restored by exact handle only.
+ */
 export function restoreToolName(
   name: string | undefined,
-  map?: Map<string, string>,
+  map?: Map<string, string> | ToolRenameMap,
 ): string {
-  if (!map || map.size === 0 || !name) return name ?? "";
-  return map.get(name) ?? name;
+  if (!map) return name ?? "";
+  if (typeof (map as ToolRenameMap).resolve === "function")
+    return (map as ToolRenameMap).resolve(name as string);
+  if (map.size === 0) return name ?? "";
+  return map.get(name as string) ?? name ?? "";
 }
 
 /** Session-scoped identity used to pick a decoy out of a real tool call. */
