@@ -27,9 +27,11 @@ Nói cách khác: đích đến là _một API provider + console cho mọi agen
 
 ## 3. Trạng thái thật (2026-12-06, đo bằng `node scripts/audit-ports.mjs`)
 
-Bản gốc **2.9.1** nằm tại `./dsh-our-free-model/` (không trong git): **657 file code /
-331.801 dòng**. Toàn bộ source TypeScript đã được tái cấu trúc từ `src/` sang
-`packages/` + `apps/`; `src/` đã bị xóa sau khi chuyển hết code.
+Bản gốc **2.9.1** nằm tại `./dsh-our-free-model/` (không trong git): **672 file code /
+331.801 dòng** (657 file code tay + 15 asset ảnh/font mà audit chỉ bắt đầu soi sau
+khi thêm `.svg/.png/.jpg/.woff` vào `CODE_EXT`). Toàn bộ source TypeScript đã được
+tái cấu trúc từ `src/` sang `packages/` + `apps/`; `src/` đã bị xóa sau khi chuyển
+hết code.
 
 > Số cũ trong file này ghi "2.8.3, 567 file, đã port hết" — **sai**. Bản 2.8.3
 > không còn trên đĩa; bản đối chiếu được là 2.9.1 (khác ~5.000 dòng nữa), và con
@@ -38,22 +40,31 @@ Bản gốc **2.9.1** nằm tại `./dsh-our-free-model/` (không trong git): **
 
 | Nhóm                   | Gốc                                 | Đã port                       | Còn lại (đo ngày 2026-12-06)                    |
 | ---------------------- | ----------------------------------- | ----------------------------- | ----------------------------------------------- |
-| `packages/core/`       | lanes, chains, stats, catalog, o2a  | phần lớn, `o2a/rewrite/**` ✅ | `accounts/**` (24 file, đang port), drift trong file đã map |
-| `packages/gateway/`    | HTTP server, protocol, trust, store | phần lớn                      | `gateway-keys.ts` chưa có; `egress.ts` thiếu ~300 dòng exit-pool (đang port) |
+| `packages/core/`       | lanes, chains, stats, catalog, o2a  | ✅ `accounts/**` (28 file), `o2a/rewrite/**`, registry thật | drift: `o2a/toolshape.ts` (34), `catalog.ts` (7) |
+| `packages/gateway/`    | HTTP server, protocol, trust, store | phần lớn                      | `gateway-keys.ts` chưa có; `egress.ts` thiếu ~74 def exit-pool; `anthropic.ts` 42; `gemini.ts` 45; `store.ts` 12 |
 | `packages/provider/`   | pi extension entry                  | ✅ Đã tạo                     | entry point                                     |
-| `packages/standalone/` | 55 file                             | ~52                           | `feedback`, `motion/index.ts` + `field.tsx`, `system/*` (6), `components/provider-icon.tsx` (đang port) |
-| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                   | **~7.500 dòng + 24 lỗi cú pháp** (đang port)    |
+| `packages/standalone/` | 55 file                             | ✅ 55/55                       | `packages/standalone/**` (Rust ngoại lệ)          |
+| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                   | **~7.500 dòng** (+ lỗi type strict sau khi hết lỗi cú pháp) |
 | `packages/shared/`     | utils dùng chung                    | ✅ Đã tạo                     | —                                                |
-| `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port                     | —                                                |
+| `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port                     | `node-host.ts` thiếu 27 def (stats/analytics)    |
 | `apps/`                | 3 entry point                       | ✅ Đã tạo                     | —                                                |
 | `tests/`               | 66 file test                        | 66                            | ✅ **66/66 xanh, 1.284 check, 0 fail**           |
-| `scripts/`             | 191 file                            | 30                            | **210 file** (~41.000 dòng, phần lớn là test script fake-kernel; đang port) |
-| `vendor/`              | 158 file                            | 158 (chỉ khác `pack.js.orig`) | —                                                |
+| `scripts/`             | 191 file                            | ✅ 210 file                    | —                                                |
+| `vendor/`              | 158 file                            | 158 + `pack.js` 2.9.1         | **22 file `vendor/channel-pack/src/` là bản 2.8.9** (đang đồng bộ) |
+| `.github/workflows/`   | 5 file                              | ✅ 5                          | —                                                |
+| `server/feedback/`     | 1 file                              | ✅ `feedback-server.ts`       | —                                                |
 | `packages/desktop/`    | Rust shell (Tauri)                  | logic TS + shell ✅           | Rust giữ nguyên (§5)                             |
 
-**Chưa port (đo): 247 file — `scripts/` 210 + `src/` 21 + upstream `packages/` 10 +
-`.github/` 5 + `server/` 1. Ngoài ra 350 file đã map có drift và 139 export không
-xuất hiện ở bất kỳ đâu trong bản port.**
+**Chưa port (đo): 0 file** — lượt "mỗi file của bản gốc có bản port trên đĩa" đã
+đóng (672 file code, 640 đã map, 32 cố ý không port kèm lý do: Rust Tauri 24 +
+bundle vite đã hash 6 + `cordis.patch.yml` + `package-lock.json`). Còn lại:
+**93 file đã map có drift** (definition 92, export 21) và **1 export không xuất
+hiện ở bất kỳ đâu** (`upstreamCapabilities` của `src/catalog.js`).
+
+> `CODE_EXT` của audit **phải** chứa `.svg/.png/.jpg/.woff`: lượt "file có bản
+> port" không hỏi asset thì `icon.svg` thiếu suốt bốn tháng mà không ai thấy —
+> `npm run build:standalone` fail `Could not resolve "../../../../icon.svg?inline"`
+> đúng kiểu "build xanh, UI không chạy".
 
 **Bằng chứng test (không phải trang trí):** `node tests/run-all.mjs` — **66/66 suite
 xanh, 1.284 check pass, 0 fail** (2026-12-06, sau khi port cụm `o2a/`). Lộ trình
@@ -65,9 +76,14 @@ từ 12 suite đỏ → 4 → 0:
 | Sau khi sửa tooling đo + import `dist/` + port registry + `mintSessionId` | 8/66 | `../../dist/` rơi ra ngoài repo; `providers.ts` là bản giả; `sessionForConversation` bỏ qua tham số `dir`; entry không export `default` |
 | Sau khi port cụm `o2a/` | 4→0/66 | `o2a/asset-source.ts` đọc asset từ `dist/o2a/assets/` trong khi `copy-registry.mjs` copy sang chỗ khác → mọi lần đọc rơi về `''` im lặng: mất `<env>` block, mất bộ tool chính thức |
 
-**Chưa xanh**: `npm run build:console` — 24 lỗi cú pháp trong `packages/console/`
-(chủ yếu `import { createElement: h }` kiểu JSDoc, và vài chỗ thiếu/thừa `}`).
-Console là phần còn thiếu lớn nhất (~7.500 dòng `client.js`).
+**Chưa xanh**: `npm run build:console` (nhánh `port/console` đang sửa: 24 lỗi cú
+pháp đã hết, còn ~534 lỗi type strict mà chúng che, đang port nốt helper từ
+`client.js`). Console là phần còn thiếu lớn nhất (~7.500 dòng).
+
+**Các build khác đã xanh**: `npm run build`, `npm run build:standalone`,
+`npm run build:desktop`, `npm run typecheck` — `build:standalone` từng fail vì
+`scripts/build-sponsor.mjs` trỏ `../../dsh-our-free-model/` (rơi ra ngoài repo) và
+vì thiếu `icon.svg`.
 
 ## 4. Quy tắc làm việc
 

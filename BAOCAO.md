@@ -33,8 +33,9 @@
 | **TỔNG**               | **657 file code**                   | **~331.801** | **384 đã map**               | **271 file thiếu · 380 file đã map có drift · 134 export không có ở đâu** |
 
 Build/test tại thời điểm kiểm kê (2026-12-06): `tsc` strict **0 lỗi** (root +
-desktop; console riêng và đang đỏ 24 lỗi cú pháp); **66/66 suite xanh, 1.284 check
-pass, 0 fail**. Mười hai suite từng đỏ (`aggregate`, `chain-http`, `egress-relay`,
+desktop + standalone; console riêng, hết 24 lỗi cú pháp nhưng còn lỗi type strict
+mà các lỗi cú pháp từng che); **66/66 suite xanh, 1.284 check pass, 0 fail**;
+`npm run build:standalone` PASS; `npm run typecheck` PASS. Mười hai suite từng đỏ (`aggregate`, `chain-http`, `egress-relay`,
 `fingerprint`, `fingerprint-shapes`, `gateway`, `ofm-login`, `plugins`, `providers`,
 `reload`, `session-map`, `tool-hygiene`) đã xanh, theo ba nhóm nguyên nhân:
 

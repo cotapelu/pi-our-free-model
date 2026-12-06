@@ -19,12 +19,11 @@
 ## 0. KIỂM KÊ TOÀN BỘ (lần chạy audit-ports.mjs mới nhất — 2026-12-06, nguồn 2.9.1)
 
 ```
-File code: 657 · đã map: 623 · thiếu: 16 · cố ý không port: 18
-Export quét: 1973 · không thấy ở bất kỳ đâu: 0
-Drift trong file đã map: 94 (export 20 · definition 77)
-Thiếu theo thư mục: .github 5 · upstream packages 10 · server 1
+File code: 672 · đã map: 640 · thiếu: 0 · cố ý không port: 32
+Export quét: 1973 · không thấy ở bất kỳ đâu: 1
+Drift trong file đã map: 93 (export 21 · definition 92)
 Test: 66/66 suite xanh, 1284 check pass / 0 fail
-Build: root + desktop xanh; console đỏ (24 lỗi cú pháp, nhánh port/console đang sửa)
+Build: root + standalone + desktop + typecheck xanh; console còn lỗi type strict
 ```
 
 > Số từ `node scripts/audit-ports.mjs` — trả lời "có tên không", **không**
