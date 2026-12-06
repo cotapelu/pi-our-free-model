@@ -23,6 +23,7 @@
 import { Worker } from "node:worker_threads";
 import { foldForwardOutcome } from "@ofm/core/completion";
 import { recordTurn, recordUsage } from "@ofm/gateway/store";
+import { RPC_METHODS } from "@ofm/core/accounts/api/rpc.js";
 
 export interface ChannelRuntimeOptions {
   dataDir: string;
@@ -185,6 +186,15 @@ export async function createChannelRuntime({
         throw Object.assign(new Error("渠道请求缺少 method 或 payload"), {
           statusCode: 400,
         });
+      // The method names are a frozen contract shared with the panel: a name
+      // outside the account core's table is a client bug, so it is refused here
+      // rather than crossing the thread and surfacing as an opaque failure
+      // inside the worker.
+      if (!RPC_METHODS.includes(body.method))
+        throw Object.assign(
+          new Error(`渠道请求方法不在契约内：${body.method}`),
+          { statusCode: 400 },
+        );
       return call(
         "rpc",
         { call: { method: body.method, payload: body.payload } },

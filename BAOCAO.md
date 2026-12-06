@@ -133,6 +133,36 @@ Ba bug thật trong nhóm này: `api.ts` gọi `\`\${API}\${path}\``với biến
 | File mới chưa port                     | — (chỉ còn phần mihomo của `egress.js`, cố ý) |
 | File đã port nhưng nội dung 2.8.3 đổi  | 44 (trong `packages/`, `worker/`)             |
 
-## 7. Cảnh báo
+## 7. Cụm tài khoản `src/accounts/**` — đã port (2026-12-06)
+
+Bản 2.9.1 của upstream tách cụm kênh tài khoản (10 kênh: cline, gemini,
+lobsterai, loomy, minimax, qoder, raccoon, trae, zcode + core dùng chung) ra
+khỏi vendor pack thành `src/accounts/**` — 28 file / ~9.600 dòng. Cụm này đã
+được port nguyên văn sang `packages/core/accounts/**` (cùng đường dẫn con, cùng
+tên export), giữ đúng:
+
+- **queue policy**: `QUEUE_MAX_ATTEMPTS = 180`, `QUEUE_MAX_DELAY_MS = 10_000`,
+  `QUEUE_DEADLINE_MS = 30 phút`; xoay tài khoản sau 3 queue hit hoặc 20s chờ;
+  "không phát lại sau khi đã có output".
+- **cooldown**: theo cặp (account, model), chỉ nởi (không rút ngắt), quét stamp
+  hết hạn; thứ tự ưu tiên là thứ tự kéo-thả của user, không sort.
+- **selection**: `selectCandidates` (đúng provider → enabled → không cooldown →
+  chưa thử), `allAccountsCoolingDownForModel` để báo "mọi tài khoản bị giới hạn
+  đến X" thay vì bảo đăng nhập lại.
+- **RPC**: 45 method đóng băng, envelope `client-request`/`server-response`,
+  `writeFailure` dựa trên `ok` chứ không phải HTTP error.
+- **classifier theo từng nhà cung cấp**: thứ tự kiểm tra là hợp đồng
+  (lobsterai: từ khoá body thắng status, ban trước session-dead; trae: quota
+  trước rate-limit; zcode: captcha trước quota…).
+
+Nối vào port: `packages/standalone/channels/runtime.ts` chặn method ngoài
+`RPC_METHODS` trước khi qua worker thread;
+`packages/standalone/channels/worker.ts` lấy `RPC_PATH`/`RPC_METHOD` từ
+`@ofm/core/accounts/api/rpc.js`. Audit: 19 file accounts ra khỏi "thiếu"
+(271 → 252 file thiếu), 0 export/definition thiếu trong cụm.
+
+---
+
+## 8. Cảnh báo
 
 Không được dùng bản gốc cũ (2.7.4) để đối chiếu nữa — nó sẽ bị xóa. Mọi port mới phải đọc `./dsh-our-free-model/`. Phần đã port + test xong của 2.7.4 vẫn giữ nguyên giá trị (các luật pin ở `AGENTS.md` §7 vẫn đúng); phần chưa port coi như **chưa có**, kể cả khi bản cũ từng có.

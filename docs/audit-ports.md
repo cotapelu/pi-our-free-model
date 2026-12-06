@@ -4,9 +4,9 @@
 > Con số này trả lời "có tên không", không trả lời "đúng hành vi không".
 
 - File code: **657**
-- Đã map: **595** · thiếu: **44**
-- Export quét: **1973** · không thấy ở đâu: **19**
-- File đã map nhưng có drift: **122**
+- Đã map: **623** · thiếu: **16**
+- Export quét: **1973** · không thấy ở đâu: **0**
+- File đã map nhưng có drift: **94**
 
 ## 1. File chưa có
 - `.github/workflows/build-macos.yml` → `.github/workflows/build-macos.yml`
@@ -25,55 +25,9 @@
 - `packages/standalone/frontend/system/shell.css` → `packages/standalone/frontend/system/shell.css`
 - `packages/standalone/frontend/system/tokens.css` → `packages/standalone/frontend/system/tokens.css`
 - `server/feedback/server.mjs` → `packages/standalone/feedback-server.ts`
-- `src/accounts/api/rpc.js` → `packages/core/accounts/api/rpc.ts`
-- `src/accounts/core/backup.js` → `packages/core/accounts/core/backup.ts`
-- `src/accounts/core/errors.js` → `packages/core/accounts/core/errors.ts`
-- `src/accounts/core/index-store.js` → `packages/core/accounts/core/index-store.ts`
-- `src/accounts/core/openai-chat-channel.js` → `packages/core/accounts/core/openai-chat-channel.ts`
-- `src/accounts/core/queue.js` → `packages/core/accounts/core/queue.ts`
-- `src/accounts/core/selection.js` → `packages/core/accounts/core/selection.ts`
-- `src/accounts/core/upstream-signals.js` → `packages/core/accounts/core/upstream-signals.ts`
-- `src/accounts/core/wire.js` → `packages/core/accounts/core/wire.ts`
-- `src/accounts/providers/cline/adapter.js` → `packages/core/accounts/providers/cline/adapter.ts`
-- `src/accounts/providers/cline/product.js` → `packages/core/accounts/providers/cline/product.ts`
-- `src/accounts/providers/gemini/adapter.js` → `packages/core/accounts/providers/gemini/adapter.ts`
-- `src/accounts/providers/gemini/product.js` → `packages/core/accounts/providers/gemini/product.ts`
-- `src/accounts/providers/lobsterai/adapter.js` → `packages/core/accounts/providers/lobsterai/adapter.ts`
-- `src/accounts/providers/lobsterai/errors.js` → `packages/core/accounts/providers/lobsterai/errors.ts`
-- `src/accounts/providers/lobsterai/product.js` → `packages/core/accounts/providers/lobsterai/product.ts`
-- `src/accounts/providers/loomy/adapter.js` → `packages/core/accounts/providers/loomy/adapter.ts`
-- `src/accounts/providers/loomy/product.js` → `packages/core/accounts/providers/loomy/product.ts`
-- `src/accounts/providers/minimax/adapter.js` → `packages/core/accounts/providers/minimax/adapter.ts`
-- `src/accounts/providers/minimax/product.js` → `packages/core/accounts/providers/minimax/product.ts`
-- `src/accounts/providers/qoder/adapter.js` → `packages/core/accounts/providers/qoder/adapter.ts`
-- `src/accounts/providers/qoder/product.js` → `packages/core/accounts/providers/qoder/product.ts`
-- `src/accounts/providers/raccoon/adapter.js` → `packages/core/accounts/providers/raccoon/adapter.ts`
-- `src/accounts/providers/raccoon/product.js` → `packages/core/accounts/providers/raccoon/product.ts`
-- `src/accounts/providers/trae/adapter.js` → `packages/core/accounts/providers/trae/adapter.ts`
-- `src/accounts/providers/trae/product.js` → `packages/core/accounts/providers/trae/product.ts`
-- `src/accounts/providers/zcode/adapter.js` → `packages/core/accounts/providers/zcode/adapter.ts`
-- `src/accounts/providers/zcode/product.js` → `packages/core/accounts/providers/zcode/product.ts`
 
 ## 2. Export không xuất hiện trong toàn bộ bản port
-- `SlotAbortedError` — src/accounts/core/errors.js
-- `hasCode` — src/accounts/core/errors.js
-- `PROVIDER_REF_PREFIXES` — src/accounts/core/index-store.js
-- `isProviderVisible` — src/accounts/core/index-store.js
-- `createOpenAiChatChannel` — src/accounts/core/openai-chat-channel.js
-- `QUEUE_DEADLINE_MS` — src/accounts/core/queue.js
-- `QUEUE_BUSINESS_CODES` — src/accounts/core/upstream-signals.js
-- `payloadNodes` — src/accounts/core/upstream-signals.js
-- `normalizeMessages` — src/accounts/core/wire.js
-- `flattenText` — src/accounts/core/wire.js
-- `collectImageRefs` — src/accounts/core/wire.js
-- `hasImages` — src/accounts/core/wire.js
-- `splitReasoning` — src/accounts/core/wire.js
-- `readUsage` — src/accounts/core/wire.js
-- `mapFinishReason` — src/accounts/core/wire.js
-- `settleStream` — src/accounts/core/wire.js
-- `buildChatBody` — src/accounts/core/wire.js
-- `toChatMessage` — src/accounts/core/wire.js
-- `toChatContent` — src/accounts/core/wire.js
+(không)
 
 ## 3. Definition thiếu trong đúng cụm file port
 - `adapter/dsh-llm.d.ts` → `packages/standalone/frontend/types.ts`: attributionHeaders
