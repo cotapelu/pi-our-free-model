@@ -17,10 +17,13 @@ import path from "node:path";
 import {
   sessionForConversation,
   isCanonicalSession,
-  canonicalizeSession,
   mintSessionId,
   mintRequestId,
 } from "../dist/packages/core/upstream.js";
+import {
+  phaseAgeMs,
+  sessionPhaseMs,
+} from "../dist/packages/core/o2a/identity.js";
 
 let failures = 0;
 let running = Promise.resolve();
@@ -71,26 +74,32 @@ check("a caller that already carries a canonical id keeps it", () => {
 check("a legacy hash-derived mapping is migrated once, not trusted", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ofm-smap-"));
   try {
-    const legacy = canonicalizeSession("legacy");
+    // A pre-port id, built the way dsh's own stable-session-test.mjs builds it:
+    // the timestamp half is a literal old date (the ~1970 landing the pre-port
+    // hash-derived mint produced), padded to 12 hex, with a *fresh* payload tail
+    // so only the time half is what makes it stale.
+    const legacyValue = ~(0x001b6b2b7abdn << 12n | 1n) & 0xffffffffffffn;
+    const legacy = `ses_${legacyValue
+      .toString(16)
+      .padStart(12, "0")}${mintSessionId().slice(16)}`;
+    assert.equal(isCanonicalSession(legacy), true);
     fs.writeFileSync(
       path.join(dir, "session-map.json"),
       JSON.stringify({ version: 1, sessions: { legacy } }),
     );
-    const before = Date.now();
     const upgraded = sessionForConversation("legacy", dir);
-    const after = Date.now();
-    assert.notEqual(upgraded, legacy, "the pseudo-timestamp id was kept");
+    // The stale id is not trusted: its phase is dated a year back, so it is
+    // re-minted rather than replayed (the pre-port hash-derived ids answered 429).
+    assert.notEqual(upgraded, legacy, "the pre-port id was kept");
     assert.equal(isCanonicalSession(upgraded), true);
-    // The new id's time half is a real mint, inside the window it was minted in.
-    // Both sides are masked to 36 bits first: the id carries 48 bits, and a
-    // current ms timestamp does not fit in 36 — the comparison is of the low
-    // halves, exactly as dsh's suite compares them.
-    const decoded =
-      (~BigInt(`0x${upgraded.slice(4, 16)}`) & 0xffffffffffffn) >> 12n;
+    // The re-minted id carries a real recent phase — the slow clock dates it
+    // inside the one-month window the upstream accepts, never the stale landing.
+    const phase = sessionPhaseMs(upgraded);
+    assert.ok(phase !== null, "the re-minted id carries no phase");
+    const age = phase === null ? Infinity : phaseAgeMs(phase);
     assert.ok(
-      decoded >= (BigInt(before) & 0xfffffffffn) &&
-        decoded <= (BigInt(after) & 0xfffffffffn),
-      "the time half was not a real timestamp",
+      age <= 31 * 24 * 60 * 60 * 1000,
+      `the re-minted id is dated ${age}ms ago, not a fresh phase`,
     );
     const reloaded = JSON.parse(
       fs.readFileSync(path.join(dir, "session-map.json"), "utf8"),
