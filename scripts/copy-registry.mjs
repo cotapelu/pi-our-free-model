@@ -34,6 +34,11 @@ const pkg = path.resolve(here, "..");
  * emit because it is JavaScript, not TypeScript source.
  */
 const ASSETS = [
+  // `packages/core/providers.ts` parses it with node:fs from next to its own
+  // compiled file, so the copy target is the sibling of that file.
+  ["packages/provider/registry.json", "dist/packages/provider/registry.json"],
+  // Historical location: kept so an older caller that still reads dist/providers/
+  // does not go silently empty.
   ["packages/provider/registry.json", "dist/providers/registry.json"],
   ["packages/worker/dashboard.html", "dist/worker/dashboard.html"],
   ["packages/worker/entry.js", "dist/worker/entry.js"],

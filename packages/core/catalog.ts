@@ -35,13 +35,12 @@ export const KILO_LISTING = `${KILO_BASE}/models`;
 
 /** Where the compiled provider registry lives, resolved next to this module.
  *
- *  `providers/index.ts` and `plugins.ts` both read it with `node:fs`; resolving
- *  it from `import.meta.url` is what makes the answer correct for whichever
- *  tree the caller is running out of (the repo's or `dist/`), and
- *  `scripts/copy-registry.mjs` is what makes the file actually be there. */
-export function registryJsonPath(): string {
-  return new URL("./providers/registry.json", import.meta.url).pathname;
-}
+ *  `packages/core/providers.ts` owns the parse; this projection reads the same
+ *  file. Resolving it through that module keeps one answer for both — the
+ *  registry used to sit at `src/providers/registry.json`, and this URL kept
+ *  pointing at `./providers/registry.json` after the move to `packages/`, which
+ *  is a path no build has ever produced. */
+export { registryJsonPath } from "./providers.js";
 
 const LISTING_TIMEOUT_MS = 20000;
 

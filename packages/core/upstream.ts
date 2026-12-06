@@ -48,6 +48,27 @@ const MAX_SESSION_LENGTH = 256;
 const MAX_TOOL_NAME_LEN = 128;
 const BASE62 = BASE62_ALPHABET;
 
+/** Render `bytes` as base62, one character per byte. */
+function base62From(bytes: Uint8Array): string {
+  let out = "";
+  for (const byte of bytes) out += BASE62[byte % 62];
+  return out;
+}
+
+/** The 48-bit time prefix both gateway-shaped ids carry, as 6 hex bytes. */
+function timePrefixedHex(timestamp: number): string {
+  const value = BigInt(timestamp) * 0x1000n + 1n;
+  let hex = "";
+  for (let i = 0; i < 6; i += 1)
+    hex += Number((value >> BigInt(40 - 8 * i)) & 0xffn)
+      .toString(16)
+      .padStart(2, "0");
+  return hex;
+}
+
+let lastStamp = 0;
+let seq = 0;
+
 /** The names the v2 gate validates verbatim. */
 export const FINGERPRINT_TOOLS = ["read", "shell"];
 
@@ -75,36 +96,50 @@ export function isCanonicalSession(id: string): boolean {
 }
 
 const SESSION_MAP_FILE = "session-map.json";
-let sessions: Map<string, string> | undefined;
 
-function sessionStorePath(): string | undefined {
+/**
+ * One cache per store path.
+ *
+ * A single module-level cache was wrong for any caller that names its own store
+ * — the second store looked like a cache hit and never read the file it was
+ * handed, so a caller writing a legacy mapping saw the first caller's rows.
+ * The default store (no `dir`) keeps upstream's single-instance behaviour.
+ */
+const sessionCaches = new Map<string, Map<string, string>>();
+
+function sessionStorePath(dir?: string): string | undefined {
   try {
+    if (dir !== undefined)
+      return path.join(path.resolve(dir), SESSION_MAP_FILE);
     return path.join(path.resolve(dataDir(), DATA_DIR_NAME), SESSION_MAP_FILE);
   } catch {
     return undefined;
   }
 }
 
-function loadSessions(): Map<string, string> {
-  if (sessions !== undefined) return sessions;
-  sessions = new Map();
+function loadSessions(dir?: string): Map<string, string> {
+  const file = sessionStorePath(dir);
+  if (file === undefined) return new Map();
+  const cached = sessionCaches.get(file);
+  if (cached !== undefined) return cached;
+  const fresh = new Map<string, string>();
   try {
-    const file = sessionStorePath();
-    if (file === undefined) return sessions;
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
     for (const [seed, id] of Object.entries(parsed?.sessions ?? {})) {
-      if (typeof id === "string" && SESSION_RE.test(id)) sessions.set(seed, id);
+      if (typeof id === "string" && SESSION_RE.test(id)) fresh.set(seed, id);
     }
   } catch {
     /* first run or unreadable store: start empty */
   }
-  return sessions;
+  sessionCaches.set(file, fresh);
+  return fresh;
 }
 
-function rememberSession(seed: string, id: string) {
-  loadSessions().set(seed, id);
+function rememberSession(seed: string, id: string, dir?: string) {
+  const sessions = loadSessions(dir);
+  sessions.set(seed, id);
   try {
-    const file = sessionStorePath();
+    const file = sessionStorePath(dir);
     if (file === undefined) return;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const temp = `${file}.tmp`;
@@ -114,7 +149,7 @@ function rememberSession(seed: string, id: string) {
         {
           version: 2,
           at: Date.now(),
-          sessions: Object.fromEntries(sessions ?? []),
+          sessions: Object.fromEntries(sessions),
         },
         undefined,
         2,
@@ -139,16 +174,27 @@ function plausibleSession(id: string): boolean {
  * Map one downstream conversation onto one stable upstream session.
  *
  * Mint once and persist the result. Never rotate IDs on retries or model
- * errors.
+ * errors. `dir` names the store to use instead of the package's own data dir —
+ * the caller that isolates (tests, a workspace-scoped run) passes one; every
+ * production caller leaves it out and gets upstream's single default store.
+ *
+ * Since the o2a port, a minted id carries a slow-clock date inside the window
+ * the upstream accepts, and a remembered id whose date has left that window —
+ * an id carried over from the pre-port era, whose hash-derived timestamp
+ * landed outside it and answered 429 (live A/B, 2026-10-28) — is re-minted
+ * instead of replayed.
  */
-export function sessionForConversation(sessionId: string): string {
+export function sessionForConversation(
+  sessionId: string,
+  dir?: string,
+): string {
   if (typeof sessionId === "string" && isCanonicalSession(sessionId))
     return sessionId.trim();
   const seed =
     typeof sessionId === "string" && sessionId.trim()
       ? sessionId.trim()
       : "global";
-  const remembered = loadSessions().get(seed);
+  const remembered = loadSessions(dir).get(seed);
   if (
     remembered !== undefined &&
     isCanonicalSession(remembered) &&
@@ -156,7 +202,7 @@ export function sessionForConversation(sessionId: string): string {
   )
     return remembered;
   const minted = canonicalizeSession(seed);
-  rememberSession(seed, minted);
+  rememberSession(seed, minted, dir);
   return minted;
 }
 
@@ -459,8 +505,30 @@ export class UpstreamError extends Error {
 }
 
 /** Generate a unique request ID for streaming. */
-export function mintRequestId(): string {
-  return crypto.randomBytes(16).toString("hex");
+export function mintRequestId(timestamp: number = Date.now()): string {
+  return `msg_${timePrefixedHex(timestamp)}${base62From(crypto.randomBytes(14))}`;
+}
+
+/**
+ * Mint a gateway-shaped canonical session id (time-prefixed, monotonic counter).
+ *
+ * Ported from dsh's `src/upstream.js`. Kept for bookkeeping and tests: the free
+ * lane mints through `canonicalizeSession` now. The encoding is the gate's:
+ * `~(ts_ms * 0x1000 + counter)`, whose low 12 bits land at `0xfff - counter`.
+ */
+export function mintSessionId(timestamp: number = Date.now()): string {
+  if (timestamp !== lastStamp) {
+    lastStamp = timestamp;
+    seq = 0;
+  }
+  seq += 1;
+  const value = ~(BigInt(timestamp) * 0x1000n + BigInt(seq));
+  let hex = "";
+  for (let i = 0; i < 6; i += 1)
+    hex += Number((value >> BigInt(40 - 8 * i)) & 0xffn)
+      .toString(16)
+      .padStart(2, "0");
+  return `ses_${hex}${base62From(crypto.randomBytes(14))}`;
 }
 
 /**
