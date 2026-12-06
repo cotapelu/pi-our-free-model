@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DISCLAIMER, DISCLAIMER_VERSION } from "../../../../disclaimer.js";
+import { DISCLAIMER, DISCLAIMER_VERSION } from "../disclaimer.js";
 import { management } from "../management";
 import "../disclaimer.css";
 

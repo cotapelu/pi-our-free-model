@@ -418,6 +418,8 @@ function App() {
         );
         return value.settings;
       },
+      // 与上游一致：页面拿到的是 App 自己的请求助手（含超时与中止语义）。
+      request: (path, body, timeoutMs) => request(path, body, timeoutMs),
     }),
     [page],
   );
