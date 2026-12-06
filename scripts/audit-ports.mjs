@@ -184,6 +184,8 @@ const OVERRIDE = {
   "src/engine-parts/win32-x64.010.part": ["packages/core/magpie-engine.ts"],
 
   // ── cụm accounts: đích đến đã biết trong docs/TODO.md §1 ──
+  "src/providers/index.js": ["packages/core/providers.ts"],
+  "src/token-saver/compact/index.js": ["packages/core/token-saver/index.ts"],
   "src/o2a/rewrite/tool-names.js": ["packages/core/o2a/rewrite/tool-names.ts"],
   "src/o2a/rewrite/tool-shape.js": ["packages/core/o2a/rewrite/tool-shape.ts"],
   "src/accounts/api/rpc.js": ["packages/core/accounts/api/rpc.ts"],
@@ -196,6 +198,26 @@ const OVERRIDE = {
   "src/accounts/core/upstream-signals.js": ["packages/core/accounts/core/upstream-signals.ts"],
   "src/accounts/core/wire.js": ["packages/core/accounts/core/wire.ts"],
 };
+
+/** Tên file của từng kênh account — dựng override cho `providers/<name>/*`. */
+const ACCOUNT_PROVIDER_DIRS = [
+  "cline",
+  "gemini",
+  "lobsterai",
+  "loomy",
+  "minimax",
+  "qoder",
+  "raccoon",
+  "trae",
+  "zcode",
+];
+for (const name of ACCOUNT_PROVIDER_DIRS) {
+  for (const file of ["adapter.js", "product.js", "errors.js"]) {
+    OVERRIDE[`src/accounts/providers/${name}/${file}`] = [
+      `packages/core/accounts/providers/${name}/${file.replace(/\.js$/, ".ts")}`,
+    ];
+  }
+}
 
 /** Extensions the port keeps as `.ts`/`.mjs` rather than translating wholesale. */
 const CODE_EXT = new Set([
@@ -269,9 +291,17 @@ const REASON = {
   LICENSE: "bản port có LICENSE riêng",
   "package-lock.json": "bản port có package-lock riêng",
   "cordis.patch.yml": "bản vá cho host cordis; bản port không có host cordis",
-  "packages/desktop/src-tauri/": "Rust shell của Tauri — chỉ port logic (AGENTS.md §5)",
-  "packages/standalone/web/": "bundle vite đã hash — đầu ra build, tái sinh bởi build:standalone",
 };
+
+/** Lý do cố ý không port, khớp theo tiền tố (dùng khi portPathOf trả NOT_PORTED). */
+function reasonFor(rel) {
+  if (rel in REASON) return REASON[rel];
+  if (rel.startsWith("packages/desktop/src-tauri/"))
+    return "Rust shell của Tauri — chỉ port logic (AGENTS.md §5)";
+  if (rel.startsWith("packages/standalone/web/"))
+    return "bundle vite đã hash — đầu ra build, tái sinh bởi build:standalone";
+  return null;
+}
 
 /** Đường dẫn tương ứng trong bản port, `null` chỉ khi cố ý không port. */
 function portPathOf(rel) {
@@ -467,7 +497,7 @@ for (const full of files) {
   if (!CODE_EXT.has(ext)) continue;
   const portRel = portPathOf(rel);
   if (portRel === NOT_PORTED) {
-    deliberate.push([rel, REASON[rel] ?? "chưa khai tay trong OVERRIDE"]);
+    deliberate.push([rel, reasonFor(rel) ?? "chưa khai tay trong OVERRIDE"]);
     continue;
   }
   const text = fs.readFileSync(full, "utf8");

@@ -4,9 +4,9 @@
 > Con số này trả lời "có tên không", không trả lời "đúng hành vi không".
 
 - File code: **657**
-- Đã map: **392** · thiếu: **247**
-- Export quét: **1973** · không thấy ở đâu: **139**
-- File đã map nhưng có drift: **350**
+- Đã map: **595** · thiếu: **44**
+- Export quét: **1973** · không thấy ở đâu: **28**
+- File đã map nhưng có drift: **138**
 
 ## 1. File chưa có
 - `.github/workflows/build-macos.yml` → `.github/workflows/build-macos.yml`
@@ -24,216 +24,6 @@
 - `packages/standalone/frontend/system/provider-icons.ts` → `packages/standalone/frontend/system/provider-icons.ts`
 - `packages/standalone/frontend/system/shell.css` → `packages/standalone/frontend/system/shell.css`
 - `packages/standalone/frontend/system/tokens.css` → `packages/standalone/frontend/system/tokens.css`
-- `scripts/_render-probe.mjs` → `scripts/_render-probe.mjs`
-- `scripts/aggregate-test.mjs` → `scripts/aggregate-test.mjs`
-- `scripts/aggregate-wiring-test.mjs` → `scripts/aggregate-wiring-test.mjs`
-- `scripts/anthropic-test.mjs` → `scripts/anthropic-test.mjs`
-- `scripts/auto-checkin-tick-test.mjs` → `scripts/auto-checkin-tick-test.mjs`
-- `scripts/bench-integration-test.mjs` → `scripts/bench-integration-test.mjs`
-- `scripts/build-o2a-assets.mjs` → `scripts/build-o2a-assets.mjs`
-- `scripts/bun-fetch-test.mjs` → `scripts/bun-fetch-test.mjs`
-- `scripts/catalog-test.mjs` → `scripts/catalog-test.mjs`
-- `scripts/chan-relay-test.mjs` → `scripts/chan-relay-test.mjs`
-- `scripts/channel-credits-rpc-test.mjs` → `scripts/channel-credits-rpc-test.mjs`
-- `scripts/channel-credits-ui-test.mjs` → `scripts/channel-credits-ui-test.mjs`
-- `scripts/channel-image-pricing-test.mjs` → `scripts/channel-image-pricing-test.mjs`
-- `scripts/channel-login-test.mjs` → `scripts/channel-login-test.mjs`
-- `scripts/channel-model-actions-test.mjs` → `scripts/channel-model-actions-test.mjs`
-- `scripts/channel-network-test.mjs` → `scripts/channel-network-test.mjs`
-- `scripts/channel-pack-gate-test.mjs` → `scripts/channel-pack-gate-test.mjs`
-- `scripts/channel-pack-test.mjs` → `scripts/channel-pack-test.mjs`
-- `scripts/channel-pr-fixes-test.mjs` → `scripts/channel-pr-fixes-test.mjs`
-- `scripts/channel-queue-policy-test.mjs` → `scripts/channel-queue-policy-test.mjs`
-- `scripts/channel-queue-rotation-test.mjs` → `scripts/channel-queue-rotation-test.mjs`
-- `scripts/channel-storage-compat-test.mjs` → `scripts/channel-storage-compat-test.mjs`
-- `scripts/client-terminal-test.mjs` → `scripts/client-terminal-test.mjs`
-- `scripts/combo-advance-test.mjs` → `scripts/combo-advance-test.mjs`
-- `scripts/compression-rewrite-benchmark.mjs` → `scripts/compression-rewrite-benchmark.mjs`
-- `scripts/desktop-engine-resources-test.mjs` → `scripts/desktop-engine-resources-test.mjs`
-- `scripts/desktop-test.mjs` → `scripts/desktop-test.mjs`
-- `scripts/desktop-update-test.mjs` → `scripts/desktop-update-test.mjs`
-- `scripts/eac-abort-test.mjs` → `scripts/eac-abort-test.mjs`
-- `scripts/eac-auth-test.mjs` → `scripts/eac-auth-test.mjs`
-- `scripts/eac-login-test.mjs` → `scripts/eac-login-test.mjs`
-- `scripts/eac-router-ui-test.mjs` → `scripts/eac-router-ui-test.mjs`
-- `scripts/effort-test.mjs` → `scripts/effort-test.mjs`
-- `scripts/egress-availability-test.mjs` → `scripts/egress-availability-test.mjs`
-- `scripts/egress-test.mjs` → `scripts/egress-test.mjs`
-- `scripts/engine-appearance-test.mjs` → `scripts/engine-appearance-test.mjs`
-- `scripts/engine-payload-test.mjs` → `scripts/engine-payload-test.mjs`
-- `scripts/engine-transport-test.mjs` → `scripts/engine-transport-test.mjs`
-- `scripts/extensions-live-verify.mjs` → `scripts/extensions-live-verify.mjs`
-- `scripts/extensions-test.mjs` → `scripts/extensions-test.mjs`
-- `scripts/feed-test.mjs` → `scripts/feed-test.mjs`
-- `scripts/feedback-desktop-verify.mjs` → `scripts/feedback-desktop-verify.mjs`
-- `scripts/feedback-e2e-test.mjs` → `scripts/feedback-e2e-test.mjs`
-- `scripts/feedback-plugin-test.mjs` → `scripts/feedback-plugin-test.mjs`
-- `scripts/feedback-plugin-ui-test.mjs` → `scripts/feedback-plugin-ui-test.mjs`
-- `scripts/feedback-proxy-test.mjs` → `scripts/feedback-proxy-test.mjs`
-- `scripts/feedback-server-test.mjs` → `scripts/feedback-server-test.mjs`
-- `scripts/fetch-opencode-assets.mjs` → `scripts/fetch-opencode-assets.mjs`
-- `scripts/fingerprint-test.mjs` → `scripts/fingerprint-test.mjs`
-- `scripts/fixtures/updater-1.3.1.mjs` → `scripts/fixtures/updater-1.3.1.mjs`
-- `scripts/fixtures/updater-2.5.9.mjs` → `scripts/fixtures/updater-2.5.9.mjs`
-- `scripts/forward-boot-test.mjs` → `scripts/forward-boot-test.mjs`
-- `scripts/forward-test.mjs` → `scripts/forward-test.mjs`
-- `scripts/free-lane-compat-test.mjs` → `scripts/free-lane-compat-test.mjs`
-- `scripts/free-lane-quota-test.mjs` → `scripts/free-lane-quota-test.mjs`
-- `scripts/free-lane-wire-test.mjs` → `scripts/free-lane-wire-test.mjs`
-- `scripts/free-pool-test.mjs` → `scripts/free-pool-test.mjs`
-- `scripts/freetier-gate-test.mjs` → `scripts/freetier-gate-test.mjs`
-- `scripts/gateway-disconnect-test.mjs` → `scripts/gateway-disconnect-test.mjs`
-- `scripts/gateway-key-forward-test.mjs` → `scripts/gateway-key-forward-test.mjs`
-- `scripts/gateway-keys-test.mjs` → `scripts/gateway-keys-test.mjs`
-- `scripts/gateway-source-test.mjs` → `scripts/gateway-source-test.mjs`
-- `scripts/gemini-gateway-test.mjs` → `scripts/gemini-gateway-test.mjs`
-- `scripts/heatmap-test.mjs` → `scripts/heatmap-test.mjs`
-- `scripts/host-selftest.mjs` → `scripts/host-selftest.mjs`
-- `scripts/image-pricing-host-test.mjs` → `scripts/image-pricing-host-test.mjs`
-- `scripts/independent-tool-live-test.mjs` → `scripts/independent-tool-live-test.mjs`
-- `scripts/kilo-test.mjs` → `scripts/kilo-test.mjs`
-- `scripts/lane-exit-test.mjs` → `scripts/lane-exit-test.mjs`
-- `scripts/legacy-upgrade-test.mjs` → `scripts/legacy-upgrade-test.mjs`
-- `scripts/lib/fake-kernel.mjs` → `scripts/lib/fake-kernel.mjs`
-- `scripts/lib/playwright.mjs` → `scripts/lib/playwright.mjs`
-- `scripts/lib/plugin-e2e-server.mjs` → `scripts/lib/plugin-e2e-server.mjs`
-- `scripts/live-audit.mjs` → `scripts/live-audit.mjs`
-- `scripts/live-feature-verify.mjs` → `scripts/live-feature-verify.mjs`
-- `scripts/local-optimize-test.mjs` → `scripts/local-optimize-test.mjs`
-- `scripts/local-rewrite-benchmark.mjs` → `scripts/local-rewrite-benchmark.mjs`
-- `scripts/magpie-engine-soak.mjs` → `scripts/magpie-engine-soak.mjs`
-- `scripts/magpie-engine-test.mjs` → `scripts/magpie-engine-test.mjs`
-- `scripts/magpie-live-test.mjs` → `scripts/magpie-live-test.mjs`
-- `scripts/magpie-models-test.mjs` → `scripts/magpie-models-test.mjs`
-- `scripts/magpie-native-ui-test.mjs` → `scripts/magpie-native-ui-test.mjs`
-- `scripts/magpie-plugin-test.mjs` → `scripts/magpie-plugin-test.mjs`
-- `scripts/magpie-policy-test.mjs` → `scripts/magpie-policy-test.mjs`
-- `scripts/magpie-sandbox-test.mjs` → `scripts/magpie-sandbox-test.mjs`
-- `scripts/managed-upgrade-ui-test.mjs` → `scripts/managed-upgrade-ui-test.mjs`
-- `scripts/measure-standalone-ui.mjs` → `scripts/measure-standalone-ui.mjs`
-- `scripts/mint-eac-seal-test.mjs` → `scripts/mint-eac-seal-test.mjs`
-- `scripts/model-test-finish-integration-test.mjs` → `scripts/model-test-finish-integration-test.mjs`
-- `scripts/model-test-probe-race-test.mjs` → `scripts/model-test-probe-race-test.mjs`
-- `scripts/model-test-test.mjs` → `scripts/model-test-test.mjs`
-- `scripts/o2a-assets-test.mjs` → `scripts/o2a-assets-test.mjs`
-- `scripts/oc-free-live-test.mjs` → `scripts/oc-free-live-test.mjs`
-- `scripts/offline-test.mjs` → `scripts/offline-test.mjs`
-- `scripts/open-external-test.mjs` → `scripts/open-external-test.mjs`
-- `scripts/opencode-parity-test.mjs` → `scripts/opencode-parity-test.mjs`
-- `scripts/pack-scoped-npm.mjs` → `scripts/pack-scoped-npm.mjs`
-- `scripts/picker-test.mjs` → `scripts/picker-test.mjs`
-- `scripts/picks-test.mjs` → `scripts/picks-test.mjs`
-- `scripts/picks-ui-test.mjs` → `scripts/picks-ui-test.mjs`
-- `scripts/plugin-bench-ui-test.mjs` → `scripts/plugin-bench-ui-test.mjs`
-- `scripts/plugins-test.mjs` → `scripts/plugins-test.mjs`
-- `scripts/plugins-ui-test.mjs` → `scripts/plugins-ui-test.mjs`
-- `scripts/private-file-permissions-test.mjs` → `scripts/private-file-permissions-test.mjs`
-- `scripts/probes/availability-matrix.mjs` → `scripts/probes/availability-matrix.mjs`
-- `scripts/probes/batch-delivery.mjs` → `scripts/probes/batch-delivery.mjs`
-- `scripts/probes/budget-and-vision.mjs` → `scripts/probes/budget-and-vision.mjs`
-- `scripts/probes/budget-dialects.mjs` → `scripts/probes/budget-dialects.mjs`
-- `scripts/probes/dangling-tool-call.mjs` → `scripts/probes/dangling-tool-call.mjs`
-- `scripts/probes/decode-window.mjs` → `scripts/probes/decode-window.mjs`
-- `scripts/probes/effort-repeat-sampling.mjs` → `scripts/probes/effort-repeat-sampling.mjs`
-- `scripts/probes/free-lane-survey.mjs` → `scripts/probes/free-lane-survey.mjs`
-- `scripts/probes/long-answer.mjs` → `scripts/probes/long-answer.mjs`
-- `scripts/probes/long-think-truncation.mjs` → `scripts/probes/long-think-truncation.mjs`
-- `scripts/probes/mint-ids.mjs` → `scripts/probes/mint-ids.mjs`
-- `scripts/probes/pairing-repair.mjs` → `scripts/probes/pairing-repair.mjs`
-- `scripts/probes/reasoning-effort-probe.mjs` → `scripts/probes/reasoning-effort-probe.mjs`
-- `scripts/probes/shell-slot-promotion.mjs` → `scripts/probes/shell-slot-promotion.mjs`
-- `scripts/probes/stream-terminal-frames.mjs` → `scripts/probes/stream-terminal-frames.mjs`
-- `scripts/probes/tool-calling.mjs` → `scripts/probes/tool-calling.mjs`
-- `scripts/probes/tool-name-charset.mjs` → `scripts/probes/tool-name-charset.mjs`
-- `scripts/projection-test.mjs` → `scripts/projection-test.mjs`
-- `scripts/prompt-saver-test.mjs` → `scripts/prompt-saver-test.mjs`
-- `scripts/publish-scoped.mjs` → `scripts/publish-scoped.mjs`
-- `scripts/qoder-effort-order-test.mjs` → `scripts/qoder-effort-order-test.mjs`
-- `scripts/quota-routing-test.mjs` → `scripts/quota-routing-test.mjs`
-- `scripts/recovery-estimate-test.mjs` → `scripts/recovery-estimate-test.mjs`
-- `scripts/recovery-test.mjs` → `scripts/recovery-test.mjs`
-- `scripts/registry-test.mjs` → `scripts/registry-test.mjs`
-- `scripts/release-e2e.mjs` → `scripts/release-e2e.mjs`
-- `scripts/release-preparation-test.mjs` → `scripts/release-preparation-test.mjs`
-- `scripts/reload-notice-test.mjs` → `scripts/reload-notice-test.mjs`
-- `scripts/reload-test.mjs` → `scripts/reload-test.mjs`
-- `scripts/responses-refusal-test.mjs` → `scripts/responses-refusal-test.mjs`
-- `scripts/retry-safety-test.mjs` → `scripts/retry-safety-test.mjs`
-- `scripts/route-test.mjs` → `scripts/route-test.mjs`
-- `scripts/rtk-shape-test.mjs` → `scripts/rtk-shape-test.mjs`
-- `scripts/rtk-test.mjs` → `scripts/rtk-test.mjs`
-- `scripts/sanitize-test.mjs` → `scripts/sanitize-test.mjs`
-- `scripts/scoped-publish-test.mjs` → `scripts/scoped-publish-test.mjs`
-- `scripts/sniff-test.mjs` → `scripts/sniff-test.mjs`
-- `scripts/source-rewrite/001-test.mjs` → `scripts/source-rewrite/001-test.mjs`
-- `scripts/source-rewrite/002-test.mjs` → `scripts/source-rewrite/002-test.mjs`
-- `scripts/source-rewrite/003-test.mjs` → `scripts/source-rewrite/003-test.mjs`
-- `scripts/source-rewrite/004-test.mjs` → `scripts/source-rewrite/004-test.mjs`
-- `scripts/source-rewrite/005-test.mjs` → `scripts/source-rewrite/005-test.mjs`
-- `scripts/source-rewrite/006-test.mjs` → `scripts/source-rewrite/006-test.mjs`
-- `scripts/source-rewrite/007-test.mjs` → `scripts/source-rewrite/007-test.mjs`
-- `scripts/source-rewrite/008-test.mjs` → `scripts/source-rewrite/008-test.mjs`
-- `scripts/source-rewrite/009-test.mjs` → `scripts/source-rewrite/009-test.mjs`
-- `scripts/source-rewrite/010-test.mjs` → `scripts/source-rewrite/010-test.mjs`
-- `scripts/source-rewrite/011-test.mjs` → `scripts/source-rewrite/011-test.mjs`
-- `scripts/source-rewrite/012-test.mjs` → `scripts/source-rewrite/012-test.mjs`
-- `scripts/source-rewrite/013-test.mjs` → `scripts/source-rewrite/013-test.mjs`
-- `scripts/source-rewrite/014-test.mjs` → `scripts/source-rewrite/014-test.mjs`
-- `scripts/source-rewrite/015-test.mjs` → `scripts/source-rewrite/015-test.mjs`
-- `scripts/source-rewrite/016-test.mjs` → `scripts/source-rewrite/016-test.mjs`
-- `scripts/source-rewrite/017-test.mjs` → `scripts/source-rewrite/017-test.mjs`
-- `scripts/source-rewrite/018-test.mjs` → `scripts/source-rewrite/018-test.mjs`
-- `scripts/source-rewrite/audit-lineage.mjs` → `scripts/source-rewrite/audit-lineage.mjs`
-- `scripts/speed-stat-test.mjs` → `scripts/speed-stat-test.mjs`
-- `scripts/sponsor-test.mjs` → `scripts/sponsor-test.mjs`
-- `scripts/sponsor-ui-test.mjs` → `scripts/sponsor-ui-test.mjs`
-- `scripts/stable-session-test.mjs` → `scripts/stable-session-test.mjs`
-- `scripts/standalone-channel-filter-test.mjs` → `scripts/standalone-channel-filter-test.mjs`
-- `scripts/standalone-channels-test.mjs` → `scripts/standalone-channels-test.mjs`
-- `scripts/standalone-client-regression-test.mjs` → `scripts/standalone-client-regression-test.mjs`
-- `scripts/standalone-desktop-regression-test.mjs` → `scripts/standalone-desktop-regression-test.mjs`
-- `scripts/standalone-frontend-test.mjs` → `scripts/standalone-frontend-test.mjs`
-- `scripts/standalone-lan-test.mjs` → `scripts/standalone-lan-test.mjs`
-- `scripts/standalone-login-terminal-test.mjs` → `scripts/standalone-login-terminal-test.mjs`
-- `scripts/standalone-login-ui-test.mjs` → `scripts/standalone-login-ui-test.mjs`
-- `scripts/standalone-management-test.mjs` → `scripts/standalone-management-test.mjs`
-- `scripts/standalone-model-operation-test.mjs` → `scripts/standalone-model-operation-test.mjs`
-- `scripts/standalone-model-row-test.mjs` → `scripts/standalone-model-row-test.mjs`
-- `scripts/standalone-nav-test.mjs` → `scripts/standalone-nav-test.mjs`
-- `scripts/standalone-package-test.mjs` → `scripts/standalone-package-test.mjs`
-- `scripts/standalone-page-lifecycle-test.mjs` → `scripts/standalone-page-lifecycle-test.mjs`
-- `scripts/standalone-react-ui-test.mjs` → `scripts/standalone-react-ui-test.mjs`
-- `scripts/standalone-settings-host-test.mjs` → `scripts/standalone-settings-host-test.mjs`
-- `scripts/standalone-test.mjs` → `scripts/standalone-test.mjs`
-- `scripts/standalone-ui-preview.mjs` → `scripts/standalone-ui-preview.mjs`
-- `scripts/stat-bucket-ui-test.mjs` → `scripts/stat-bucket-ui-test.mjs`
-- `scripts/stream-failure-test.mjs` → `scripts/stream-failure-test.mjs`
-- `scripts/subscription-completion-test.mjs` → `scripts/subscription-completion-test.mjs`
-- `scripts/subscription-ui-test.mjs` → `scripts/subscription-ui-test.mjs`
-- `scripts/subscription-wiring-test.mjs` → `scripts/subscription-wiring-test.mjs`
-- `scripts/subscriptions-test.mjs` → `scripts/subscriptions-test.mjs`
-- `scripts/test-all.mjs` → `scripts/test-all.mjs`
-- `scripts/toolshape-rewrite-benchmark.mjs` → `scripts/toolshape-rewrite-benchmark.mjs`
-- `scripts/truncation-test.mjs` → `scripts/truncation-test.mjs`
-- `scripts/trust-test.mjs` → `scripts/trust-test.mjs`
-- `scripts/tui-test.mjs` → `scripts/tui-test.mjs`
-- `scripts/turn-accounting-test.mjs` → `scripts/turn-accounting-test.mjs`
-- `scripts/ui-preview.mjs` → `scripts/ui-preview.mjs`
-- `scripts/update-magpie-engine.mjs` → `scripts/update-magpie-engine.mjs`
-- `scripts/updater-test.mjs` → `scripts/updater-test.mjs`
-- `scripts/upgrade-ui-test.mjs` → `scripts/upgrade-ui-test.mjs`
-- `scripts/usage-sanitize-test.mjs` → `scripts/usage-sanitize-test.mjs`
-- `scripts/vault-test.mjs` → `scripts/vault-test.mjs`
-- `scripts/wire-tool-alias-test.mjs` → `scripts/wire-tool-alias-test.mjs`
-- `scripts/workbench-library-test.mjs` → `scripts/workbench-library-test.mjs`
-- `scripts/workbench-management-test.mjs` → `scripts/workbench-management-test.mjs`
-- `scripts/workbench-native-agents-test.mjs` → `scripts/workbench-native-agents-test.mjs`
-- `scripts/workbench-native-desktop-test.mjs` → `scripts/workbench-native-desktop-test.mjs`
-- `scripts/workbench-native-test.mjs` → `scripts/workbench-native-test.mjs`
-- `scripts/workbench-tauri-test.mjs` → `scripts/workbench-tauri-test.mjs`
-- `scripts/workbench-test.mjs` → `scripts/workbench-test.mjs`
-- `scripts/workbench-ui-test.mjs` → `scripts/workbench-ui-test.mjs`
-- `scripts/workspace-appearance-ui-test.mjs` → `scripts/workspace-appearance-ui-test.mjs`
 - `server/feedback/server.mjs` → `packages/standalone/feedback-server.ts`
 - `src/accounts/api/rpc.js` → `packages/core/accounts/api/rpc.ts`
 - `src/accounts/core/backup.js` → `packages/core/accounts/core/backup.ts`
@@ -244,18 +34,25 @@
 - `src/accounts/core/selection.js` → `packages/core/accounts/core/selection.ts`
 - `src/accounts/core/upstream-signals.js` → `packages/core/accounts/core/upstream-signals.ts`
 - `src/accounts/core/wire.js` → `packages/core/accounts/core/wire.ts`
-- `src/accounts/providers/cline/product.js` → `src/accounts/providers/cline/product.ts`
-- `src/accounts/providers/gemini/product.js` → `src/accounts/providers/gemini/product.ts`
-- `src/accounts/providers/lobsterai/errors.js` → `src/accounts/providers/lobsterai/errors.ts`
-- `src/accounts/providers/lobsterai/product.js` → `src/accounts/providers/lobsterai/product.ts`
-- `src/accounts/providers/loomy/product.js` → `src/accounts/providers/loomy/product.ts`
-- `src/accounts/providers/minimax/product.js` → `src/accounts/providers/minimax/product.ts`
-- `src/accounts/providers/qoder/product.js` → `src/accounts/providers/qoder/product.ts`
-- `src/accounts/providers/raccoon/product.js` → `src/accounts/providers/raccoon/product.ts`
-- `src/accounts/providers/trae/product.js` → `src/accounts/providers/trae/product.ts`
-- `src/accounts/providers/zcode/product.js` → `src/accounts/providers/zcode/product.ts`
-- `src/providers/index.js` → `src/providers/index.ts`
-- `src/token-saver/compact/index.js` → `src/token-saver/compact/index.ts`
+- `src/accounts/providers/cline/adapter.js` → `packages/core/accounts/providers/cline/adapter.ts`
+- `src/accounts/providers/cline/product.js` → `packages/core/accounts/providers/cline/product.ts`
+- `src/accounts/providers/gemini/adapter.js` → `packages/core/accounts/providers/gemini/adapter.ts`
+- `src/accounts/providers/gemini/product.js` → `packages/core/accounts/providers/gemini/product.ts`
+- `src/accounts/providers/lobsterai/adapter.js` → `packages/core/accounts/providers/lobsterai/adapter.ts`
+- `src/accounts/providers/lobsterai/errors.js` → `packages/core/accounts/providers/lobsterai/errors.ts`
+- `src/accounts/providers/lobsterai/product.js` → `packages/core/accounts/providers/lobsterai/product.ts`
+- `src/accounts/providers/loomy/adapter.js` → `packages/core/accounts/providers/loomy/adapter.ts`
+- `src/accounts/providers/loomy/product.js` → `packages/core/accounts/providers/loomy/product.ts`
+- `src/accounts/providers/minimax/adapter.js` → `packages/core/accounts/providers/minimax/adapter.ts`
+- `src/accounts/providers/minimax/product.js` → `packages/core/accounts/providers/minimax/product.ts`
+- `src/accounts/providers/qoder/adapter.js` → `packages/core/accounts/providers/qoder/adapter.ts`
+- `src/accounts/providers/qoder/product.js` → `packages/core/accounts/providers/qoder/product.ts`
+- `src/accounts/providers/raccoon/adapter.js` → `packages/core/accounts/providers/raccoon/adapter.ts`
+- `src/accounts/providers/raccoon/product.js` → `packages/core/accounts/providers/raccoon/product.ts`
+- `src/accounts/providers/trae/adapter.js` → `packages/core/accounts/providers/trae/adapter.ts`
+- `src/accounts/providers/trae/product.js` → `packages/core/accounts/providers/trae/product.ts`
+- `src/accounts/providers/zcode/adapter.js` → `packages/core/accounts/providers/zcode/adapter.ts`
+- `src/accounts/providers/zcode/product.js` → `packages/core/accounts/providers/zcode/product.ts`
 
 ## 2. Export không xuất hiện trong toàn bộ bản port
 - `mountMotionField` — packages/standalone/frontend/motion/field.tsx
@@ -272,137 +69,26 @@
 - `pressScale` — packages/standalone/frontend/motion/index.ts
 - `easeOutExpo` — packages/standalone/frontend/motion/index.ts
 - `PROVIDER_ICONS` — packages/standalone/frontend/system/provider-icons.ts
-- `verifyChannelCreditsRpc` — scripts/channel-credits-rpc-test.mjs
-- `verifyChannelCreditsUi` — scripts/channel-credits-ui-test.mjs
-- `verifyChannelImagePricing` — scripts/channel-image-pricing-test.mjs
-- `verifyChannelModelActions` — scripts/channel-model-actions-test.mjs
-- `verifyChannelPrFixes` — scripts/channel-pr-fixes-test.mjs
-- `verifyChannelQueuePolicies` — scripts/channel-queue-policy-test.mjs
-- `verifyChannelQueueRotation` — scripts/channel-queue-rotation-test.mjs
-- `verifyChannelStorageCompatibility` — scripts/channel-storage-compat-test.mjs
-- `fakeContext` — scripts/lib/fake-kernel.mjs
-- `FakeRequest` — scripts/lib/fake-kernel.mjs
-- `callRoute` — scripts/lib/fake-kernel.mjs
-- `loadPlaywright` — scripts/lib/playwright.mjs
-- `loadChromium` — scripts/lib/playwright.mjs
-- `bareNameOf` — scripts/publish-scoped.mjs
-- `scopedNameOf` — scripts/publish-scoped.mjs
-- `transformRegistrationFile` — scripts/publish-scoped.mjs
-- `scopedManifest` — scripts/publish-scoped.mjs
-- `buildScopedPackage` — scripts/publish-scoped.mjs
-- `verifyScopedRename` — scripts/publish-scoped.mjs
-- `verifyQoderEffortOrder` — scripts/qoder-effort-order-test.mjs
-- `REMOVAL_MANIFEST` — scripts/source-rewrite/018-test.mjs
-- `verifyChannelFilters` — scripts/standalone-channel-filter-test.mjs
-- `verifyLoginLaunchers` — scripts/standalone-login-terminal-test.mjs
-- `verifyLoginTerminal` — scripts/standalone-login-terminal-test.mjs
-- `verifyModelOperation` — scripts/standalone-model-operation-test.mjs
-- `verifySettingsHost` — scripts/standalone-settings-host-test.mjs
 - `BILLING_BUSINESS_CODES` — src/accounts/core/upstream-signals.js
-- `HOSTS` — src/accounts/providers/cline/product.js
-- `PATHS` — src/accounts/providers/cline/product.js
-- `REASONING_EFFORTS` — src/accounts/providers/cline/product.js
-- `DEFAULT_REASONING_EFFORT` — src/accounts/providers/cline/product.js
-- `MAX_OUTPUT_TOKENS` — src/accounts/providers/cline/product.js
-- `DEFAULT_CREDENTIAL_REF` — src/accounts/providers/cline/product.js
-- `FALLBACK_MODELS` — src/accounts/providers/cline/product.js
-- `isFreeModel` — src/accounts/providers/cline/product.js
-- `isRegionForbidden` — src/accounts/providers/cline/product.js
-- `isRotatableFailure` — src/accounts/providers/cline/product.js
-- `classifyHttp` — src/accounts/providers/cline/product.js
-- `classifyInBand` — src/accounts/providers/cline/product.js
-- `parseResetAt` — src/accounts/providers/cline/product.js
-- `PROBE_ENDPOINTS` — src/accounts/providers/gemini/product.js
-- `UPSTREAM_FLASH` — src/accounts/providers/gemini/product.js
-- `TIERS` — src/accounts/providers/gemini/product.js
-- `TIER_BUDGETS` — src/accounts/providers/gemini/product.js
-- `DEFAULT_TIER` — src/accounts/providers/gemini/product.js
-- `IDENTITY_HEADERS` — src/accounts/providers/gemini/product.js
-- `LOAD_CODE_ASSIST_BODY` — src/accounts/providers/gemini/product.js
 - `IDLE_TIMEOUT_MS` — src/accounts/providers/gemini/product.js
-- `SIGSTORE_LIMIT` — src/accounts/providers/gemini/product.js
-- `modelSpec` — src/accounts/providers/gemini/product.js
-- `canonicalArguments` — src/accounts/providers/gemini/product.js
-- `SignatureCache` — src/accounts/providers/gemini/product.js
-- `looksLikeSignatureError` — src/accounts/providers/gemini/product.js
-- `isSessionOverflow` — src/accounts/providers/gemini/product.js
-- `isContextOverflow` — src/accounts/providers/gemini/product.js
 - `isQuotaText` — src/accounts/providers/gemini/product.js
-- `isEndpointProblem` — src/accounts/providers/gemini/product.js
-- `isQuotaLike` — src/accounts/providers/gemini/product.js
-- `RATE_LIMIT_COOLDOWN_MS` — src/accounts/providers/gemini/product.js
-- `AUTH_COOLDOWN_MS` — src/accounts/providers/gemini/product.js
 - `MAX_ROTATIONS` — src/accounts/providers/gemini/product.js
-- `QUOTA_BUCKETS` — src/accounts/providers/gemini/product.js
-- `readQuota` — src/accounts/providers/gemini/product.js
 - `LOBSTERAI_KINDS` — src/accounts/providers/lobsterai/errors.js
-- `isCredentialTerminal` — src/accounts/providers/lobsterai/errors.js
-- `MAX_ATTEMPTS` — src/accounts/providers/lobsterai/errors.js
-- `COOLDOWN_FALLBACK_MS` — src/accounts/providers/lobsterai/errors.js
 - `EFFORT_LEVELS` — src/accounts/providers/lobsterai/product.js
-- `resolveModels` — src/accounts/providers/lobsterai/product.js
-- `OK_CODE` — src/accounts/providers/loomy/product.js
-- `AUTH_DEAD_CODE` — src/accounts/providers/loomy/product.js
-- `EFFORTS` — src/accounts/providers/loomy/product.js
-- `PREFERRED_DEFAULT_EFFORT` — src/accounts/providers/loomy/product.js
-- `rankByBalance` — src/accounts/providers/loomy/product.js
-- `readBalance` — src/accounts/providers/loomy/product.js
-- `resolveEffort` — src/accounts/providers/loomy/product.js
-- `fallbackAsRemote` — src/accounts/providers/loomy/product.js
-- `ADAPTIVE_ONLY_PREFIX` — src/accounts/providers/minimax/product.js
-- `imageCapableModels` — src/accounts/providers/minimax/product.js
-- `reasoningInfo` — src/accounts/providers/minimax/product.js
-- `thinkingField` — src/accounts/providers/minimax/product.js
-- `refuseReason` — src/accounts/providers/minimax/product.js
-- `mapStopReason` — src/accounts/providers/minimax/product.js
 - `ADAPTIVE_PREFIX` — src/accounts/providers/minimax/product.js
-- `PRODUCTS` — src/accounts/providers/qoder/product.js
 - `QUEUE_CODE` — src/accounts/providers/qoder/product.js
 - `BILLING_CODES` — src/accounts/providers/qoder/product.js
-- `QODER_MODELS` — src/accounts/providers/qoder/product.js
-- `QODER_CN_MODELS` — src/accounts/providers/qoder/product.js
-- `modelsFor` — src/accounts/providers/qoder/product.js
-- `effortMenu` — src/accounts/providers/qoder/product.js
-- `isQueuePayload` — src/accounts/providers/qoder/product.js
-- `isBillingPayload` — src/accounts/providers/qoder/product.js
-- `buildInferPayload` — src/accounts/providers/qoder/product.js
 - `PREFIXES` — src/accounts/providers/raccoon/product.js
-- `THINKING_ON` — src/accounts/providers/raccoon/product.js
-- `THINKING_OFF` — src/accounts/providers/raccoon/product.js
-- `THINKING_STATES` — src/accounts/providers/raccoon/product.js
-- `DEFAULT_THINKING` — src/accounts/providers/raccoon/product.js
-- `REFRESH_WINDOW_MS` — src/accounts/providers/raccoon/product.js
-- `IMAGE_CAPABILITY_OVERRIDES` — src/accounts/providers/raccoon/product.js
-- `thinkingType` — src/accounts/providers/raccoon/product.js
-- `resolveImageCapability` — src/accounts/providers/raccoon/product.js
-- `DEFAULT_FUNCTION` — src/accounts/providers/trae/product.js
-- `MAX_COMPLETION_TOKENS` — src/accounts/providers/trae/product.js
-- `DEFAULT_CHANNELS` — src/accounts/providers/trae/product.js
 - `TRAE_KINDS` — src/accounts/providers/trae/product.js
-- `isRotatableStreamCode` — src/accounts/providers/trae/product.js
-- `classifyInBandFrame` — src/accounts/providers/trae/product.js
-- `toSoloBody` — src/accounts/providers/trae/product.js
-- `parseBatchModels` — src/accounts/providers/trae/product.js
-- `CAPTCHA_TTL_MS` — src/accounts/providers/zcode/product.js
-- `FAST_EMPTY_MS` — src/accounts/providers/zcode/product.js
-- `TUNING` — src/accounts/providers/zcode/product.js
-- `LEVEL_ORDER` — src/accounts/providers/zcode/product.js
-- `sortLevels` — src/accounts/providers/zcode/product.js
-- `isCaptchaRejected` — src/accounts/providers/zcode/product.js
-- `isConcurrencyLimited` — src/accounts/providers/zcode/product.js
-- `isUnusualActivity` — src/accounts/providers/zcode/product.js
-- `CaptchaRequirements` — src/accounts/providers/zcode/product.js
 - `buildSystemBlocks` — src/accounts/providers/zcode/product.js
-- `catalogFamilyKeys` — src/catalog.js
 - `upstreamCapabilities` — src/catalog.js
-- `capabilityTagsOf` — src/catalog.js
 - `LOBSTERAI_BANNED_MARKERS` — vendor/channel-pack/src/lobsterai-errors.ts
 
 ## 3. Definition thiếu trong đúng cụm file port
 - `adapter/dsh-llm.d.ts` → `packages/standalone/frontend/types.ts`: attributionHeaders
-- `client.js` → `packages/console`: balanceText, usePerfFigures, PerfCharts, usePerfSeries, PerfTrendChart, perfTone, niceCeil, formatLatency, formatSpeed, isFreePoolModel, LaneExits, ToggleRow, SubscriptionWindow, ModelPicker, ChainCapacity, LaneLockBanner, SPONSOR_CARD_URL, SPONSOR_LOGO, levelName, CAPABILITY_TAGS, capabilityTags, tickLabel, hourLabel, magnitude, perfFigures, toggleModel, laneNote, EAC_LOGIN_KEY, clearAll, raf, LEDGER_EMPTY, ttftSum, pslot, aslot, byModel, AGG_AUTH, SAVER_LEVEL, LANE_LABEL, AGG_UNUSABLE, parseModelIds, miniBtn, clearKey, fileRef, readEpoch, clearCredentials, sameWindow, strategyLabels, osEnabled
-- `index.js` → `packages/provider/index.ts`: readPackageVersion, distributionOf, fetchPoolSnapshot, eacAuthStatus, feedView, pushUpdate, settleOutletWatch, syncForward, syncForwardOnce, syncRelay, syncRelayOnce, chanRelayKey, rotateChanRelayKey, chanGatewayTarget, syncChanRelay, syncChanRelayOnce, chanRelayStatus, measureGatewayLatency, readOutletStatus, syncFreeLaneProxies, syncEgressOnce, scheduleOutletRestart, reloadFromDisk, syncWatcher, eventsRoute, helloPayload, sanitizeSettings, imageResolver, perfSnapshot, ackedSet, publicTokenSaver, publicAggregate, publicProviderRegistry, publicLocalOptimize, optimizeConfig, clientSnippets, publicCombo, publicSettings, buildSummary, PKG_URL, PKG_DIR, ENTRY_URL, MANAGED_MESSAGE, packageVersion, bunAvailable, pendingUpgrade, forwardError, forwardNotice, outletRelay, outletError, outletNode, profileNameOf, sealedCredentialOf, POOL_STALE_MS, gatewayRoot, eacAuthCache, eacAuthRootOf, eacLoginPoller, MANAGED_FEED_VIEW, updateNotifiedFor, refreshUpdatePush, modelRuntime, runForwarded, forwardSyncInFlight, relaySyncInFlight, currentLan, settledForward, chanRelay, chanRelayError, chanRelaySyncInFlight, targetNow, latencyMeasureInFlight, outletSyncInFlight, outletFingerprint, OUTLET_STABLE_MS, outletUpSince, outletRestartAttempts, outletRestartTimer, pendingKey, safeReload, fenceConnection, channelPack, logAdmissionRejection, egressWarned, rawProxies, maxTries, MAX_IMAGE_BYTES, hostPath, POOL_REASONS, PERF_FRESH_MS, perfCache, perfPending, markerAt, apiPrefix, pluginAsset, upstreamPath, egressPatch, MAX_API_BODY_BYTES, OPTIMIZATION_KINDS, publicView, lanAddress, shownKey, shownLanKey, forwardInfo, bunReady, unprobed
-- `packages/standalone/channels/business.mjs` → `packages/standalone/channels/business.mjs`: isUndiciFormData, dealloc, hasDebug, isAutodetect, isRequest, shouldManageUnconsumed, shouldSuspendAfterHeaders, getMaxStartLineLength, getMaxHeaderLength, getMaxBodyPayload, shouldContinueWithoutData, isConnect, isDebug, shouldSkipBody, getState, getPosition, getParsed, getErrorCode, getMethod, getStatus, hasConnectionClose, hasConnectionUpgrade, getContentLength, getChunkSize, getRemainingContentLength, getRemainingChunkSize, hasContentLength, hasTransferEncoding, hasChunkedTransferEncoding, hasUpgrade, hasTrailers, getErrorDescription, setShouldAutodetect, setShouldContinueWithoutData, setIsRequest, setIsConnect, setDebug, setShouldManageUnconsumed, setShouldSuspendAfterHeaders, setMaxStartLineLength, setMaxHeaderLength, setMaxBodyPayload, setShouldSkipBody, setActiveCallbacks, setActiveEvents, simpleCreate, simpleDestroy, getMilo, setMiloEnabled, getMiloEnabled, pauseResponseStream, resumeResponseStream, closeClients, isReplacedHeader, buildResumeHeaders, getContentType, isCompressibleContentType, kWebAssemblyNotSupportedError, WebAssemblyNotSupportedError, kMaxRedirectsError, MaxRedirectsError, defaultWebSocketMaxFragments, defaultWebSocketMaxPayloadSize, require_simd, wasmModule, Errors, Callbacks, CallbackActives, EventActives, States, ParserFields, milo, require_no_simd, require_parser_h1, kPausedByHandler, BUFFER_PAGE_SIZE, INITIAL_BUFFER_SIZE, BODY_KIND_CONTENT_LENGTH, EVENT_RANGE_SIZE, EVENT_HEADERS_SIZE, miloEnabled, miloInstance, H1Parser, parseLen, headersEnd, parseData, consumedTotal, errorName, errorDescription, firstEvent, eventLen, shouldUpgrade, bodyKind, charsetSeparator, languageSeparator, isContinuation, localMaxConcurrentStreams, remoteMaxConcurrentStreams, kRetireClient, kRetiring, ret2, CacheController, finalUrl, redirectCacheControl, hopDirectives, finish304, targetSize, targetCount, abortReason, COMPRESS_THRESHOLD, hasZstd, storedBody, expiresMs, maxTimeValue, minParserItems, maxParserItems, bytesPerParserItem, parserItemLimit, dataSize, eventSize, maxReconnectionTime, BILLING_BUSINESS_CODES, LOBSTERAI_BANNED_MARKERS, freeString, pointers, setEventFieldSize, probeCredentialOnce
+- `client.js` → `packages/console`: balanceText, usePerfFigures, PerfCharts, usePerfSeries, PerfTrendChart, perfTone, niceCeil, formatLatency, formatSpeed, isFreePoolModel, LaneExits, ToggleRow, SubscriptionWindow, LaneLockBanner, SPONSOR_CARD_URL, SPONSOR_LOGO, levelName, CAPABILITY_TAGS, capabilityTags, tickLabel, hourLabel, magnitude, perfFigures, toggleModel, laneNote, EAC_LOGIN_KEY, clearAll, raf, LEDGER_EMPTY, ttftSum, pslot, aslot, byModel, AGG_AUTH, SAVER_LEVEL, LANE_LABEL, AGG_UNUSABLE, parseModelIds, miniBtn, clearKey, fileRef, readEpoch, clearCredentials, sameWindow, strategyLabels, osEnabled
+- `index.js` → `packages/provider/index.ts`: readPackageVersion, distributionOf, fetchPoolSnapshot, eacAuthStatus, pushUpdate, settleOutletWatch, syncForwardOnce, syncRelay, syncRelayOnce, chanRelayKey, rotateChanRelayKey, chanGatewayTarget, syncChanRelay, syncChanRelayOnce, chanRelayStatus, measureGatewayLatency, readOutletStatus, syncFreeLaneProxies, syncEgressOnce, scheduleOutletRestart, reloadFromDisk, syncWatcher, eventsRoute, helloPayload, sanitizeSettings, imageResolver, perfSnapshot, ackedSet, publicTokenSaver, publicAggregate, publicProviderRegistry, publicLocalOptimize, optimizeConfig, clientSnippets, publicCombo, publicSettings, buildSummary, PKG_URL, PKG_DIR, ENTRY_URL, MANAGED_MESSAGE, packageVersion, pendingUpgrade, forwardError, forwardNotice, outletRelay, outletError, outletNode, profileNameOf, sealedCredentialOf, POOL_STALE_MS, gatewayRoot, eacAuthCache, eacAuthRootOf, eacLoginPoller, MANAGED_FEED_VIEW, refreshUpdatePush, runForwarded, forwardSyncInFlight, relaySyncInFlight, currentLan, settledForward, chanRelay, chanRelayError, chanRelaySyncInFlight, targetNow, latencyMeasureInFlight, outletSyncInFlight, outletFingerprint, OUTLET_STABLE_MS, outletUpSince, outletRestartAttempts, outletRestartTimer, safeReload, fenceConnection, channelPack, logAdmissionRejection, egressWarned, rawProxies, MAX_IMAGE_BYTES, hostPath, POOL_REASONS, PERF_FRESH_MS, perfCache, perfPending, markerAt, apiPrefix, pluginAsset, upstreamPath, egressPatch, MAX_API_BODY_BYTES, OPTIMIZATION_KINDS, publicView, lanAddress, shownKey, shownLanKey, bunReady
+- `packages/standalone/channels/business.mjs` → `packages/standalone/channels/business.mjs`: isUndiciFormData, dealloc, hasDebug, isAutodetect, isRequest, shouldManageUnconsumed, shouldSuspendAfterHeaders, getMaxStartLineLength, getMaxHeaderLength, getMaxBodyPayload, shouldContinueWithoutData, isConnect, isDebug, shouldSkipBody, getState, getPosition, getParsed, getErrorCode, getMethod, hasConnectionClose, hasConnectionUpgrade, getContentLength, getChunkSize, getRemainingContentLength, getRemainingChunkSize, hasContentLength, hasTransferEncoding, hasChunkedTransferEncoding, hasUpgrade, hasTrailers, getErrorDescription, setShouldAutodetect, setShouldContinueWithoutData, setIsRequest, setIsConnect, setDebug, setShouldManageUnconsumed, setShouldSuspendAfterHeaders, setMaxStartLineLength, setMaxHeaderLength, setMaxBodyPayload, setShouldSkipBody, setActiveCallbacks, setActiveEvents, simpleCreate, simpleDestroy, getMilo, setMiloEnabled, getMiloEnabled, pauseResponseStream, resumeResponseStream, closeClients, isReplacedHeader, buildResumeHeaders, getContentType, isCompressibleContentType, kWebAssemblyNotSupportedError, WebAssemblyNotSupportedError, kMaxRedirectsError, MaxRedirectsError, defaultWebSocketMaxFragments, defaultWebSocketMaxPayloadSize, require_simd, wasmModule, Errors, Callbacks, CallbackActives, EventActives, States, ParserFields, milo, require_no_simd, require_parser_h1, kPausedByHandler, BUFFER_PAGE_SIZE, INITIAL_BUFFER_SIZE, BODY_KIND_CONTENT_LENGTH, EVENT_RANGE_SIZE, EVENT_HEADERS_SIZE, miloEnabled, miloInstance, H1Parser, parseLen, headersEnd, parseData, consumedTotal, errorName, errorDescription, firstEvent, eventLen, shouldUpgrade, bodyKind, charsetSeparator, languageSeparator, isContinuation, localMaxConcurrentStreams, remoteMaxConcurrentStreams, kRetireClient, kRetiring, ret2, CacheController, finalUrl, redirectCacheControl, hopDirectives, finish304, targetSize, targetCount, abortReason, COMPRESS_THRESHOLD, hasZstd, storedBody, expiresMs, maxTimeValue, minParserItems, maxParserItems, bytesPerParserItem, parserItemLimit, dataSize, eventSize, maxReconnectionTime, BILLING_BUSINESS_CODES, LOBSTERAI_BANNED_MARKERS, freeString, pointers, setEventFieldSize, probeCredentialOnce
 - `packages/standalone/channels/worker.mjs` → `packages/standalone/channels/worker.ts`: friendlyModelId, modelAliases, clean, idx, aliases, unavailable, alias, key, aliasesByModel, baseRow, incomingModel
 - `packages/standalone/frontend/agents.tsx` → `packages/standalone/frontend/agents.tsx`: attached, toggle, clientReveal, accountReveal
 - `packages/standalone/frontend/app.tsx` → `packages/standalone/frontend/app.tsx`: pluginPages, pageIds, pluginPage
@@ -414,44 +100,34 @@
 - `packages/standalone/frontend/settings-data.mjs` → `packages/standalone/frontend/settings-data.mjs`: laneExits, freeLane
 - `packages/standalone/frontend/settings.tsx` → `packages/standalone/frontend/settings.tsx`: clearExits, cleared
 - `packages/standalone/frontend/usage.tsx` → `packages/standalone/frontend/usage.tsx`: MetricValue, animated
-- `packages/standalone/management.mjs` → `packages/standalone/management.ts`: validateFreeLane, outletMask, injectPluginBridge, servePluginAsset, touchSession, renewed, routableRows, routableIds, PLUGIN_ASSET_RE, pluginAssetPath, pluginPageAsset, pluginBase
-- `packages/standalone/service.mjs` → `packages/standalone/service.ts`: applyFreeLaneExits, completeCatalog, completeState, familyKeysById, routableRows, publicRows, coreRoutable, coreMembership
+- `packages/standalone/management.mjs` → `packages/standalone/management.ts`: validateFreeLane, outletMask, touchSession, routableRows, routableIds, pluginAssetPath, pluginPageAsset, pluginBase
+- `packages/standalone/service.mjs` → `packages/standalone/service.ts`: applyFreeLaneExits, completeCatalog, completeState, routableRows, publicRows, coreRoutable, coreMembership
 - `packages/standalone/web/app.js` → `packages/standalone/web/app.js`: K5
 - `scripts/build-legacy-payload.mjs` → `scripts/build-legacy-payload.mjs`: exportedNames, bundleToFile, o2aInlineAssets, keepParentExternals, source, names, segment, aliased, barrel, built, o2aModules, seenExports, o2aSpecs, coreSpecs, manifestFiles, countFiles, absolute, plainFiles, partSlots, partBudget, mod, gzipAsync
 - `scripts/build-magpie-engine.mjs` → `scripts/build-magpie-engine.mjs`: patchDir, patches, patchDigests
 - `scripts/build-manifest.mjs` → `scripts/build-manifest.mjs`: desktopRoot, standaloneRoot, versionOf, standaloneLock, releaseVersions, lock
 - `scripts/build-standalone-channels.mjs` → `scripts/build-standalone-channels.mjs`: qoderWasmPaths, qoderWasmPath
 - `scripts/pack-standalone.mjs` → `scripts/pack-standalone.mjs`: sourceFiles
-- `scripts/source-rewrite/contracts.mjs` → `packages/standalone/channels/contracts.ts`: installChannelSourceHooks, importChannelModule, extractChannelModels, extractRpcMethods, extractErrorClassifierProbes, resolveCitation, checkCitations, readChannelContracts, validateChannelContracts, buildProviderRegistrySnapshot, missingSourceFiles, BlockAssembler, HERE, REPO_ROOT, KNOWN_STATUS, FIXED_STATUS, RED_STATUSES, CHANNEL_SRC, BASELINE_DIR, ACCOUNT_PROVIDERS, REQUIRED_SOURCE_FILES, PRODUCT_MODULES, REQUIRED_FACETS, HOST_STUB, hooksInstalled, transpile, typescript, sourceRoot, url, out, owner, rows, kept, file, lines, startIndex, depth, opened, endIndex, match, lobsterai, trae, compat, probe, resolved, problems, fail, declared, frozenRpc, liveRpc, products, byId, frozenIds, liveIds, onlyFrozen, onlyLive, frozenModels, liveModels, actual, frozenHas, liveHas, frozen, live, evidence, cite, rotation, endpoints, protectedInputs, absolute, bytes, reds, registry, providers
-- `src/accounts/providers/cline/adapter.js` → `packages/core/adapter.ts`: createClineAdapter, refresh, resolveToken, fetchRecommended, fetchRecommendedExtra, fetchAllIds, planUsage, requestLogSnapshot, HISTORY_LIMIT, requestLog, ref, stored, parsed, response, access, startedAt, available, rows, limits
-- `src/accounts/providers/gemini/adapter.js` → `packages/core/adapter.ts`: createGeminiAdapter, refresh, resolveProject, consume, readFrame, frameChunks, buildRequest, mapGeminiFinish, firstUserText, safeParse, canonicalLength, projectCache, sessionGenerations, available, stored, ref, parsed, response, cached, fromCredential, project, spec, normalized, imageRefs, resolved, accountId, baseSessionId, generation, endpointIndex, refreshed, signatureRetried, sessionBumped, droppedSignatures, rotations, activeCredential, activeEntry, quotaLike, cooldown, kind, decoder, sawContent, sawToolCall, bestTotal, terminated, data, joined, chunks, inner, args, total, frame, output, settled, contents, part, signature, inline
-- `src/accounts/providers/lobsterai/adapter.js` → `packages/core/adapter.ts`: createLobsteraiAdapter, refresh, mapErrorCode, ref, stored, parsed, response
-- `src/accounts/providers/loomy/adapter.js` → `packages/core/adapter.ts`: createLoomyAdapter, balanceOf, nextAccount, poolProxy, refresh, balanceCache, BALANCE_TTL_MS, BALANCE_FAILURE_TTL_MS, cached, response, candidates, withBalance, credential, balance, known, allowPermanent, ranked, spendable, chosen, ref, stored, parsed, envelope, available, rows, mapped
-- `src/accounts/providers/minimax/adapter.js` → `packages/core/adapter.ts`: createMinimaxAdapter, refresh, consume, DEFAULT_FIRST_TOKEN_MS, DEFAULT_CHUNK_MS, available, stored, ref, parsed, response, imageRefs, inlined, bytes, normalized, resolved, kind, sawContent, sawToolUse, firstFrame, usageEmitted, terminated, startUsage, piece, current, output, settled, rows, curated, modalities
-- `src/accounts/providers/qoder/adapter.js` → `packages/core/adapter.ts`: createQoderAdapter, refresh, waitForQueue, consume, defaultFrames, defaultSleep, QUEUE_HITS_BEFORE_ROTATE, QUEUE_MS_BEFORE_ROTATE, QUOTA_COOLDOWN_MS, product, available, stored, ref, parsed, response, normalized, tried, refreshed, lastKind, lastStatus, resolved, kind, frames, wait, terminated, sawContent, sawToolCall, usageEmitted, delivered, queueHits, attempts, toolCalls, piece, index, current, cached, output, settled, onAbort
-- `src/accounts/providers/raccoon/adapter.js` → `packages/core/adapter.ts`: createRaccoonAdapter, refresh, poolProxy, balance, resolveToken, CLIENT_HEADERS, ref, stored, parsed, response, access, available, rows, curated, data
-- `src/accounts/providers/trae/adapter.js` → `packages/core/adapter.ts`: createTraeAdapter, refresh, consume, checkinDeviceId, flatten, toSoloMessage, DEFAULT_FIRST_TOKEN_MS, DEFAULT_CHUNK_MS, available, stored, ref, parsed, host, response, access, normalized, imageRefs, functionName, refreshed, lastKind, lastStatus, resolved, chatBody, solo, toolCalls, terminated, sawContent, sawToolCall, firstFrame, usageEmitted, delivered, piece, index, current, settled, base, calls
-- `src/accounts/providers/zcode/adapter.js` → `packages/core/adapter.ts`: createZcodeAdapter, refresh, consume, handleFrame, captcha, available, stored, ref, parsed, response, normalized, imageRefs, resolved, accountId, concurrencyAttempt, captchaAttempt, quotaRound, probeRejected, needsCaptcha, startedAt, kind, contentType, sawContent, sawToolUse, usageEmitted, terminated, succeededWithoutCaptcha, decoder, data, colon, piece, current, output, settled, rows, curated
 - `src/adapter.js` → `packages/core/adapter.ts`: globalSessionWarned, state, snapshot, controller, onAbort, cleanup, started, rejectedTurn, candidates, tried, committed, turnModel, recordRejectedTurn, kilo, freeLane, gate, since, lifted, sessionSeed, recoveryId, attemptMessages, attemptBudget, nextIndex, totalUsage, rejectedInputUsage, trustedOutcome, collectUsage, trusted, turnRecorded, finishTurn, attemptSavings, payloadFor, patch, attemptStarted, recovering, savingsSink, renameMap, remainingMs, expired, timeoutMs, delivered, continuationScheduled, usageAdded, advanceVerdict, elapsed, maxTokensCut, silentStop, remainingTokens, continuationBudget, nextMessages, failedEnding, normalEnding, answered, terminal, credential, constructor
 - `src/aggregate.js` → `packages/core/aggregate.ts`: refusalTexts, emittedRefusals, emitRefusal
 - `src/anthropic.js` → `packages/gateway/anthropic.ts`: isObject, harnessImage, toolResultBlocks, assistantBlocks, reasoningEffortFor, sseFrame, contentDelta, ensureState, closeStreamingBlock, openStreamingBlock, toolSlot, openToolBlock, closeToolBlock, closeAllBlocks, hasToolBlock, anthropicFrames, usageOf, parseInput, anthropicMessage, toAnthropicUsage, foldAnthropicOutcome, countTokens, BALANCED_AT, DEEP_AT, budget, callId, maxTokens, slot, another, fragment, carried, failure, parsed, calls, bySlot, byId, textChars, images, rows, toolChars, toolCount, toolTokens
-- `src/catalog.js` → `packages/core/catalog.ts`: terminalFreeName, catalogFamilyKey, catalogFamilyKeys, upstreamCapabilities, localCapabilitiesFor, capabilityTagsOf, FAMILY_ALIASES, strippedTerminal, fromWire
+- `src/catalog.js` → `packages/core/catalog.ts`: terminalFreeName, catalogFamilyKey, upstreamCapabilities, localCapabilitiesFor, FAMILY_ALIASES, strippedTerminal, fromWire
 - `src/chan-relay.js` → `packages/core/chan-relay.ts`: foldDeveloperRole, shouldFoldRequest, readBody, RequestBodyTooLargeError, RELAY_BODY_LIMIT, buffer, folded, messages, contentType, chunks, size, settled, settle, bodyLimit, buffered, constructor
 - `src/core/completion.js` → `packages/core/completion.ts`: bare, ns
-- `src/core/runtime.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, laneGate, clearLaneBreaker, recordPassiveResult, noteFreeLaneOutcome, familyKeysById, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
+- `src/core/runtime.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, recordPassiveResult, noteFreeLaneOutcome, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
 - `src/core/stats.js` → `packages/core/stats.ts`: empty
-- `src/core.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, laneGate, clearLaneBreaker, recordPassiveResult, noteFreeLaneOutcome, familyKeysById, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
+- `src/core.js` → `packages/core/runtime.ts`: laneWindowFor, laneRow, setLaneState, recordPassiveResult, noteFreeLaneOutcome, settingsSnapshot, LISTING_MIN_INTERVAL_MS, lastListingAt, forwardSettings, visibilityIndex
 - `src/eac.js` → `packages/core/eac.ts`: loadEacRootCa, eacTrustCa, EAC_ROOT_CA_PEM, EAC_ROOT_CA_FINGERPRINT256, proxyUrl, forward, abortDial, proxyAuth, seen, observe, detail
 - `src/egress.js` → `packages/gateway/egress.ts, packages/core/egress-probe.ts`: parseExitEntry, setFreeLaneProxies, setFreeLaneProxy, setFreeLaneMaxTries, freeLaneProxyActive, freeLaneExitSnapshot, clearLaneExits, exitUsable, laneExitCandidates, noteLaneExitResult, isAbuseRefusal, laneRetryAfterMs, sessionOf, envProxyFor, laneProxyEcho, peekBody, relayFetch, laneProxiedFetch, renderMihomoConfig, findMihomoBinary, mihomoNames, mihomoSearchRoots, scanMihomo, statOrNull, notExecutable, outletLabel, readOutletSelection, lastDelay, controllerJson, READY_TIMEOUT_MS, laneExits, laneMaxTries, LANE_ABUSE_COOLDOWN_MS, LANE_TRANSPORT_COOLDOWN_MS, LANE_QUOTA_DEFAULT_MS, LANE_QUOTA_MAX_MS, ABUSE_MARKERS, pool, seen, cleared, usable, hash, ordered, laneRoundRobin, seconds, date, noProxy, bare, httpProxy, fromEnv, poolExits, fallbackProxy, isPost, bunProxy, retryAfterMs, peeked, reader, total, headerObject, onAbort, webBody, dir, mixedPort, apiPort, secret, outletAuth, configPath, spawnError, stat, roots, installs, prefix, ranked, delay
 - `src/extensions.js` → `packages/core/extensions.ts`: COVER_NAME_RE
 - `src/feed.js` → `packages/core/feed.ts`: feedbackBaseOf, safeVerifyUrl, feedbackCall, createFeedback, URGENT_TRUST_MS, FEEDBACK_DEFAULT_BASE, FEEDBACK_MAX_TITLE, FEEDBACK_MAX_DETAIL, FEEDBACK_KINDS, feedbackFail, code, call, token, auth, kind, detail
-- `src/forward.js` → `packages/gateway/forward-server.ts`: forwardedArgs, recordForwardedArgs, namedEarlier, finalArgs, emitToolFrame, toolArgsTruncated, emitAction, actualArgsCut, wireOutcome
+- `src/forward.js` → `packages/gateway/forward-server.ts`: forwardedArgs, recordForwardedArgs, namedEarlier, emitToolFrame, toolArgsTruncated, emitAction, actualArgsCut, wireOutcome
 - `src/gateway-keys.js` → `packages/gateway/store.ts`: fail, isRecord, normalizeLabel, normalizeScopes, normalizeModels, normalizeCreatedAt, normalizeRecords, metadataOf, tokenDigest, validToken, validateCreateInput, createGatewayKey, listGatewayKeys, revokeGatewayKey, authenticateGatewayKey, gatewayKeyAllows, GATEWAY_KEY_SCOPES, MAX_GATEWAY_KEYS, MAX_GATEWAY_KEY_MODELS, MAX_GATEWAY_KEY_LABEL_LENGTH, SCOPE_SET, SCOPE_INDEX, TOKEN_PREFIX, TOKEN_RANDOM_LENGTH, PREFIX_LENGTH, ID_RE, DIGEST_RE, MODEL_RE, ownKeys, sameKeys, actual, sorted, seen, prefixes, digests, allowedKeys, normalized, createdAt, supplied, matched, expected, equal
 - `src/gemini.js` → `packages/gateway/gemini.ts`: fields, geminiError, schema, functionPart, estimate, geminiEndpoint, upstreamError, MAX_PENDING_BYTES, methods, inline, file, ids, flush, kinds, blocks, thinking, effort, budget, prompt, cached, thoughts, input, secrets, safeMessage, rows, pageSize, pageToken, size, identity, declared, slots, sentIds, sentSignatures, signature, pendingBytes, truncated, sawText, sawThought, send, flushCall, hash, slot, result, failed, failure
-- `src/http.js` → `packages/gateway/server.ts`: deadlineFor, headRead, rawHtml, isHtmlPage, statusCarriesNoVerdict, completeData, valueText
+- `src/http.js` → `packages/gateway/server.ts`: deadlineFor, headRead, statusCarriesNoVerdict, completeData, valueText
 - `src/kilo.js` → `packages/core/kilo.ts`: listingETag, rawMeta, rawDetail, providerName, providerSuffix
 - `src/local-optimize.js` → `packages/gateway/optimize.ts`: splitCommandWords, commandStart, executableName, readFacts, asksForTitle, asksForFilepaths, SUBCOMMAND_TAKING, FILE_READERS, GREP_VALUE_FLAGS, GREP_PATTERN_FLAGS, BLANK, started, escapes, name, patternGiven, systemTexts, topLevel, conversational, suggestionMarked, DETECTORS, end, facts
-- `src/magpie-engine.js` → `packages/core/magpie-engine.ts`: engineAppearanceBridge, gatewayURL, runController, webPort, ownedID, savedKey, webKey, agentHome, agentRoaming, agentLocal, revisionFile, previousRevision, spawnFailed, nominated
+- `src/magpie-engine.js` → `packages/core/magpie-engine.ts`: engineAppearanceBridge, gatewayURL, runController, webPort, ownedID, webKey, agentRoaming, previousRevision, spawnFailed, nominated
 - `src/model-test.js` → `packages/core/model-test.ts`: siteRootFor, metricOf, tickOf, perfFrom, pointOf, seriesFrom, readSeries, readPerf, BUN_MISSING_DETAIL_PREFIX, bunDetail, transportReady, METRICS_TIMEOUT_MS, WINDOW_HOURS, SETTLING_GAP, path, n, rate, latency, speed, series, ticks, reference, ts, rows, url, models, perf
 - `src/o2a/gateway-body.js` → `packages/core/o2a/gateway-body.ts`: options
 - `src/o2a/headers.js` → `packages/core/o2a/headers.ts`: entropy
@@ -479,13 +155,14 @@
 - `src/token-saver/compact/filters/smartTruncate.js` → `packages/core/token-saver/filters/smartTruncate.ts`: truncateWindow, headEnd, position, tailStart, removed
 - `src/token-saver/compact/filters/tree.js` → `packages/core/token-saver/filters/tree.ts`: retained, seen, lastContentIndex, offset, newline, end, row, hasContent, isSummary
 - `src/token-saver/compact/hitLine.js` → `packages/core/token-saver/hitLine.ts`: DRIVE_PREFIX, LINE_NUMBER, skip, fileEnd, lineEnd, offset, newline, end
+- `src/token-saver/compact/index.js` → `packages/core/token-saver/index.ts`: compactField, walkKiro, percentage, prefix
 - `src/token-saver/compact/registry.js` → `packages/core/token-saver/registry.ts`: ALL, byName
 - `src/token-saver/inject.js` → `packages/core/token-saver/inject.ts`: stripContent, stripRows, result, value, position
 - `src/token-saver/prompts.js` → `packages/core/token-saver/prompts.ts`: answerBoundary, answerLevels, codeBoundary, codeLevels
 - `src/token-saver.js` → `packages/core/token-saver`: compactField, LINE_NUMBER2, PORCELAIN_ROW2
 - `src/updater.js` → `packages/core/updater.ts`: proxyPrefix, escaped
 - `src/upstream.js` → `packages/core/upstream.ts`: declaredToolName
-- `vendor/channel-pack/pack.js` → `vendor/channel-pack/pack.js`: isUndiciFormData, dealloc, hasDebug, isAutodetect, isRequest, shouldManageUnconsumed, shouldSuspendAfterHeaders, getMaxStartLineLength, getMaxHeaderLength, getMaxBodyPayload, shouldContinueWithoutData, isConnect, isDebug, shouldSkipBody, getState, getPosition, getParsed, getErrorCode, getMethod, getStatus, hasConnectionClose, hasConnectionUpgrade, getContentLength, getChunkSize, getRemainingContentLength, getRemainingChunkSize, hasContentLength, hasTransferEncoding, hasChunkedTransferEncoding, hasUpgrade, hasTrailers, getErrorDescription, setShouldAutodetect, setShouldContinueWithoutData, setIsRequest, setIsConnect, setDebug, setShouldManageUnconsumed, setShouldSuspendAfterHeaders, setMaxStartLineLength, setMaxHeaderLength, setMaxBodyPayload, setShouldSkipBody, setActiveCallbacks, setActiveEvents, simpleCreate, simpleDestroy, getMilo, setMiloEnabled, getMiloEnabled, pauseResponseStream, resumeResponseStream, closeClients, isReplacedHeader, buildResumeHeaders, getContentType, isCompressibleContentType, kWebAssemblyNotSupportedError, WebAssemblyNotSupportedError, kMaxRedirectsError, MaxRedirectsError, defaultWebSocketMaxFragments, defaultWebSocketMaxPayloadSize, require_simd, wasmModule, Errors, Callbacks, CallbackActives, EventActives, States, ParserFields, milo, require_no_simd, require_parser_h1, kPausedByHandler, BUFFER_PAGE_SIZE, INITIAL_BUFFER_SIZE, BODY_KIND_CONTENT_LENGTH, EVENT_RANGE_SIZE, EVENT_HEADERS_SIZE, miloEnabled, miloInstance, H1Parser, parseLen, headersEnd, parseData, consumedTotal, errorName, errorDescription, firstEvent, eventLen, shouldUpgrade, bodyKind, charsetSeparator, languageSeparator, isContinuation, localMaxConcurrentStreams, remoteMaxConcurrentStreams, kRetireClient, kRetiring, ret2, CacheController, finalUrl, redirectCacheControl, hopDirectives, finish304, targetSize, targetCount, abortReason, COMPRESS_THRESHOLD, hasZstd, storedBody, expiresMs, maxTimeValue, minParserItems, maxParserItems, bytesPerParserItem, parserItemLimit, dataSize, eventSize, maxReconnectionTime, BILLING_BUSINESS_CODES, LOBSTERAI_BANNED_MARKERS, LOBSTERAI_SUSPENDED_ATTRIBUTIONS, pointers, setEventFieldSize, probeCredentialOnce
+- `vendor/channel-pack/pack.js` → `vendor/channel-pack/pack.js`: isUndiciFormData, dealloc, hasDebug, isAutodetect, isRequest, shouldManageUnconsumed, shouldSuspendAfterHeaders, getMaxStartLineLength, getMaxHeaderLength, getMaxBodyPayload, shouldContinueWithoutData, isConnect, isDebug, shouldSkipBody, getState, getPosition, getParsed, getErrorCode, getMethod, hasConnectionClose, hasConnectionUpgrade, getContentLength, getChunkSize, getRemainingContentLength, getRemainingChunkSize, hasContentLength, hasTransferEncoding, hasChunkedTransferEncoding, hasUpgrade, hasTrailers, getErrorDescription, setShouldAutodetect, setShouldContinueWithoutData, setIsRequest, setIsConnect, setDebug, setShouldManageUnconsumed, setShouldSuspendAfterHeaders, setMaxStartLineLength, setMaxHeaderLength, setMaxBodyPayload, setShouldSkipBody, setActiveCallbacks, setActiveEvents, simpleCreate, simpleDestroy, getMilo, setMiloEnabled, getMiloEnabled, pauseResponseStream, resumeResponseStream, closeClients, isReplacedHeader, buildResumeHeaders, getContentType, isCompressibleContentType, kWebAssemblyNotSupportedError, WebAssemblyNotSupportedError, kMaxRedirectsError, MaxRedirectsError, defaultWebSocketMaxFragments, defaultWebSocketMaxPayloadSize, require_simd, wasmModule, Errors, Callbacks, CallbackActives, EventActives, States, ParserFields, milo, require_no_simd, require_parser_h1, kPausedByHandler, BUFFER_PAGE_SIZE, INITIAL_BUFFER_SIZE, BODY_KIND_CONTENT_LENGTH, EVENT_RANGE_SIZE, EVENT_HEADERS_SIZE, miloEnabled, miloInstance, H1Parser, parseLen, headersEnd, parseData, consumedTotal, errorName, errorDescription, firstEvent, eventLen, shouldUpgrade, bodyKind, charsetSeparator, languageSeparator, isContinuation, localMaxConcurrentStreams, remoteMaxConcurrentStreams, kRetireClient, kRetiring, ret2, CacheController, finalUrl, redirectCacheControl, hopDirectives, finish304, targetSize, targetCount, abortReason, COMPRESS_THRESHOLD, hasZstd, storedBody, expiresMs, maxTimeValue, minParserItems, maxParserItems, bytesPerParserItem, parserItemLimit, dataSize, eventSize, maxReconnectionTime, BILLING_BUSINESS_CODES, LOBSTERAI_BANNED_MARKERS, LOBSTERAI_SUSPENDED_ATTRIBUTIONS, pointers, setEventFieldSize, probeCredentialOnce
 - `vendor/channel-pack/src/index.ts` → `vendor/channel-pack/src/index.ts`: waitMs, quotaMarker
 - `vendor/channel-pack/src/lobsterai-adapter.ts` → `vendor/channel-pack/src/lobsterai-adapter.ts`: resetAtMs, when, suspendedUntil, suspendedResetAtMs
 - `vendor/channel-pack/src/lobsterai-errors.ts` → `vendor/channel-pack/src/lobsterai-errors.ts`: isLobsteraiSuspendedNotice, parseLobsteraiSuspendedResetAt, LOBSTERAI_SUSPENDED_SUBJECT, LOBSTERAI_SUSPENDED_RESUME_PATTERN, match, parsed
