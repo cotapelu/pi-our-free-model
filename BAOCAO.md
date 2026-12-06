@@ -1,37 +1,45 @@
 # BÁO CÁO TOÀN DIỆN — `dsh-our-free-model/` gốc → `packages/` + `apps/`
 
-> **Code gốc (tham chiếu duy nhất): `./dsh-our-free-model/` — bản 2.8.3.**
-> Bản port: `./packages/` + `./apps/`. Bản gốc cũ ở root không còn và không dùng để đối chiếu nữa.
+> **Code gốc (tham chiếu duy nhất): `./dsh-our-free-model/` — bản 2.9.1**
+> (HEAD `bc1dde5`, 2026-11-27; bản 2.8.3 mà báo cáo này từng ghi không còn trên đĩa).
+> Bản port: `./packages/` + `./apps/`.
 >
-> Lần kiểm kê: **2026-11-11 (lần 6)**. Sinh bằng `scripts/audit-ports.mjs`, không đếm tay.
+> Lần kiểm kê: **2026-12-06 (lần 7)**. Sinh bằng `scripts/audit-ports.mjs`, không đếm tay.
+> Lần 6 (2026-11-11) trong bản cũ của file này đo `pi-extension/` — thư mục đã bị
+> xóa khi chuyển sang `packages/` + `apps/`, nên script crash ENOENT và mọi số của
+> lần đó là số *trước* khi đổi kiến trúc. **Toàn bộ con số "0 fail / đã port hết"
+> trong lần 6 là sai**; xem §1 dưới đây.
 
 ---
 
 ## 1. TỔNG QUAN — số thật
 
-| Nhóm gốc               | File                                | Dòng         | Đã port                      | Còn lại                                                           |
-| ---------------------- | ----------------------------------- | ------------ | ---------------------------- | ----------------------------------------------------------------- |
-| `packages/core/`       | lanes, chains, stats, catalog, o2a  | ~30.067      | ✅ Đã port                   | —                                                                 |
-| `packages/gateway/`    | HTTP server, protocol, trust, store | ~20.000      | ✅ Đã port                   | —                                                                 |
-| `packages/provider/`   | pi extension entry                  | ~2.000       | ✅ Đã port                   | —                                                                 |
-| `packages/shared/`     | utils dùng chung                    | ~1.000       | ✅ Đã tạo                    | —                                                                 |
-| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100       | **~7.500 dòng**              | 13 trang chưa port                                                |
-| `packages/standalone/` | 55 file                             | 15.936       | ✅ 55/55                     | `web/` cần tái sinh                                               |
-| `packages/desktop/`    | 12 file                             | 1.342        | 12/12                        | Rust giữ nguyên                                                   |
-| `packages/worker/`     | Cloudflare Worker entry             | ~2.170       | ✅ Đã port                   | —                                                                 |
-| `scripts/`             | 191 file                            | 47.359       | 21                           | **170 file / ~41.000 dòng**                                       |
-| `vendor/`              | 158 file                            | 133.051      | 158/158                      | —                                                                 |
-| `apps/server/`         | API provider entry                  | —            | ✅ Đã tạo                    | entry point                                                       |
-| `apps/standalone/`     | CLI entry                           | —            | ✅ Đã tạo                    | entry point                                                       |
-| `apps/extension/`      | pi extension entry                  | —            | ✅ Đã tạo                    | entry point                                                       |
-| `tests/`               | 66 file test                        | —            | ✅ Đã port từ `src/test/`    | —                                                                 |
-| `packages/desktop/`    | Rust shell (Tauri)                  | ~1.342       | ❌ Không port (AGENTS.md §5) | Giữ nguyên                                                        |
-| **TỔNG**               | **~580**                            | **~301.000** | **~450+**                    | **~170 file / ~41.000 dòng (scripts/) + ~7.500 dòng (client.js)** |
+| Nhóm gốc               | File                                | Dòng         | Đã port                      | Còn lại (đo 2026-12-06)                                    |
+| ---------------------- | ----------------------------------- | ------------ | ---------------------------- | ---------------------------------------------------------- |
+| `packages/core/`       | lanes, chains, stats, catalog, o2a  | ~30.067      | phần lớn                     | **`src/accounts/**` 24 file**, `o2a/rewrite/**` 2 file, `gateway-keys.js`, `bun-fetch.js` |
+| `packages/gateway/`    | HTTP server, protocol, trust, store | ~20.000      | phần lớn                     | drift trong file đã map (`docs/audit-ports.md` §3)          |
+| `packages/provider/`   | pi extension entry                  | ~2.000       | ✅ Đã tạo                    | entry point                                                |
+| `packages/shared/`     | utils dùng chung                    | ~1.000       | ✅ Đã tạo                     | —                                                          |
+| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100       | **~1.100 dòng**              | **~7.500 dòng**, 13 trang chưa port                        |
+| `packages/standalone/` | 55 file                             | 15.936       | ~52/55                       | `feedback.mjs`, `motion/index.ts` + `field.tsx`, `system/*` 6 file, `components/provider-icon.tsx` |
+| `packages/desktop/`    | 12 file                             | 1.342        | logic TS + shell             | Rust giữ nguyên (§5); `splash/`, `ui/` chưa port            |
+| `packages/worker/`     | Cloudflare Worker entry             | ~2.170       | ✅ Đã port                   | —                                                          |
+| `scripts/`             | 191 file                            | 47.359       | 30                           | **210 file** (~41.000 dòng, phần lớn là test script fake-kernel) |
+| `vendor/`              | 158 file                            | 133.051      | 158/158 (chỉ khác `pack.js.orig`) | —                                                   |
+| `apps/`                | 3 entry point                       | —            | ✅ Đã tạo                    | —                                                          |
+| `tests/`               | 66 file test                        | —            | 66                          | **4/66 suite đỏ** (o2a) — đang sửa                          |
+| `.github/workflows/`   | 5 file                              | —            | 0                           | chưa port                                                  |
+| `locale/`, `server/`, root docs | 9 file                    | —            | 0                           | map tay/chưa port                                          |
+| **TỔNG**               | **657 file code**                   | **~331.801** | **384 đã map**               | **271 file thiếu · 380 file đã map có drift · 134 export không có ở đâu** |
 
-Build/test tại thời điểm kiểm kê: `tsc` strict **0 lỗi** (một project);
-**66 suite / 1.284 check / 0 fail**. Smoke thật: 4 dialect + `/v1/models` +
-`/v1/events` trên `dist/apps/server/main.js`; console + `/api/management/summary` +
-`assets/app.js` trên `dist/apps/standalone/main.js`.
+Build/test tại thời điểm kiểm kê (2026-12-06): `tsc` strict **0 lỗi** (một
+project); **62/66 suite xanh, 1.269 check pass / 17 fail** — chín suite từng đỏ
+(`aggregate`, `chain-http`, `egress-relay`, `ofm-login`, `plugins`, `providers`,
+`reload`, `session-map`, `tool-hygiene`) đã xanh sau khi port lại `providers`,
+`mintSessionId`, session-store và sửa import `dist/` sai cấp; bốn suite còn đỏ
+cùng một gốc: cụm `o2a/` lỗi thời so với 2.9.1. Smoke thật: 4 dialect + `/v1/models`
++ `/v1/events` trên `dist/apps/server/main.js`; console + `/api/management/summary`
++ `assets/app.js` trên `dist/apps/standalone/main.js`.
 
 ## 2. `packages/` — chi tiết theo bản 2.8.3
 

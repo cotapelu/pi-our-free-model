@@ -6,24 +6,49 @@
 >
 > - smoke, rồi mới tick.
 >
-> **Gốc để đối chiếu: `./dsh-our-free-model/` — bản 2.8.3.**
-> Bản gốc cũ ở root đã xóa. `./dsh-our-free-model/` không nằm trong git.
+> **Gốc để đối chiếu: `./dsh-our-free-model/` — bản 2.9.1** (HEAD `bc1dde5`,
+> 2026-11-27; bản 2.8.3 mà file này từng ghi không còn trên đĩa — nguồn được lấy
+> lại từ `~/Qcoder/lazydsh/vendor/dsh-our-free-model`). `./dsh-our-free-model/`
+> không nằm trong git.
 >
 > **Không bỏ qua:** mọi file code đều phải port. Chỉ 3 thứ không port được:
 > magpie binary (68 MB), mihomo/Clash binary, Rust Tauri shell.
 
 ---
 
-## 0. KIỂM KÊ TOÀN BỘ (lần chạy audit-ports.mjs mới nhất)
+## 0. KIỂM KÊ TOÀN BỘ (lần chạy audit-ports.mjs mới nhất — 2026-12-06, nguồn 2.9.1)
 
 ```
-File code: 609 · đã map: 383 · thiếu: 220 · cố ý không port: 6
-Export quét: 1718 · không thấy ở bất kỳ đâu: 59
-Drift trong file đã map: 292 (export 14 · definition 72)
+File code: 657 · đã map: 384 · thiếu: 271 · cố ý không port: 2
+Export quét: 1973 · không thấy ở bất kỳ đâu: 134
+Drift trong file đã map: 380 (export 39 · definition 108)
+Thiếu theo thư mục: scripts 210 · upstream packages 29 · src 24 · .github 5 · locale 2 · server 1
+Test: 62/66 suite xanh, 1269 check pass / 17 fail
 ```
 
 > Số từ `node scripts/audit-ports.mjs` — trả lời "có tên không", **không**
 > trả lời "đúng hành vi không". Ghi `docs/audit-ports.md`.
+>
+> ⚠️ Bốn con số *trước* đó trong file này (`609 / 383 / 220`, 59 export,
+> `292 drift`) là của lần audit khi kiến trúc còn là `pi-extension/`:
+> `scripts/audit-ports.mjs` soi đúng thư mục đó, thư mục bị xóa khi source chuyển
+> sang `packages/` + `apps/`, script crash `ENOENT` — nên suốt bốn tháng không
+> ai đo lại và mọi tick "[x]" bên dưới đều dựa trên số cũ. Bản script hiện tại
+> soi cây thật, lấy nguồn từ `DSH_DIR` hoặc `./dsh-our-free-model/`.
+
+---
+
+## 0.1 ĐANG LÀM (2026-12-06)
+
+| Nhánh worktree | Vùng file | Trạng thái |
+| -------------- | --------- | ---------- |
+| `main`         | tooling đo lường, registry provider, session-store, entry default | ✅ đã commit `6c84786` |
+| `.worktrees/o2a` (`port/o2a`) | `packages/core/o2a*`, `o2a/rewrite/**`, `fingerprint.ts`, `upstream.ts`, 4 suite đỏ | 🔄 đang chạy |
+| `.worktrees/accounts` (`port/accounts`) | `packages/core/accounts/**` (26 file) | 🔄 đang chạy |
+| `.worktrees/scripts` (`port/scripts`) | `scripts/**` còn thiếu (210 file) | 🔄 đang chạy |
+
+Merge tuần tự về `main` (`o2a` → `accounts` → `scripts`), mỗi lần merge chạy lại
+`npm run build` + `node tests/run-all.mjs` + `node scripts/audit-ports.mjs`.
 
 ---
 
@@ -46,12 +71,21 @@ Drift trong file đã map: 292 (export 14 · definition 72)
 | Tạo `config/schema.env.ts`    | validation biến môi trường (zod)                   | ✅ Xong                 |
 | Tạo `tests/`                  | di chuyển test từ `src/test/`                      | ✅ Xong                 |
 
-### 1.2 File chưa có bản port — **CHỈ CÒN PHẦN CỐ Ý**
+### 1.2 File chưa có bản port — **271 file, không phải "chỉ còn phần cố ý"**
 
-| File gốc                      | Bản port                  | Trạng thái                     |
-| ----------------------------- | ------------------------- | ------------------------------ |
-| `egress.js` phần mihomo/Clash | `packages/core/egress.ts` | ⏳ Trả `{state:'unavailable'}` |
-| `packages/desktop/*`          | Rust shell (Tauri)        | ❌ Không port (AGENTS.md §5)   |
+Bảng cũ ở đây ghi "CHỈ CÒN PHẦN CỐ Ý" — **sai**, và sai ở chỗ nguy nhất nhất:
+nó khiến người đọc tin là phần khó đã xong. Đo thật (audit §0):
+
+| Nhóm file gốc                                            | Số file | Đích đến trong bản port                    | Trạng thái |
+| ------------------------------------------------------- | ------- | ------------------------------------------ | ---------- |
+| `scripts/**` (test/build/probe/rewrite/fixture/lib)     | 210     | `scripts/**` (cùng tên, sửa import)        | ⏳ Đang port (`port/scripts`) |
+| `src/accounts/**`                                       | 24      | `packages/core/accounts/**`                | ⏳ Đang port (`port/accounts`) |
+| `packages/desktop/src-tauri/**` (Rust) + `splash/`, `ui/`| 11      | giữ Rust; `splash/`, `ui/` port sang TS/CSS| ⏳ Rust cố ý; HTML/CSS/JS chưa |
+| `packages/standalone/**` (feedback, motion, system css)  | 8       | `packages/standalone/**`                   | ⏳ Chưa |
+| `.github/workflows/**`                                  | 5       | `.github/workflows/**`                     | ⏳ Chưa |
+| `locale/en.json`, `locale/zh.json`                       | 2       | `packages/core/locale/*.json`              | ⏳ Map tay trong audit |
+| `server/feedback/server.mjs`                            | 1       | `packages/standalone/feedback-server.ts`   | ⏳ Chưa |
+| `egress.js` phần mihomo/Clash                          | —       | `packages/gateway/egress.ts`               | ⏳ Trả `{state:'unavailable'}` (§5) |
 
 ### 1.3 Export thiếu trong bản port (core, 20 export)
 

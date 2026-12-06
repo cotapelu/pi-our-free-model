@@ -18,35 +18,48 @@ Nói cách khác: đích đến là _một API provider + console cho mọi agen
 
 | Gì                                  | Ở đâu                                   | Mô tả                                                                                |
 | ----------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
-| **Code gốc (tham chiếu duy nhất)**  | `./dsh-our-free-model/` — bản **2.8.3** | Không nằm trong git (`.gitignore`), không bao giờ commit nhầm                        |
+| **Code gốc (tham chiếu duy nhất)**  | `./dsh-our-free-model/` — bản **2.9.1** | Không nằm trong git (`.gitignore`), không bao giờ commit nhầm                        |
 | **Thư viện (không chạy trực tiếp)** | `./packages/`                           | `core/`, `gateway/`, `provider/`, `standalone/`, `console/`, `shared/`               |
 | **Entry point (chạy được)**         | `./apps/`                               | `server/`, `standalone/`, `extension/`                                               |
 | **Công cụ build**                   | `./scripts/`                            | `build-standalone-ui.mjs`, `copy-registry.mjs`, `audit-ports.mjs`, `client-lint.mjs` |
 | **Cấu hình**                        | `./config/`                             | `schema.env.ts`, `defaults.ts`                                                       |
 | **Test**                            | `./tests/`                              | `core/`, `gateway/`, `standalone/`                                                   |
 
-## 3. Trạng thái thật (2026-11-11)
+## 3. Trạng thái thật (2026-12-06, đo bằng `node scripts/audit-ports.mjs`)
 
-Bản gốc **2.8.3**: **567 file code / 301.362 dòng**. Toàn bộ source code TypeScript đã được tái cấu trúc từ `src/` sang `packages/` + `apps/`. `src/` đã bị xóa sau khi chuyển hết code.
+Bản gốc **2.9.1** nằm tại `./dsh-our-free-model/` (không trong git): **657 file code /
+331.801 dòng**. Toàn bộ source TypeScript đã được tái cấu trúc từ `src/` sang
+`packages/` + `apps/`; `src/` đã bị xóa sau khi chuyển hết code.
 
-| Nhóm                   | Gốc                                 | Đã port                      | Còn lại             |
-| ---------------------- | ----------------------------------- | ---------------------------- | ------------------- |
-| `packages/core/`       | lanes, chains, stats, catalog, o2a  | ✅ Đã port                   | —                   |
-| `packages/gateway/`    | HTTP server, protocol, trust, store | ✅ Đã port                   | —                   |
-| `packages/provider/`   | pi extension entry                  | ✅ Đã port                   | —                   |
-| `packages/standalone/` | 55 file                             | ✅ 55                        | `web/` cần tái sinh |
-| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                  | ~7.500 dòng         |
-| `packages/shared/`     | utils dùng chung                    | ✅ Đã tạo                    | —                   |
-| `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port                   | —                   |
-| `apps/server/`         | API provider độc lập                | ✅ Đã tạo                    | entry point         |
-| `apps/standalone/`     | standalone CLI                      | ✅ Đã tạo                    | entry point         |
-| `apps/extension/`      | pi extension entry                  | ✅ Đã tạo                    | entry point         |
-| `tests/`               | 66 file test                        | ✅ Đã port từ `src/test/`    | —                   |
-| `scripts/`             | 191 file                            | 21                           | ~170                |
-| `vendor/`              | 158 file                            | 158                          | —                   |
-| `packages/desktop/`    | Rust shell (Tauri)                  | ❌ Không port (AGENTS.md §5) | Giữ nguyên          |
+> Số cũ trong file này ghi "2.8.3, 567 file, đã port hết" — **sai**. Bản 2.8.3
+> không còn trên đĩa; bản đối chiếu được là 2.9.1 (khác ~5.000 dòng nữa), và con
+> số "đã map" cũ là của lần audit **trước** khi đổi kiến trúc: script lúc đó soi
+> thư mục `pi-extension/` đã bị xóa nên crash ENOENT (xem §8).
 
-**Chưa port: ~170 file trong `scripts/` (~41.000 dòng, phần lớn là test script fake-kernel) + ~7.500 dòng trong `client.js` (console UI phần còn lại).**
+| Nhóm                   | Gốc                                 | Đã port                       | Còn lại (đo ngày 2026-12-06)                    |
+| ---------------------- | ----------------------------------- | ----------------------------- | ----------------------------------------------- |
+| `packages/core/`       | lanes, chains, stats, catalog, o2a  | phần lớn                      | `accounts/**` (26 file), `o2a/rewrite/**` (2), `gateway-keys.js`, `bun-fetch.js` |
+| `packages/gateway/`    | HTTP server, protocol, trust, store | phần lớn                      | drift trong file đã map (xem `docs/audit-ports.md`) |
+| `packages/provider/`   | pi extension entry                  | ✅ Đã tạo                     | entry point                                     |
+| `packages/standalone/` | 55 file                             | ~52                           | `feedback.mjs`, `motion/index.ts`, `motion/field.tsx`, `system/*` (6), `components/provider-icon.tsx` |
+| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                   | ~7.500 dòng                                      |
+| `packages/shared/`     | utils dùng chung                    | ✅ Đã tạo                     | —                                                |
+| `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port                     | —                                                |
+| `apps/`                | 3 entry point                       | ✅ Đã tạo                     | —                                                |
+| `tests/`               | 66 file test                        | 66                            | **12/66 suite đỏ lúc đo**, đang sửa              |
+| `scripts/`             | 191 file                            | 30                            | **161 file** (~41.000 dòng, phần lớn là test script fake-kernel) |
+| `vendor/`              | 158 file                            | 158 (chỉ khác `pack.js.orig`) | —                                                |
+| `packages/desktop/`    | Rust shell (Tauri)                  | logic TS + shell              | Rust giữ nguyên (§5)                             |
+
+**Chưa port (đo): 271 file — `scripts/` 161 + upstream `packages/` 29 + `src/` 24 +
+`.github/` 5 + `locale/` 2 + `server/` 1. Ngoài ra 380 file đã map có drift và 78
+export không xuất hiện ở bất kỳ đâu trong bản port.**
+
+**Bằng chứng test (không phải trang trí):** `node tests/run-all.mjs` — 62/66 suite
+xanh, 1269 check pass / 17 fail tại thời điểm đo. Bốn suite còn đỏ
+(`fingerprint`, `fingerprint-shapes`, `gateway`, `session-map`) cùng một gốc: cụm
+`o2a/` của bản port lỗi thời so với 2.9.1 (thiếu `<env>` block, thiếu bộ tool
+chính thức, thiếu `o2a/rewrite/**`).
 
 ## 4. Quy tắc làm việc
 
@@ -117,4 +130,33 @@ Sau khi port xong một nhóm: chạy lại cả ba lượt, cập nhật số v
 
 ## 9. Cảnh báo upstream drift
 
-`./dsh-our-free-model/` là bản **2.8.3**, còn port hiện dựa trên **2.7.4**. Chênh lệch đã kiểm kê: **~5.000 dòng code mới** (`extensions.js`, `plugins.js`, `core.js`, `o2a.js`, `o2a/`, `semver.js`) + **44 file trong `packages/`, `worker/`, `packages/` đã đổi nội dung**. Bất kỳ port nào của nhóm đó phải đọc **bản 2.8.3**, không đọc lại bản cũ đã xóa. Chỉ những gì đã port và test xong mới được coi là xong; phần còn lại coi như **chưa port**, kể cả khi bản cũ từng có.
+`./dsh-our-free-model/` là bản **2.9.1** (HEAD `bc1dde5`, 2026-11-27; bản 2.8.3
+mà file này từng nhắc không còn trên đĩa — nguồn được lấy lại từ
+`~/Qcoder/lazydsh/vendor/dsh-our-free-model`, một bản sao đầy đủ có cả lịch sử
+git). Bản port này dựa trên **2.7.4**, nên chênh lệch thực nhiều hơn mức file này
+từng ghi: ngoài ~5.000 dòng đã kiểm kê (`extensions.js`, `plugins.js`, `core.js`,
+`o2a.js`, `o2a/`, `semver.js`) còn có cả cụm **`src/accounts/**`** (26 file, 10 kênh
+account: cline, gemini, lobsterai, loomy, minimax, qoder, raccoon, trae, zcode),
+**`src/o2a/rewrite/**`**, **`src/token-saver/compact/**`**, `gateway-keys.js`,
+`engine-payload.js`, và `registry.json` đã lên 77 hàng với vocabulary
+`openai-chat`/`openai-responses`/`anthropic-messages`.
+
+Bất kỳ port nào của nhóm đó phải đọc **bản 2.9.1**, không đọc lại bản cũ đã xóa.
+Chỉ những gì đã port và test xong mới được coi là xong; phần còn lại coi như
+**chưa port**, kể cả khi bản cũ từng có.
+
+## 10. Cách port khi làm việc song song
+
+Fan-out nhiều nhóm port cùng lúc thì dùng worktree **trong** repo (`.worktrees/<tên>`,
+đã gitignore) thay vì thư mục ngoài: sandbox chỉ cho ghi trong workspace. Mỗi
+worktree cần hai symlink về repo chính để chạy được:
+
+```bash
+git worktree add .worktrees/<tên> -b port/<tên> HEAD
+ln -sfn "$PWD/node_modules"        .worktrees/<tên>/node_modules
+ln -sfn "$PWD/dsh-our-free-model"  .worktrees/<tên>/dsh-our-free-model
+# … port + build + test trong worktree, rồi merge nhánh về main
+```
+
+Mỗi nhóm giữ một vùng file riêng; ai cũa build/test được vì mỗi worktree có
+`dist/` của mình.

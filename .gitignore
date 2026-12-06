@@ -53,3 +53,5 @@ _audit/
 
 # pi coding agent runtime (project-local extensions copied by `npm run install`)
 .pi/
+# worktree cách ly cho subagent port song song
+.worktrees/
