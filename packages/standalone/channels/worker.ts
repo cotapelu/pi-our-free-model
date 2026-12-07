@@ -280,7 +280,9 @@ parentPort?.on("message", async (message: any) => {
     for (const cleanup of cleanups.reverse()) {
       try {
         await cleanup();
-      } catch {}
+      } catch {
+        // intentionally ignore cleanup errors
+      }
     }
     send({ type: "closed" });
     return;

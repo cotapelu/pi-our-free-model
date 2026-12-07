@@ -63,7 +63,7 @@ export function gitLog(text: string, maxLines = GIT_LOG_MAX_LINES): string {
       // blank — skip
       if (trimmed === "") continue;
       // indented subject (4 spaces, optionally preceded by graph decoration) — first one is subject
-      if (!subjectSeen && /^[*|/\\ ]*    \S/.test(line)) {
+      if (!subjectSeen && /^[*|/\\ ]* {4}\S/.test(line)) {
         pushLine("  Subject: " + trimmed);
         subjectSeen = true;
         continue;

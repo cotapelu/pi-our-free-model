@@ -115,6 +115,7 @@ export async function postKiloStreamed({
   let text = head.text;
   if (!head.done) {
     try {
+// eslint-disable-next-line no-constant-condition
       while (true) {
         const row = await (head as any).reader.read();
         if (row.done) break;

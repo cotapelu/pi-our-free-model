@@ -52,7 +52,7 @@ export function createDsmlScrubber() {
 /** Classify the beginning of a body by shape (ported from src/http.js). */
 export function sniffBody(text: unknown) {
   const head = String(text ?? "")
-    .replace(/^﻿/, "")
+    .replace(/^\uFEFF/, "")
     .trimStart();
   if (head === "") return "empty";
   if (
@@ -433,7 +433,7 @@ export async function readSse(
   let buffer = "";
   const deadline = Date.now() + timeoutMs;
   try {
-    while (true) {
+    while (true) { // eslint-disable-line no-constant-condition
       if (signal?.aborted === true) throw new Error("request aborted");
       const row = await Promise.race([
         reader.read(),

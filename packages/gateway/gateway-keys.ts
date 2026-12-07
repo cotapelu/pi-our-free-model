@@ -67,7 +67,7 @@ function normalizeLabel(value: unknown): string {
     label.length === 0 ||
     label.length > MAX_GATEWAY_KEY_LABEL_LENGTH ||
     // Control characters have no business in a label a settings page renders.
-    /[\x00-\x1f\x7f]/.test(label)
+    /[\x00-\x1f\x7f]/.test(label) // eslint-disable-line no-control-regex
   ) {
     throw fail(
       `label must contain 1 to ${MAX_GATEWAY_KEY_LABEL_LENGTH} printable characters`,

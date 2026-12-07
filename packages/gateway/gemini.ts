@@ -22,7 +22,7 @@ const GEMINI_METHODS = [
   "streamGenerateContent",
   "countTokens",
 ];
-const CONTROL = /[\u0000-\u001f\u007f\\]/;
+const CONTROL = /[\u0000-\u001f\u007f\\]/; // eslint-disable-line no-control-regex
 
 function invalid(message: string): never {
   throw Object.assign(new Error(message), { statusCode: 400 });

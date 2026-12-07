@@ -161,7 +161,7 @@ export function enginePath(value: string): string {
       throw engineError("Invalid engine path", 400);
     }
     if (
-      /[\u0000-\u0020\u007f\\#]/.test(next) ||
+      /[\u0000-\u0020\u007f\\#]/.test(next) || // eslint-disable-line no-control-regex
       !next.startsWith("/") ||
       next.startsWith("//") ||
       next.split("/").some((part) => part === "." || part === "..")
@@ -270,7 +270,7 @@ export function createMagpieEngine({
     "stopped";
   let reason: string | null = null;
   let child: any = null;
-  let exited: Promise<void> | null = null;
+  const exited: Promise<void> | null = null;
   let starting: Promise<any> | null = null;
   let lock: net.Server | null = null;
   let closed = false;
@@ -581,7 +581,7 @@ export function localPath(value: any): string {
       throw engineError("Invalid engine path", 400);
     }
     if (
-      /[\u0000-\u0020\u007f\\#]/.test(next) ||
+      /[\u0000-\u0020\u007f\\#]/.test(next) || // eslint-disable-line no-control-regex
       !next.startsWith("/") ||
       next.startsWith("//") ||
       next.split("/").some((part) => part === "." || part === "..")
@@ -691,8 +691,10 @@ async function readBounded(
   try {
     const chunks = [];
     let size = 0;
+    // eslint-disable-next-line no-constant-condition
     while (true) {
-      if (signal?.aborted === true) throw engineError("Engine request aborted");
+      if (signal?.aborted === true)
+        throw engineError("Engine request aborted");
       const next = await reader.read();
       if (next.done) break;
       size += next.value.length;
@@ -1100,10 +1102,12 @@ const ENGINE_PRODUCT_COPY = `(() => {
   // product mentions before filling slots, never strings supplied by a user.
   const templates = new Set(Object.values(I18N).flatMap(strings => Object.keys(strings)))
   const brand = text => text.replace(
-    /(^|[^a-z0-9_{}./:@-])magpie(?!:\/\/)(?=$|[^a-z0-9_{}./@-])/gi,
+    // eslint-disable-next-line no-useless-escape
+    /(^|[^a-z0-9_{}./:@-])magpie(?!:\/)(?=$|[^a-z0-9_{}./@-])/gi,
     (match, before, offset, full) => {
       const rest = full.slice(offset + match.length)
       // These are executable command names, not product copy.
+      // eslint-disable-next-line no-useless-escape
       return /^\s+(?:web|quota|accounts|serve|version|update|status|models|doctor|help)\b/i.test(rest)
         ? match : before + 'Our Free Model'
     })

@@ -74,13 +74,15 @@ function identifier(value: unknown) {
   return value;
 }
 
+const INVALID_NAME_CHARS = /[\x00-\x1f\x7f<>:\"/\\|?*]/; // eslint-disable-line no-control-regex, no-useless-escape
+
 function nameOf(value: unknown) {
   if (
     typeof value !== "string" ||
     value !== value.trim() ||
     !value ||
     value.length > 80 ||
-    /[\x00-\x1f\x7f<>:"/\\|?*]/.test(value) ||
+    INVALID_NAME_CHARS.test(value) ||
     value.endsWith(".") ||
     value.includes("..") ||
     RESERVED.test(value) ||

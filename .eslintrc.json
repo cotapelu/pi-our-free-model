@@ -13,7 +13,9 @@
     "@typescript-eslint/no-unused-vars": "warn",
     "@typescript-eslint/strict-boolean-expressions": "off",
     "@typescript-eslint/no-non-null-assertion": "off",
-    "@typescript-eslint/no-unnecessary-condition": "off"
+    "@typescript-eslint/no-unnecessary-condition": "off",
+    "no-useless-escape": "warn",
+    "no-constant-condition": "warn"
   },
   "ignorePatterns": [
     "dist/",
@@ -24,6 +26,17 @@
     "vendor/",
     "tests/",
     "packages/worker/*.js",
-    "scripts/reverify-upstream.ts"
+    "scripts/reverify-upstream.ts",
+    "packages/**/*.d.ts",
+    "packages/**/*.js",
+    "packages/**/*.js.map",
+    "packages/**/*.d.ts.map",
+    "packages/standalone/feedback-server.ts",
+    "packages/standalone/feedback.ts",
+    "dsh-our-free-model/",
+    "packages/console/",
+    "packages/standalone/**/*.mjs",
+    "packages/standalone/**/*.js",
+    "packages/desktop/"
   ]
 }

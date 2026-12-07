@@ -897,8 +897,8 @@ export async function startEgressRelay({
   // Minted per start, not per process: a key that leaked from a previous relay
   // must not open this one. Lives in the handle only, and is never written down.
   const key = randomBytes(16).toString("hex");
-  let child: any = null;
-  let managed: any = null;
+  const child: any = null;
+  const managed: any = null;
   let outlet;
   if (mode === "client") {
     const parsed = new URL(url);

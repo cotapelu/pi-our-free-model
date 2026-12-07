@@ -219,7 +219,7 @@ function stringList(value: any): string[] {
 
 /** A trimmed display name for a model id. */
 function displayModelName(modelId: string): string {
-  const parts = modelId.split(/[\/:]/);
+  const parts = modelId.split(/[:/]/);
   return parts[parts.length - 1].replace(/[-_]/g, " ");
 }
 
@@ -476,7 +476,7 @@ export async function fetchProviderModels(
     if (!response.ok) return null;
     const body = await response.text();
     let payload: any;
-    try {
+    try { /* eslint-enable no-constant-condition */
       payload = JSON.parse(body);
     } catch {
       return null;
@@ -806,6 +806,8 @@ export async function postCompatibleStreamed({
   // A provider that answered a stream request with one JSON document. Fold the
   // whole answer in, then emit the frame sequence its wire's decoder expects.
   let rawText = head.text;
+  // eslint-disable-next-line no-constant-condition
+  /* eslint-disable no-constant-condition */
   if (head.done !== true) {
     try {
       while (true) {

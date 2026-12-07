@@ -75,7 +75,7 @@ function text(
     typeof value !== "string" ||
     !value.trim() ||
     value.length > max ||
-    /[\x00-\x1f\x7f]/.test(value)
+    /[\x00-\x1f\x7f]/.test(value) // eslint-disable-line no-control-regex
   ) {
     throw fail("INVALID_INPUT", `Invalid ${name}`);
   }
@@ -752,11 +752,11 @@ export function createSubscriptions({
       if (fd !== undefined) {
         try {
           fs.closeSync(fd);
-        } catch {}
+        } catch { /* intentionally ignore */ }
       }
       try {
         fs.unlinkSync(temp);
-      } catch {}
+      } catch { /* intentionally ignore */ }
     }
   };
   const update = (id: any, transform: any) => {
@@ -890,8 +890,8 @@ export function createSubscriptions({
       (controller.signal as any).removeEventListener("abort", rejectAbort);
       controller.abort();
       try {
-        void Promise.resolve(response?.body?.cancel?.()).catch(() => {});
-      } catch {}
+        void Promise.resolve(response?.body?.cancel?.()).catch(() => { /* intentionally ignore */ });
+      } catch { /* intentionally ignore */ }
     }
   };
   const refreshes = new Map();
@@ -1039,7 +1039,7 @@ export function createSubscriptions({
         typeof project === "string" &&
         project.trim() &&
         project.length <= 256 &&
-        !/[\x00-\x1f]/.test(project)
+        !/[\x00-\x1f]/.test(project) // eslint-disable-line no-control-regex
       ) {
         update(account.id, (row: any) => ({
           ...row,
@@ -1240,7 +1240,7 @@ export function createSubscriptions({
           typeof project === "string" &&
           project.trim() &&
           project.length <= 256 &&
-          !/[\x00-\x1f]/.test(project)
+          !/[\x00-\x1f]/.test(project) // eslint-disable-line no-control-regex
         ) {
           account = update(id, (row: any) => ({
             ...row,

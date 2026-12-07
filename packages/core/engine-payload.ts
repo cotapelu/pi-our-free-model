@@ -129,7 +129,7 @@ export async function materializeEngine({
     const temporary = `${executable}.${randomUUID()}.tmp`;
     try {
       const compressedHash = createHash("sha256");
-      async function* parts(): AsyncGenerator<Buffer> {
+      const parts = async function* (): AsyncGenerator<Buffer> {
         for (const part of value.parts) {
           const file = path.join(pkgDir, part.path);
           const stat = fs.lstatSync(file);

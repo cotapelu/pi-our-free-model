@@ -182,7 +182,9 @@ export function createStandaloneEac({
       let opened = false;
       try {
         opened = (await openExternal(url)) === true;
-      } catch {}
+      } catch {
+        // intentionally ignore openExternal errors
+      }
       return { link, url, opened };
     },
     poll: (link: string) => poller.poll(link),
@@ -208,7 +210,9 @@ export function createStandaloneEac({
             { method: "POST", headers: { "x-ofm-user": user.token } },
             8000,
           );
-        } catch {}
+        } catch {
+          // intentionally ignore logout errors
+        }
       }
       return { ok: true };
     },

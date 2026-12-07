@@ -48,7 +48,7 @@ export function geminiRoute(path: any) {
   } catch {
     invalid("model path is not valid percent encoding");
   }
-  if (!model || /[\u0000-\u001f\u007f]/.test(model))
+  if (!model || /[\u0000-\u001f\u007f]/.test(model)) // eslint-disable-line no-control-regex
     invalid("model path is invalid");
   return { method, model };
 }

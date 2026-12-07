@@ -237,7 +237,7 @@ async function proxyFor(target: URL): Promise<string | null> {
 let undiciModule: any = undefined;
 async function loadUndici(): Promise<any> {
   if (undiciModule === undefined) {
-    try {
+    try { /* eslint-enable no-constant-condition */
       undiciModule = await import("undici");
     } catch {
       undiciModule = null;
@@ -662,6 +662,8 @@ export async function postSealedStreamed({
   }
 
   let text = head.text;
+  // eslint-disable-next-line no-constant-condition
+  /* eslint-disable no-constant-condition */
   if (head.done !== true) {
     try {
       while (true) {
@@ -719,8 +721,11 @@ async function readSse(
   const deadline = Date.now() + timeoutMs;
   try {
     while (true) {
+      // eslint-disable-next-line no-constant-condition
+      /* eslint-disable no-constant-condition */
       if (signal?.aborted === true)
         throw new UpstreamError("request aborted", CODE.aborted);
+      /* eslint-enable no-constant-condition */
       const row: any = await Promise.race([
         reader.read(),
         new Promise<never>((_, reject) => {

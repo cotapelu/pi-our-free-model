@@ -21,6 +21,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { restrictPermissions } from "@ofm/gateway/store";
 
 export const EAC_USER_FILE = "eac-user.json";
@@ -29,7 +30,7 @@ export const EAC_USER_FILE = "eac-user.json";
 function eacDataDir(): string {
   return (
     process.env.OFM_DATA_DIR ??
-    path.join(require("node:os").homedir(), ".our-free-model")
+    path.join(os.homedir(), ".our-free-model")
   );
 }
 

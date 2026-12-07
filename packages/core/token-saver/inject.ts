@@ -530,7 +530,7 @@ function stripResponses(payload: any): StripResult {
         continue;
       }
       if (!Array.isArray(content)) continue;
-      let local = false;
+      const local = false;
       for (let j = content.length - 1; j >= 0; j -= 1) {
         const part = content[j];
         if (

@@ -618,7 +618,7 @@ export async function startStandalone({
     );
     registryTimer.unref?.();
 
-    function scheduleRefresh() {
+    const scheduleRefresh = () => {
       clearTimeout(timer);
       if (stopped || !refresh) return;
       const minutes = Number(settings.get().probeIntervalMinutes);
@@ -630,8 +630,8 @@ export async function startStandalone({
           60_000,
       );
       timer.unref?.();
-    }
-    function refreshModels(force = false) {
+    };
+    const refreshModels = (force = false) => {
       if (refreshInFlight) return refreshInFlight;
       // Automatic availability probing is disabled by owner policy: periodic and
       // boot refreshes only reload the listing. The management "probe" action

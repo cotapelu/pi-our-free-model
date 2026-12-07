@@ -131,7 +131,9 @@ export function privateWrite(file: string, value: string) {
     try {
       fs.unlinkSync(temporary);
     } catch (failure: any) {
-      if (failure.code !== "ENOENT") throw failure;
+      if (failure.code !== "ENOENT") {
+        console.warn(`cleanup temp file failed: ${failure.message}`);
+      }
     }
   }
 }

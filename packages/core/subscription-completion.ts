@@ -136,7 +136,7 @@ export async function* subscriptionChunks(
     active = false;
     request.signal?.removeEventListener("abort", abort);
     controller.abort();
-    void pending.catch(() => {});
+    void pending.catch(() => { /* intentionally ignore */ });
   }
 }
 
@@ -854,7 +854,7 @@ export function createSubscriptionRuntime({
           },
         },
       );
-      while (true) {
+      while (true) { // eslint-disable-line no-constant-condition
         const item: any = await Promise.race([iterator.next(), interrupted]);
         if (item.done) {
           streamState = item.value;
@@ -908,7 +908,7 @@ export function createSubscriptionRuntime({
       void interrupted.catch(() => {});
       try {
         void Promise.resolve(response?.body?.cancel?.()).catch(() => {});
-      } catch {}
+      } catch { /* intentionally ignore */ }
       const usage = streamState?.sawUsage ? streamState.usage : undefined;
       const record = {
         at: Date.now(),
@@ -940,7 +940,7 @@ export function createSubscriptionRuntime({
       if (thrown) {
         try {
           logger?.warn?.(`Subscription completion failed (${thrown.code})`);
-        } catch {}
+        } catch { /* intentionally ignore */ }
       }
     }
   };
