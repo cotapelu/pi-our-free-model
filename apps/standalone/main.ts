@@ -8,16 +8,16 @@
 
 import { startStandalone } from "../../packages/standalone/service.js";
 
-const usage = `Our Free Model 独立本地服务
-用法：node dist/apps/standalone/main.js [选项]
+const usage = `Our Free Model Dịch vụ cục bộ độc lập
+Cách dùng: node dist/apps/standalone/main.js [tùy chọn]
 
-  --port <端口>       监听端口，默认 18900（冲突时自动选择可用端口）
-  --data-dir <目录>   数据目录，默认 OFM_HOME 或 ~/.our-free-model
-  --no-refresh        跳过启动与周期刷新；仍可手动刷新和推理
-  --lan               启用并保存 LAN 推理中继（独立密钥，管理页仍仅限本机）
-  --no-lan            关闭并保存 LAN 推理中继
-  --lan-port <端口>   保存 LAN 期望端口，默认 0；不会单独开启中继
-  --help              显示帮助
+  --port <cổng>       Cổng lắng nghe, mặc định 18900 (tự chọn cổng khả dụng nếu xung đột)
+  --data-dir <thư mục> Thư mục dữ liệu, mặc định OFM_HOME hoặc ~/.our-free-model
+  --no-refresh        Bỏ qua khởi động và làm mới định kỳ; vẫn có thể làm mới thủ công
+  --lan               Bật và lưu chuyển tiếp LAN (khóa riêng, trang quản trị chỉ cho localhost)
+  --no-lan            Tắt và lưu chuyển tiếp LAN
+  --lan-port <cổng>   Lưu cổng mong muốn cho LAN, mặc định 0; không tự mở chuyển tiếp
+  --help              Hiển thị trợ giúp
 `;
 
 async function main() {
@@ -54,7 +54,7 @@ async function main() {
       options.lanPort = Number(args[++i]);
       continue;
     }
-    console.error(`未知参数: ${flag}`);
+    console.error(`Tham số không xác định: ${flag}`);
     process.exit(1);
   }
 
@@ -72,7 +72,7 @@ Press Ctrl+C to stop
     // Keep process alive
     await new Promise(() => {});
   } catch (err: any) {
-    console.error("启动失败:", err?.message ?? err);
+    console.error("Khởi động thất bại:", err?.message ?? err);
     process.exit(1);
   }
 }

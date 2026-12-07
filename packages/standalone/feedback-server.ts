@@ -1,19 +1,18 @@
 #!/usr/bin/env node
 /**
- * OFM 反馈服务 —— 插件内提交问题与许愿。
+ * OFM Dịch vụ phản hồi —— Gửi vấn đề và đề xuất từ trong plugin.
  *
- * 为什么是独立服务而不是塞进网关：反馈和付费/计费通道没有任何共享状态，
- * 独立进程崩了不影响推理，也不会因为网关发版而被一起重启。
+ * Tại sao là dịch vụ riêng không gộp vào gateway: Phản hồi và kênh thanh toán/billing không có trạng thái chung,
+ * Tiến trình độc lập sập không ảnh hưởng suy luận, cũng không bị restart cùng khi gateway phát hành.
  *
- * 为什么用 GitHub device flow 而不是网页回调：
- * 插件跑在用户自己的机器上，没有可注册的回调地址；device flow 只要用户
- * 在一个码页上输入六位码，不需要任何 localhost 监听端口，也不需要为每个
- * 用户环境登记 redirect_uri。代价是 GitHub OAuth App 需要勾选
- * "Enable Device Flow" —— 这是唯一一项需要人工在 GitHub 后台完成的设置。
+ * Tại sao dùng GitHub device flow thay vì callback web:
+ * Plugin chạy trên máy của user, không có địa chỉ callback có thể đăng ký; device flow chỉ cần user
+ * nhập mã 6 chữ số trên một trang, không cần port localhost, cũng không cần đăng ký redirect_uri cho mỗi
+ * môi trường user. Chi phí là GitHub OAuth App phải bật "Enable Device Flow" —— cài đặt thủ công duy nhất.
  *
- * 存储：一个 JSON 文件，按 UTC 日期分目录。不做数据库 —— 反馈量级用不上，
- * 而且纯文件让备份就是 cp。
- *
+ * Lưu trữ: Một file JSON, chia thư mục theo ngày UTC. Không dùng database —— lượng phản hồi không cần,
+ * file thuần tuyết backup chỉ cần cp.
+ */
  * Ported from dsh's `server/feedback/server.mjs`. Upstream runs the server at
  * module scope and reads every setting from the environment; this port keeps
  * that environment contract (same variable names, same defaults) and splits the
@@ -38,7 +37,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 
-/** 环境变量名与默认值，集中一处便于自测覆盖。 */
+/** Tên biến môi trường và mặc định, tập trung một chỗ để dễ override trong test. */
 export interface FeedbackServerConfig {
   port: number;
   host: string;
@@ -49,7 +48,7 @@ export interface FeedbackServerConfig {
 
 const DEFAULT_PORT = 4319;
 const DEFAULT_HOST = "127.0.0.1";
-/** 只读身份，不碰仓库 —— 反馈不需要任何写权限。 */
+/** Chỉ đọc danh tính, không chạm repo —— phản hồi không cần quyền ghi. */
 const SCOPE = "read:user";
 const DEVICE_CODE_URL = "https://github.com/login/device/code";
 const TOKEN_URL = "https://github.com/login/oauth/access_token";
@@ -62,13 +61,13 @@ const MAX_TITLE = 120;
 const MAX_BODY_TEXT = 8000;
 
 /**
- * `/api/auth/start` 每发起一次就消耗一次 GitHub 的 device-code 配额，而这个配额
- * 是按 OAuth App（也就是全体用户共用的 client_id）计的：一个匿名循环就能让所有人
- * 都登不上。所以这里按 IP 做固定窗口限速，并把同时存活的会话数封顶。
+ * Mỗi lần gọi `/api/auth/start` tiêu hao một lần quota device-code của GitHub, quota này
+ * tính theo OAuth App (tức là client_id chung cho tất cả user): một vòng lặp ẩn danh đủ làm tất cả
+ * mọi người không đăng nhập được. Vì vậy rate-limit theo IP cửa sổ cố định, và giới hạn số session sống.
  */
 const START_PER_IP_PER_HOUR = 10;
 const MAX_LIVE_SESSIONS = 200;
-/** 已登录用户的提交也限速，避免一个账号把落盘目录写满。 */
+/** User đã đăng nhập submit cũng rate-limit, tránh một account ghi đầy thư mục ổ đĩa. */
 const SUBMIT_PER_USER_PER_HOUR = 20;
 
 /** 固定窗口计数：返回 true 表示这次放行。 */
@@ -212,7 +211,7 @@ export function createFeedbackServer(
     });
   }
 
-  /** 只放行 GitHub 的 https 接口；device flow 与取用户信息都不该走别的域。 */
+  /** Chỉ cho phép HTTPS interface của GitHub; device flow và lấy thông tin user không nên đi qua domain khác. */
   async function github(url: string, init: RequestInit = {}) {
     const response = await fetchImpl(url, {
       ...init,
@@ -254,12 +253,11 @@ export function createFeedbackServer(
     typeof value === "string" ? value.trim() : "";
 
   /**
-   * 浏览器发起的跨站请求检查。
+   * Kiểm tra cross-site request từ trình duyệt.
    *
-   * 这个服务没有 CORS 头，所以别的站点读不到响应 —— 但一个"简单 POST"不需要预检，
-   * 任何页面都能触发它。`/api/auth/start` 每次触发都消耗共享配额，因此这里对带
-   * Origin 的请求做同源校验。不带 Origin 的请求（curl、插件服务端代理）放行：
-   * 那不是浏览器，没有"用户在某个页面上"这回事。
+   * Dịch vụ này không có CORS header, nên trang khác không đọc được response — nhưng một "simple POST" không cần preflight,
+   * bất kỳ trang nào cũng có thể trigger. `/api/auth/start` mỗi lần tiêu hao quota chung, nên verify same-origin cho request có
+   * Origin. Request không có Origin (curl, plugin server-side proxy) cho phép: đó không phải trình duyệt, không có "user trên trang nào".
    */
   function crossSite(req: http.IncomingMessage): boolean {
     const origin = String(req.headers.origin ?? "").trim();
@@ -320,8 +318,8 @@ export function createFeedbackServer(
           }).toString(),
         });
         if (!response.ok || typeof body?.device_code !== "string") {
-          // device flow 未启用时 GitHub 会明确说 device_flow_disabled —— 把它透出去，
-          // 否则运维只能看到"登录失败"四个字。
+          // device flow chưa bật thì GitHub báo device_flow_disabled —— để lộ ra,
+          // không thì ops chỉ thấy "đăng nhập thất bại".
           return json(res, 502, {
             error: typeof body?.error === "string" ? body.error : "github-unavailable",
           });
@@ -345,11 +343,11 @@ export function createFeedbackServer(
         });
       }
 
-      // 轮询：pending 就返回 pending，成功后发一个本服务的令牌。
+      // Polling: pending trả về pending, thành công thì cấp token dịch vụ.
       if (req.method === "POST" && route === "/api/auth/poll") {
         const body = await readBody(req);
-        // 一个 JSON `null` 会原样解析成 null（而不是 {}），访问 .session 会抛
-        // TypeError 变成 500。请求体形状不对是客户端的问题，回 400 更准确。
+        // JSON `null` parse ra null (không phải {}), truy cập .session sẽ ném
+        // TypeError thành 500. Request body sai hình dạng là lỗi client, 400 chính xác hơn.
         if (body === null || typeof body !== "object")
           return json(res, 400, { error: "bad-json" });
         const session =
@@ -409,7 +407,7 @@ export function createFeedbackServer(
         });
       }
 
-      // 提交反馈：必须带登录令牌。匿名提交一律拒绝 —— 没有身份的问题单无法回访。
+      // Submit feedback: bắt buộc có token đăng nhập. Ẩn danh từ chối — không có danh tính không thể follow up.
       if (req.method === "POST" && route === "/api/feedback") {
         const body = await readBody(req);
         if (body === null || typeof body !== "object")
@@ -419,7 +417,7 @@ export function createFeedbackServer(
         const identity = token ? issued.get(token) : undefined;
         if (!identity || identity.exp < now())
           return json(res, 401, { error: "unauthorized" });
-        // 落盘写入也要限速：一个账号循环提交会把磁盘写满，而且这类噪声会淹没真实反馈。
+        // Ghi disk cũng rate-limit: một account loop submit sẽ viết đầy ổ, noise này chìm feedback thật.
         if (
           !allow(submitHits, identity.githubId, SUBMIT_PER_USER_PER_HOUR, 3600_000)
         )
@@ -498,16 +496,16 @@ export async function main(): Promise<void> {
   const handle = await startFeedbackServer().catch((error: any) => {
     const detail =
       error?.code === "EADDRINUSE"
-        ? `port ${config.port} is already in use`
+        ? `cổng ${config.port} đã được sử dụng`
         : String(error?.message ?? error);
     process.stderr.write(
-      `ofm-feedback cannot listen on ${config.host}:${config.port}: ${detail}\n`,
+      `ofm-feedback không thể lắng nghe trên ${config.host}:${config.port}: ${detail}\n`,
     );
     process.exit(1);
   });
   process.stdout.write(
-    `ofm-feedback listening on ${handle.config.host}:${handle.config.port}${
-      handle.config.clientId ? "" : " (GITHUB_CLIENT_ID unset: login disabled)"
+    `ofm-feedback đang lắng nghe trên ${handle.config.host}:${handle.config.port}${
+      handle.config.clientId ? "" : " (GITHUB_CLIENT_ID chưa thiết lập: đăng nhập bị tắt)"
     }\n`,
   );
 }

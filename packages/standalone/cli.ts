@@ -18,17 +18,17 @@
 import path from "node:path";
 import { startStandalone } from "./service.js";
 
-const usage = `Our Free Model 独立本地服务
-用法：node packages/standalone/cli.js [选项]
+const usage = `Our Free Model Dịch vụ cục bộ độc lập
+Cách dùng: node packages/standalone/cli.js [tùy chọn]
 
-  --port <端口>       监听端口，默认 18900（冲突时自动选择可用端口）
-  --data-dir <目录>   数据目录，默认 OFM_HOME 或 ~/.our-free-model
-  --no-refresh        跳过启动与周期刷新；仍可手动刷新和推理
-  --probe             已停用（保留兼容）：自动探测不会发送任何请求
-  --lan               启用并保存 LAN 推理中继（独立密钥，管理页仍仅限本机）
-  --no-lan            关闭并保存 LAN 推理中继
-  --lan-port <端口>   保存 LAN 期望端口，默认 0；不会单独开启中继
-  --help              显示帮助
+  --port <cổng>       Cổng lắng nghe, mặc định 18900 (tự chọn cổng khả dụng nếu xung đột)
+  --data-dir <thư mục> Thư mục dữ liệu, mặc định OFM_HOME hoặc ~/.our-free-model
+  --no-refresh        Bỏ qua khởi động và làm mới định kỳ; vẫn có thể làm mới thủ công
+  --probe             Đã ngừng (giữ tương thích): tự động thăm dò không gửi yêu cầu nào
+  --lan               Bật và lưu chuyển tiếp LAN (khóa riêng, trang quản trị chỉ cho localhost)
+  --no-lan            Tắt và lưu chuyển tiếp LAN
+  --lan-port <cổng>   Lưu cổng mong muốn cho LAN, mặc định 0; không tự mở chuyển tiếp
+  --help              Hiển thị trợ giúp
 `;
 
 async function main() {
@@ -56,12 +56,12 @@ async function main() {
       !process.argv[index + 1] ||
       process.argv[index + 1].startsWith("--")
     ) {
-      throw new Error(`未知选项或缺少参数：${flag}`);
+      throw new Error(`Tùy chọn không xác định hoặc thiếu tham số: ${flag}`);
     }
     const value = process.argv[++index];
     if (flag === "--port" || flag === "--lan-port") {
       if (!/^\d+$/.test(value) || Number(value) > 65535)
-        throw new Error("端口必须为 0 到 65535 的整数");
+        throw new Error("Cổng phải là số nguyên từ 0 đến 65535");
       options[flag === "--port" ? "port" : "lanPort"] = Number(value);
     } else options.dataDir = path.resolve(value);
   }
@@ -71,25 +71,25 @@ async function main() {
     if (stopping) return;
     stopping = true;
     void service.close().catch((error) => {
-      process.stderr.write(`停止失败：${error.message}\n`);
+      process.stderr.write(`Dừng thất bại: ${error.message}\n`);
       process.exitCode = 1;
     });
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
   process.stdout.write(
-    `${service.product} ${service.version}\n管理页面（10 分钟内一次性登录）：${service.managementUrl}\nAPI：${service.url}/v1\nAPI Key 保存在：${service.keyFile}\n`,
+    `${service.product} ${service.version}\nTrang quản trị (đăng nhập một lần trong 10 phút): ${service.managementUrl}\nAPI: ${service.url}/v1\nAPI Key lưu tại: ${service.keyFile}\n`,
   );
   if (service.lan.running) {
     process.stdout.write(
-      `LAN API：${service.lan.baseUrls.join(", ") || `端口 ${service.lan.port}`}\nLAN Key：请在本机管理接口中查看（独立于本机 API Key）\n`,
+      `LAN API: ${service.lan.baseUrls.join(", ") || `cổng ${service.lan.port}`}\nLAN Key: xem tại giao diện quản trị máy cục bộ (riêng biệt với API Key máy cục bộ)\n`,
     );
   } else if (service.lan.error) process.stderr.write(`${service.lan.error}\n`);
 }
 
 void main().catch((error) => {
   process.stderr.write(
-    `启动失败：${error.code === "EEXIST" ? "数据目录已有服务运行，或 service.lock 的归属无法确认；请先退出已有服务。Windows 和 Linux 会自动回收已确认进程退出的陈旧锁。" : error.message}\n`,
+    `Khởi động thất bại: ${error.code === "EEXIST" ? "Thư mục dữ liệu đã có dịch vụ chạy, hoặc không xác định được quyền sở hữu service.lock; hãy thoát dịch vụ hiện có trước. Windows và Linux sẽ tự động giải phóng khóa cũ của tiến trình đã thoát." : error.message}\n`,
   );
   process.exitCode = 1;
 });
