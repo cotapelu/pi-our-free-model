@@ -21,8 +21,8 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { createCredentials } from "./credentials.js";
 import { attachments } from "./images.js";
-import { toChatMessages, toToolDefs } from "../../../messages.js";
-import { RPC_METHOD, RPC_PATH } from "../../../accounts/api/rpc.js";
+import { toChatMessages, toToolDefs } from "@ofm/core/messages";
+import { RPC_METHOD, RPC_PATH } from "@ofm/core/accounts/api/rpc";
 import {
   apply,
   toGenerateOptions,

@@ -61,11 +61,13 @@ function processFile(filePath) {
   newContent = newContent.replace(
     /from ['"]@ofm\/([^\/]+)\/(.+?)['"]/g,
     (match, pkgName, subPath) => {
+      // Strip .js extension if present
+      const cleanSubPath = subPath.endsWith(".js") ? subPath.slice(0, -3) : subPath;
       const targetFile = path.join(
         ROOT,
         "dist",
         PACKAGE_DIST_DIRS[pkgName],
-        subPath + ".js",
+        cleanSubPath + ".js",
       );
       if (!fs.existsSync(targetFile)) return match;
       const relativePath = path.relative(fromDir, targetFile);

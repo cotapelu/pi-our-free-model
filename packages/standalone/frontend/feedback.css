@@ -5,12 +5,7 @@
    没有卡片堆叠，只有一条从上到下的路径：登录 → 选类型 → 写 → 提交。
    ═══════════════════════════════════════════════════════════════════════════ */
 
-.fb-page {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  max-width: 860px;
-}
+.fb-page { display: flex; flex-direction: column; gap: 14px; max-width: 860px; }
 
 /* ── 登录前的门槛卡 ──────────────────────────────────────────────────────── */
 .fb-gate {
@@ -25,25 +20,10 @@
   text-align: center;
   color: var(--fg-1);
 }
-.fb-gate > svg {
-  color: var(--fg-2);
-}
-.fb-gate h2 {
-  margin: 2px 0 0;
-  font-size: 15px;
-  font-weight: 560;
-  color: var(--fg-0);
-}
-.fb-gate p {
-  max-width: 46ch;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--fg-2);
-}
-.fb-gate .ui-button {
-  margin-top: 6px;
-}
+.fb-gate > svg { color: var(--fg-2); }
+.fb-gate h2 { margin: 2px 0 0; font-size: 15px; font-weight: 560; color: var(--fg-0); }
+.fb-gate p { max-width: 46ch; margin: 0; font-size: 12px; line-height: 1.7; color: var(--fg-2); }
+.fb-gate .ui-button { margin-top: 6px; }
 
 /* ── 验证码 ──────────────────────────────────────────────────────────────── */
 .fb-code {
@@ -56,11 +36,7 @@
   border-radius: var(--r-md);
   background: var(--bg-2);
 }
-.fb-code > div {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
+.fb-code > div { display: flex; flex-direction: column; gap: 3px; }
 /* 验证码要被抄下来，所以用等宽、大字、宽字距 —— 但不要彩色高亮，
    单色体系里靠尺寸和字距就足够突出。 */
 .fb-code strong {
@@ -71,10 +47,7 @@
   color: var(--fg-0);
   font-variant-numeric: tabular-nums;
 }
-.fb-code small {
-  font-size: 11px;
-  color: var(--fg-2);
-}
+.fb-code small { font-size: 11px; color: var(--fg-2); }
 .fb-code a {
   display: inline-flex;
   align-items: center;
@@ -85,10 +58,7 @@
   border-bottom: 1px solid var(--line-2);
   padding-bottom: 1px;
 }
-.fb-code a:hover {
-  color: var(--fg-0);
-  border-bottom-color: var(--line-3);
-}
+.fb-code a:hover { color: var(--fg-0); border-bottom-color: var(--line-3); }
 .fb-code p {
   display: inline-flex;
   align-items: center;
@@ -97,9 +67,7 @@
   font-size: 11px;
   color: var(--fg-2);
 }
-.fb-code p svg {
-  animation: m-spin 1.6s linear infinite;
-}
+.fb-code p svg { animation: m-spin 1.6s linear infinite; }
 
 /* ── 表单 ────────────────────────────────────────────────────────────────── */
 .fb-form {
@@ -136,9 +104,7 @@
   border-color: var(--line-3);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.fb-form textarea::placeholder {
-  color: var(--fg-3);
-}
+.fb-form textarea::placeholder { color: var(--fg-3); }
 .fb-meta {
   display: flex;
   align-items: center;
@@ -156,22 +122,11 @@
   color: var(--ok);
   overflow-wrap: anywhere;
 }
-.fb-actions {
-  display: flex;
-  justify-content: flex-end;
-}
+.fb-actions { display: flex; justify-content: flex-end; }
 
 /* 类型分段：复用 .wb-segments 的观感，但这一页是主包，不能依赖 workbench.css
    的加载顺序，所以关键布局在这里重述一遍。 */
-.fb-form .wb-segments {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line-1);
-  border-radius: var(--r-sm);
-  background: var(--bg-2);
-  align-self: flex-start;
-}
+.fb-form .wb-segments { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line-1); border-radius: var(--r-sm); background: var(--bg-2); align-self: flex-start; }
 .fb-form .wb-segments button {
   display: inline-flex;
   align-items: center;
@@ -184,40 +139,19 @@
   font: inherit;
   font-size: 11.5px;
   cursor: pointer;
-  transition:
-    background-color var(--dur-fast) var(--ease-snap),
-    color var(--dur-fast) var(--ease-snap);
+  transition: background-color var(--dur-fast) var(--ease-snap), color var(--dur-fast) var(--ease-snap);
 }
-.fb-form .wb-segments button[aria-pressed="true"] {
-  background: var(--bg-1);
-  color: var(--fg-0);
-  box-shadow: var(--shadow-xs);
-}
-.fb-form .wb-segments button:hover:not([aria-pressed="true"]) {
-  color: var(--fg-1);
-}
-.fb-form .wb-segments button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+.fb-form .wb-segments button[aria-pressed="true"] { background: var(--bg-1); color: var(--fg-0); box-shadow: var(--shadow-xs); }
+.fb-form .wb-segments button:hover:not([aria-pressed="true"]) { color: var(--fg-1); }
+.fb-form .wb-segments button:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (max-width: 700px) {
-  .fb-form {
-    padding: 16px;
-  }
-  .fb-gate {
-    padding: 30px 18px;
-  }
-  .fb-code {
-    gap: 10px 16px;
-  }
-  .fb-code strong {
-    font-size: 19px;
-  }
+  .fb-form { padding: 16px; }
+  .fb-gate { padding: 30px 18px; }
+  .fb-code { gap: 10px 16px; }
+  .fb-code strong { font-size: 19px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fb-code p svg {
-    animation: none;
-  }
+  .fb-code p svg { animation: none; }
 }

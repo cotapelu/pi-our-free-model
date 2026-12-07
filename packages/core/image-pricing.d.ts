@@ -1,0 +1,18 @@
+/**
+ * 缺少厂商视觉计价协议时的同步估算，供宿主的 Token 预算和结果落盘使用。
+ * 1024 是兜底估算值，不代表所有厂商的真实消耗或上限。已移出请求的图片只计描述文本。
+ *
+ * Ported from dsh's `src/image-pricing.js`.
+ *
+ * @module pi-extension/image-pricing.js
+ */
+export declare const FALLBACK_IMAGE_PRICING: Readonly<{
+    /** @param {readonly { offloaded?: boolean }[]} images */
+    priceImages(images: Array<{
+        offloaded?: boolean;
+    }>): {
+        visualTokens: number;
+        text: string;
+    }[];
+}>;
+//# sourceMappingURL=image-pricing.d.ts.map

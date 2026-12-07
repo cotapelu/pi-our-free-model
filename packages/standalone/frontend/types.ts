@@ -248,6 +248,8 @@ export interface Host {
   testModel(model: string, signal: AbortSignal): Promise<ModelTestResult>;
   refreshModels(probe: boolean, signal: AbortSignal): Promise<void>;
   saveSettings(settings: Partial<ServiceSettings>): Promise<ServiceSettings>;
+  /** Lift the cooldown on every free-lane exit; returns how many were cleared. */
+  clearLaneExits(): Promise<number>;
   /** The app's own request helper: same path/timeout/signal shape as its own. */
   request<T = unknown>(
     path: string,

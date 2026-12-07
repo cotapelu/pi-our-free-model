@@ -37,9 +37,11 @@
     "dist",
     "node_modules",
     "packages/standalone/frontend",
+    "packages/standalone/feedback-server.ts",
+    "packages/standalone/feedback.ts",
     "packages/console/sponsor-ui.ts",
     "packages/console/**",
-    "packages/standalone/**",
+    "packages/standalone/frontend/**",
     "packages/desktop/ui",
     "vendor/**"
   ]

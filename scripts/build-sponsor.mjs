@@ -12,21 +12,24 @@
 
 /** 将共享广告组件及本地图片内联到零构建插件；--check 用于 CI。 */
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 // Read from dsh-our-free-model which has the original sponsor source
-const root = new URL("../../dsh-our-free-model/", import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "../dsh-our-free-model");
 // Git 发布文件统一使用 LF，Windows 工作区也必须生成相同字节。
 const readText = (file) =>
   fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n");
-const source = readText(new URL("src/sponsor.js", root)).replace(
+const source = readText(path.join(root, "src/sponsor.js")).replace(
   /^export /gm,
   "",
 );
-const css = readText(new URL("src/sponsor.css", root));
+const css = readText(path.join(root, "src/sponsor.css"));
 const image = fs
-  .readFileSync(new URL("docs/images/sponsor-beichen-examples.jpg", root))
+  .readFileSync(path.join(root, "docs/images/sponsor-beichen-examples.jpg"))
   .toString("base64");
 const block = `    // BEGIN GENERATED SPONSOR\n${source}\n    const SPONSOR_CSS = ${JSON.stringify(css)}\n    const SPONSOR_IMAGE = 'data:image/jpeg;base64,${image}'\n    const { SponsorPage, SponsorNotice } = createSponsorUI(React, SPONSOR_IMAGE, ReactDOM.createPortal)\n    // END GENERATED SPONSOR`;
-const file = new URL("client.js", root);
+const file = path.join(root, "client.js");
 const old = readText(file);
 if (!old.includes("    // BEGIN GENERATED SPONSOR")) {
   console.log("插件端已移除赞助组件，跳过广告内联");

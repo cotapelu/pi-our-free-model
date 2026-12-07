@@ -9,6 +9,10 @@ export default {
   root,
   base: "/assets/",
   plugins: [tailwind(), standaloneSharedUi()],
+  optimizeDeps: {
+    include: ["lucide-react"],
+    exclude: ["@ofm/*"],
+  },
   build: {
     outDir: fileURLToPath(new URL("./web", import.meta.url)),
     emptyOutDir: false,
@@ -16,7 +20,9 @@ export default {
     assetsDir: "",
     target: "es2022",
     cssCodeSplit: false,
+    minify: false,
     rollupOptions: {
+      external: ["lucide-react"],
       output: {
         entryFileNames: "app.js",
         chunkFileNames: "[name]-[hash].js",

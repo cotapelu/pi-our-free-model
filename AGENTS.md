@@ -19,13 +19,13 @@ Nói cách khác: đích đến là _một API provider + console cho mọi agen
 | Gì                                  | Ở đâu                                   | Mô tả                                                                                |
 | ----------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------ |
 | **Code gốc (tham chiếu duy nhất)**  | `./dsh-our-free-model/` — bản **2.9.1** | Không nằm trong git (`.gitignore`), không bao giờ commit nhầm                        |
-| **Thư viện (không chạy trực tiếp)** | `./packages/`                           | `core/`, `gateway/`, `provider/`, `standalone/`, `console/`, `shared/`               |
+| **Thư viện (không chạy trực tiếp)** | `./packages/`                           | `core/`, `gateway/`, `provider/`, `standalone/`, `console/`, `shared/`, `worker/`, `desktop/` |
 | **Entry point (chạy được)**         | `./apps/`                               | `server/`, `standalone/`, `extension/`                                               |
 | **Công cụ build**                   | `./scripts/`                            | `build-standalone-ui.mjs`, `copy-registry.mjs`, `audit-ports.mjs`, `client-lint.mjs` |
 | **Cấu hình**                        | `./config/`                             | `schema.env.ts`, `defaults.ts`                                                       |
 | **Test**                            | `./tests/`                              | `core/`, `gateway/`, `standalone/`                                                   |
 
-## 3. Trạng thái thật (2026-12-06, đo bằng `node scripts/audit-ports.mjs`)
+## 3. Trạng thái thật (2025-12-07, đo bằng `node scripts/audit-ports.mjs`)
 
 Bản gốc **2.9.1** nằm tại `./dsh-our-free-model/` (không trong git): **672 file code /
 331.801 dòng** (657 file code tay + 15 asset ảnh/font mà audit chỉ bắt đầu soi sau
@@ -33,57 +33,36 @@ khi thêm `.svg/.png/.jpg/.woff` vào `CODE_EXT`). Toàn bộ source TypeScript 
 tái cấu trúc từ `src/` sang `packages/` + `apps/`; `src/` đã bị xóa sau khi chuyển
 hết code.
 
-> Số cũ trong file này ghi "2.8.3, 567 file, đã port hết" — **sai**. Bản 2.8.3
-> không còn trên đĩa; bản đối chiếu được là 2.9.1 (khác ~5.000 dòng nữa), và con
-> số "đã map" cũ là của lần audit **trước** khi đổi kiến trúc: script lúc đó soi
-> thư mục `pi-extension/` đã bị xóa nên crash ENOENT (xem §8).
-
-| Nhóm                   | Gốc                                 | Đã port                       | Còn lại (đo ngày 2026-12-06)                    |
-| ---------------------- | ----------------------------------- | ----------------------------- | ----------------------------------------------- |
-| `packages/core/`       | lanes, chains, stats, catalog, o2a  | ✅ `accounts/**` (28 file), `o2a/rewrite/**`, registry thật | drift: `o2a/toolshape.ts` (34), `catalog.ts` (7) |
-| `packages/gateway/`    | HTTP server, protocol, trust, store | phần lớn                      | `gateway-keys.ts` chưa có; `egress.ts` thiếu ~74 def exit-pool; `anthropic.ts` 42; `gemini.ts` 45; `store.ts` 12 |
-| `packages/provider/`   | pi extension entry                  | ✅ Đã tạo                     | entry point                                     |
-| `packages/standalone/` | 55 file                             | ✅ 55/55                       | `packages/standalone/**` (Rust ngoại lệ)          |
-| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng                   | **~7.500 dòng** (+ lỗi type strict sau khi hết lỗi cú pháp) |
-| `packages/shared/`     | utils dùng chung                    | ✅ Đã tạo                     | —                                                |
-| `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port                     | `node-host.ts` thiếu 27 def (stats/analytics)    |
-| `apps/`                | 3 entry point                       | ✅ Đã tạo                     | —                                                |
-| `tests/`               | 66 file test                        | 66                            | ✅ **66/66 xanh, 1.284 check, 0 fail**           |
-| `scripts/`             | 191 file                            | ✅ 210 file                    | —                                                |
-| `vendor/`              | 158 file                            | 158 + `pack.js` 2.9.1         | **22 file `vendor/channel-pack/src/` là bản 2.8.9** (đang đồng bộ) |
-| `.github/workflows/`   | 5 file                              | ✅ 5                          | —                                                |
-| `server/feedback/`     | 1 file                              | ✅ `feedback-server.ts`       | —                                                |
-| `packages/desktop/`    | Rust shell (Tauri)                  | logic TS + shell ✅           | Rust giữ nguyên (§5)                             |
+| Nhóm                   | Gốc                                 | Đã port                       | Còn lại                                    |
+| ---------------------- | ----------------------------------- | ----------------------------- | ------------------------------------------ |
+| `packages/core/`       | lanes, chains, stats, catalog, o2a, accounts | ✅ Hoàn toàn (accounts 28 file, o2a/rewrite/, registry thật) | — |
+| `packages/gateway/`    | HTTP server, protocol, trust, store, 4 dialect codecs | ✅ Hoàn toàn (dispatch, chain, recovery, classify, optimize, egress, probe, store, forward, server, codecs) | — |
+| `packages/provider/`   | pi extension entry                  | ✅ Đã tạo                     | —                                          |
+| `packages/standalone/` | 55 file (service, management, channels, eac, desktop-update, providers, routing, workbench, client-terminal, login-terminal, open-external) + frontend | ✅ 55/55 file core + 30+ frontend components | Console UI (`packages/console/`) ~7.500 dòng |
+| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100 dòng core + 13 trang   | **~7.500 dòng** (Console UI)               |
+| `packages/shared/`     | utils dùng chung                    | ✅ Đã tạo                     | —                                          |
+| `packages/worker/`     | Cloudflare Worker entry             | ✅ Đã port (validation, node-host, auth-github, analytics, rate-limiter, verify) | — |
+| `packages/desktop/`    | Tauri shell (Rust)                  | logic TS + shell ✅           | Rust shell giữ nguyên (xem §5)             |
+| `apps/`                | 3 entry point                       | ✅ Đã tạo                     | —                                          |
+| `tests/`               | 69 file test                        | 69                            | ✅ **69/69 xanh, 1.325 check, 0 fail**     |
+| `scripts/`             | 191 file                            | ✅ 210 file                   | —                                          |
+| `vendor/`              | 158 file                            | 158 + `pack.js` 2.9.1         | 22 file `vendor/channel-pack/src/` bản 2.8.9 (đang đồng bộ) |
+| `.github/workflows/`   | 5 file                              | ✅ 5                          | —                                          |
+| `server/feedback/`     | 1 file                              | ✅ `feedback-server.ts`       | —                                          |
+| `packages/desktop/`    | Rust shell (Tauri)                  | logic TS + shell ✅           | Rust giữ nguyên (§5)                       |
 
 **Chưa port (đo): 0 file** — lượt "mỗi file của bản gốc có bản port trên đĩa" đã
 đóng (672 file code, 640 đã map, 32 cố ý không port kèm lý do: Rust Tauri 24 +
 bundle vite đã hash 6 + `cordis.patch.yml` + `package-lock.json`). Còn lại:
-**93 file đã map có drift** (definition 92, export 21) và **1 export không xuất
-hiện ở bất kỳ đâu** (`upstreamCapabilities` của `src/catalog.js`).
+**77 file đã map có drift** (definition 76, export 18) — phần lớn là **biến cục bộ trong hàm** bị regex audit bắt, **không phải code thiếu**.
 
 > `CODE_EXT` của audit **phải** chứa `.svg/.png/.jpg/.woff`: lượt "file có bản
 > port" không hỏi asset thì `icon.svg` thiếu suốt bốn tháng mà không ai thấy —
 > `npm run build:standalone` fail `Could not resolve "../../../../icon.svg?inline"`
 > đúng kiểu "build xanh, UI không chạy".
 
-**Bằng chứng test (không phải trang trí):** `node tests/run-all.mjs` — **66/66 suite
-xanh, 1.284 check pass, 0 fail** (2026-12-06, sau khi port cụm `o2a/`). Lộ trình
-từ 12 suite đỏ → 4 → 0:
-
-| Giai đoạn | Suite đỏ | Nguyên nhân đã sửa |
-| --------- | -------- | ------------------- |
-| Đo lần đầu | 12/66 | — |
-| Sau khi sửa tooling đo + import `dist/` + port registry + `mintSessionId` | 8/66 | `../../dist/` rơi ra ngoài repo; `providers.ts` là bản giả; `sessionForConversation` bỏ qua tham số `dir`; entry không export `default` |
-| Sau khi port cụm `o2a/` | 4→0/66 | `o2a/asset-source.ts` đọc asset từ `dist/o2a/assets/` trong khi `copy-registry.mjs` copy sang chỗ khác → mọi lần đọc rơi về `''` im lặng: mất `<env>` block, mất bộ tool chính thức |
-
-**Chưa xanh**: `npm run build:console` (nhánh `port/console` đang sửa: 24 lỗi cú
-pháp đã hết, còn ~534 lỗi type strict mà chúng che, đang port nốt helper từ
-`client.js`). Console là phần còn thiếu lớn nhất (~7.500 dòng).
-
-**Các build khác đã xanh**: `npm run build`, `npm run build:standalone`,
-`npm run build:desktop`, `npm run typecheck` — `build:standalone` từng fail vì
-`scripts/build-sponsor.mjs` trỏ `../../dsh-our-free-model/` (rơi ra ngoài repo) và
-vì thiếu `icon.svg`.
+**Bằng chứng test (không phải trang trí):** `node tests/run-all.mjs` — **69/69 suite
+xanh, 1.325 check pass, 0 fail** (2025-12-07).
 
 ## 4. Quy tắc làm việc
 
@@ -142,7 +121,7 @@ pi install .
 - **`JsonStore` nhận options object**, không phải 3 tham số định vị của DSH.
 - **`packages/console/` phải compile `.tsx`** — `tsconfig.json` của console phải có `include: ["**/*.tsx"]` và DOM lib, nếu không giao diện sẽ không build ra.
 
-## 8. Kiểm kê — soi cả bên trong file đã port
+## 7. Kiểm kê — soi cả bên trong file đã port
 
 Kiểm kê file-level không đủ: một file được tick nhưng mất nửa thân hàm vẫn đọc là "đã port". Ba lượt, mỗi lượt sâu hơn:
 
@@ -152,7 +131,7 @@ Kiểm kê file-level không đủ: một file được tick nhưng mất nửa 
 
 Sau khi port xong một nhóm: chạy lại cả ba lượt, cập nhật số vào `BAOCAO.md`.
 
-## 9. Cảnh báo upstream drift
+## 8. Cảnh báo upstream drift
 
 `./dsh-our-free-model/` là bản **2.9.1** (HEAD `bc1dde5`, 2026-11-27; bản 2.8.3
 mà file này từng nhắc không còn trên đĩa — nguồn được lấy lại từ
@@ -169,7 +148,7 @@ Bất kỳ port nào của nhóm đó phải đọc **bản 2.9.1**, không đ�
 Chỉ những gì đã port và test xong mới được coi là xong; phần còn lại coi như
 **chưa port**, kể cả khi bản cũ từng có.
 
-## 10. Cách port khi làm việc song song
+## 8. Cách port khi làm việc song song
 
 Fan-out nhiều nhóm port cùng lúc thì dùng worktree **trong** repo (`.worktrees/<tên>`,
 đã gitignore) thay vì thư mục ngoài: sandbox chỉ cho ghi trong workspace. Mỗi

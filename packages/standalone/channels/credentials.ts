@@ -20,7 +20,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { restrictPermissions } from "../../../gateway/store.js";
+import { restrictPermissions } from "@ofm/core/open-external";
 
 export interface ChannelCredentials {
   resolve(ref: string): Promise<{ value: string; source: "local" } | undefined>;

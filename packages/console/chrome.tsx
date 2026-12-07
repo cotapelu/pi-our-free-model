@@ -8,7 +8,7 @@
  */
 
 import { createElement as h, useMemo, useState, useCallback, useEffect, Fragment } from 'react'
-import { kilo } from './api.js'
+import { kilo, post } from './api.js'
 import { ago } from '../shared/utils.js'
 
 /** EAC authorization component */
@@ -369,3 +369,196 @@ export function sameChannelTransport(a: any, b: any) {
 export function SponsorBanner() {
   return h('div', { className: 'ofm_sponsor' })
 }
+
+// ── Lane Exits (free lane dedicated proxy outlets) ───────────────────────────
+
+/** Free lane dedicated proxy exits panel. */
+export function LaneExits(props: { summary: any; t: any; onApply: any; busy: boolean }) {
+  const { summary, t, onApply, busy } = props;
+  const freeLane = summary?.freeLane ?? {};
+  const exits = Array.isArray(freeLane.exits) ? freeLane.exits : [];
+  const configured = freeLane.proxyConfigured === true;
+  const [draft, setDraft] = useState("");
+  const [maxTries, setMaxTries] = useState(Number(freeLane.maxTries) || 3);
+  const [pending, setPending] = useState("");
+  const [note, setNote] = useState("");
+  const [ipByExit, setIpByExit] = useState({});
+  const locked = busy === true || pending !== "";
+
+  useEffect(() => { setMaxTries(Number(freeLane.maxTries) || 3) }, [freeLane.maxTries]);
+
+  const lines = () => draft.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+
+  const apply = () => {
+    const patch = { maxTries: Number(maxTries) || 3 };
+    const next = lines();
+    if (next.length > 0) patch.proxies = next;
+    onApply({ freeLane: patch });
+    setDraft("");
+    setNote("");
+  };
+
+  const test = async (index: number) => {
+    setPending(`test:${index}`);
+    setNote("");
+    try {
+      const payload = await post("/lane/echo", { proxy: exits[index].label });
+      setIpByExit((current) => ({ ...current, [index]: String(payload?.ip ?? "") }));
+    } catch (error) {
+      setIpByExit((current) => ({ ...current, [index]: "" }));
+      setNote(t("laneExits.testFail").replace("{message}", String(error?.message ?? error).slice(0, 120)));
+    } finally {
+      setPending("");
+    }
+  };
+
+  const clearAll = async () => {
+    setPending("clear");
+    try {
+      const payload = await post("/lane/clear");
+      const released = payload?.cleared === true;
+      setNote(released
+        ? t("laneLock.released")
+        : t("laneExits.cleared").replace("{count}", String(payload?.exits ?? 0)));
+      summary.reload?.();
+    } catch (error) {
+      setNote(t("laneExits.testFail").replace("{message}", String(error?.message ?? error).slice(0, 120)));
+    } finally {
+      setPending("");
+    }
+  };
+
+  const stateOf = (exit: any) => {
+    if (exit.coolingMs > 0) return t("laneExits.cooling").replace("{seconds}", String(Math.ceil(exit.coolingMs / 1000)));
+    if (exit.pool === true) return t("laneExits.pool");
+    return t("laneExits.ok");
+  };
+
+  return h(Panel, null,
+    configured && exits.length > 0
+      ? h("div", { className: "ofm_sec", style: { gap: 6 } },
+        ...exits.map((exit: any, index: number) => h("div", { className: "ofm_row", key: `${exit.label}:${index}` },
+          h("span", { className: "ofm_note", style: { minWidth: 200 } }, t("laneExits.status")),
+          h("code", { className: "ofm_mono", style: { padding: "4px 8px", flex: 1, minWidth: 180 } }, exit.label),
+          h("span", { className: "ofm_pill" },
+            h("span", { className: `ofm_dot ${exit.coolingMs > 0 ? "err" : "ok"}` }),
+            stateOf(exit)),
+          h(Button, { kind: "ghost", disabled: locked, onClick: () => test(index) },
+            pending === `test:${index}` ? t("laneExits.testing") : t("laneExits.test")),
+          ipByExit[index]
+            ? h("span", { className: "ofm_note" }, t("laneExits.testOk").replace("{ip}", ipByExit[index]))
+            : null,
+          exit.lastError ? h("span", { className: "ofm_note" }, exit.lastError) : null)))
+      : h("div", { className: "ofm_note" }, t("laneExits.none")),
+    h("label", { className: "ofm_field" },
+      h("span", null, t("laneExits.list")),
+      h("textarea", {
+        className: "ofm_input",
+        style: { flex: 1, minWidth: 320, minHeight: 76, fontFamily: "monospace" },
+        value: draft,
+        placeholder: t("laneExits.placeholder"),
+        disabled: locked,
+        onChange: (event: any) => setDraft(event.target.value),
+      })),
+    h("div", { className: "ofm_note" }, t("laneExits.hint")),
+    h("div", { className: "ofm_row" },
+      h("label", { className: "ofm_field" },
+        h("span", null, t("laneExits.maxTries")),
+        h("input", {
+          className: "ofm_input",
+          style: { maxWidth: 90 },
+          inputMode: "numeric",
+          value: maxTries,
+          disabled: locked,
+          onChange: (event: any) => setMaxTries(Number(String(event.target.value).replace(/\D/g, "")) || 1),
+        }))),
+      h("span", { className: "ofm_note" }, t("laneExits.maxTriesHint"))),
+    h("div", { className: "ofm_row" },
+      h(Button, { kind: "primary", disabled: locked || lines().length === 0, onClick: apply }, t("laneExits.apply")),
+      h(Button, {
+        kind: "ghost",
+        disabled: locked || (exits.every((exit: any) => exit.coolingMs === 0) && (summary?.data ?? summary)?.laneGate?.ok !== false),
+        onClick: clearAll,
+      }, t("laneExits.clear"))),
+    note ? h("div", { className: "ofm_note", role: "status" }, note) : null,
+    h("div", { className: "ofm_note" }, t("laneExits.never")))
+}
+
+// ── Subscription Window ───────────────────────────────────────────────────────
+
+/** Individual subscription quota window display. */
+export function SubscriptionWindow(props: { t: any; window: any; fallback: string }) {
+  const { t, window, fallback } = props;
+  const numeric = (value: any) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
+  const used = numeric(window?.usedPercent) ? window.usedPercent : null;
+  const remaining = numeric(window?.remainingPercent) ? window.remainingPercent : null;
+  const id = window?.id ?? window?.name ?? "";
+  const label = fallback ?? (window?.kind === "five_hour" || id === "five_hour" ? t("sub.fiveHour")
+    : window?.kind === "weekly" || id === "weekly" || id.startsWith("seven_day")
+      ? t("sub.weekly") + (id.startsWith("seven_day_") ? ` · ${id.slice(10)}` : "")
+      : window?.model ?? window?.name ?? id);
+  const reset = typeof window?.resetsAt === "string" ? Date.parse(window.resetsAt) : NaN;
+  return h("div", { className: "ofm_subwindow" },
+    h("span", null, label),
+    h("strong", null, used !== null ? t("sub.used").replace("{n}", String(Math.round(used * 10) / 10))
+      : remaining !== null ? t("sub.remaining").replace("{n}", String(Math.round(remaining * 10) / 10)) : t("sub.unknown")),
+    used === null && remaining === null ? null : h("progress", {
+      max: 100, value: used ?? 100 - remaining, "aria-label": label,
+    }),
+    Number.isFinite(reset) ? h("span", { className: "ofm_note" }, `${t("sub.resets")} `,
+      h("time", { dateTime: window.resetsAt }, new Date(reset).toLocaleString(t.locale === "zh" ? "zh-CN" : "en-US"))) : null)
+}
+
+// ── Lane Lock Banner ──────────────────────────────────────────────────────────
+
+/** Banner shown when the free lane is locally locked (quota 429 or client-gate 403). */
+export function LaneLockBanner(props: { t: any; summary: any; busy: boolean }) {
+  const { t, summary, busy } = props;
+  const payload = summary?.data ?? summary;
+  const gate = payload?.laneGate;
+  const [pending, setPending] = useState(false);
+  const [note, setNote] = useState("");
+  if (gate === undefined || gate.ok !== false) return null;
+  const since = Number.isFinite(gate.since) ? ago(gate.since, t.locale) : "—";
+  const until = Number.isFinite(gate.retryAt) ? ago(gate.retryAt, t.locale) : "—";
+  const said = typeof gate.message === "string" && gate.message.trim() !== "" ? gate.message.trim() : "";
+  const release = async () => {
+    setPending(true);
+    setNote("");
+    try {
+      await post("/lane/clear");
+      setNote(t("laneLock.released"));
+      summary.reload?.();
+    } catch (error) {
+      setNote(t("laneLock.failed").replace("{message}", String(error?.message ?? error).slice(0, 140)));
+    } finally {
+      setPending(false);
+    }
+  };
+  return h("div", { className: "ofm_callout ofm_error", role: "alert" },
+    h("div", { style: { display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 } },
+      h("strong", null, t("laneLock.title")),
+      h("span", null, (gate.state === "locked" ? t("laneLock.locked") : t("laneLock.quota"))
+        .replace("{since}", since).replace("{until}", until)),
+      said === "" ? null : h("span", { className: "ofm_mono", style: { opacity: 0.85, wordBreak: "break-word" } }, said),
+      h("span", { className: "ofm_note" }, t("laneLock.stale")),
+      h("span", { className: "ofm_note" }, t("laneLock.hint")),
+      note === "" ? null : h("span", { className: "ofm_note", role: "status" }, note)),
+    h(Button, { kind: "primary", busy: pending, disabled: busy || pending, onClick: release },
+      pending ? t("laneLock.releasing") : t("laneLock.release")))
+}
+
+// ── Balance Text Formatter ────────────────────────────────────────────────────
+
+/** Format a balance value with the appropriate capability-aware text. */
+export function balanceText(value: any, capability: any, t: any): string {
+  if (capability?.unlimited === true) return t("chan.credits.unlimited");
+  const n = typeof value === "number" && Number.isFinite(value) ? value : 0;
+  const unit = capability?.unit === "credits" ? t("sub.credits") : capability?.unit ?? "";
+  return `${n.toLocaleString()} ${unit}`;
+}
+
+// ── Utility Exports ───────────────────────────────────────────────────────────
+
+export { ago } from "../shared/utils.js";
+export { kilo } from "./api.js";

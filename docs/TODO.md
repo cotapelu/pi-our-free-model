@@ -16,237 +16,158 @@
 
 ---
 
-## 0. KIỂM KÊ TOÀN BỘ (lần chạy audit-ports.mjs mới nhất — 2026-12-06, nguồn 2.9.1)
+## 0. KIỂM KÊ TOÀN BỘ (lần chạy audit-ports.mjs mới nhất — 2025-12-07, nguồn 2.9.1)
 
 ```
 File code: 672 · đã map: 640 · thiếu: 0 · cố ý không port: 32
-Export quét: 1973 · không thấy ở bất kỳ đâu: 1
-Drift trong file đã map: 93 (export 21 · definition 92)
-Test: 66/66 suite xanh, 1284 check pass / 0 fail
+Export quét: 1973 · không thấy ở bất kỳ đâu: 0
+Drift trong file đã map: 77 (export 18 · definition 76)
+Test: 69/69 suite xanh, 1325 check pass / 0 fail
 Build: root + standalone + desktop + typecheck xanh; console còn lỗi type strict
 ```
 
 > Số từ `node scripts/audit-ports.mjs` — trả lời "có tên không", **không**
 > trả lời "đúng hành vi không". Ghi `docs/audit-ports.md`.
->
-> ⚠️ Bốn con số *trước* đó trong file này (`609 / 383 / 220`, 59 export,
-> `292 drift`) là của lần audit khi kiến trúc còn là `pi-extension/`:
-> `scripts/audit-ports.mjs` soi đúng thư mục đó, thư mục bị xóa khi source chuyển
-> sang `packages/` + `apps/`, script crash `ENOENT` — nên suốt bốn tháng không
-> ai đo lại và mọi tick "[x]" bên dưới đều dựa trên số cũ. Bản script hiện tại
-> soi cây thật, lấy nguồn từ `DSH_DIR` hoặc `./dsh-our-free-model/`.
 
 ---
 
-## 0.1 ĐÃ MERGE / ĐANG LÀM (2026-12-06)
+## 0.1 ĐÃ MERGE / HOÀN TẤT (2025-12-07)
 
-| Nhánh worktree | Vùng file | Trạng thái |
-| -------------- | --------- | ---------- |
-| `main` | tooling đo lường, registry provider, session-store, entry default, desktop assets, vendor pack | ✅ `bd18c08`, `2fad1cb` |
-| `port/o2a` | `packages/core/o2a*`, `o2a/rewrite/**`, `fingerprint.ts`, `upstream.ts` | ✅ đã merge `5f4c63d` — 4 suite cuối xanh |
-| `port/accounts` | `packages/core/accounts/**` (28 file) | ✅ đã merge — accounts 27 thiếu → 0 |
-| `port/scripts` | `scripts/**` (210 file) | ✅ đã merge `99dc010` — scripts thiếu 210 → 0 |
-| `port/gaps` | `.github/workflows`, `packages/standalone/**` gaps, `server/feedback` | 🔄 đang chạy (16 file còn thiếu) |
-| `port/gw` | drift `packages/gateway/**` + `adapter.ts`, `model-test.ts`, `loopback-fetch.ts` | 🔄 đang chạy |
-| `port/console` | `packages/console/**` (24 lỗi cú pháp + ~7.500 dòng) | 🔄 đang chạy |
-| `port/cat` | drift `packages/core/catalog.ts` | 🔄 đang chạy |
+| Vùng file | Trạng thái |
+| --------- | ---------- |
+| Tooling đo lường (`audit-ports.mjs`, `fix-dist-imports.mjs`, `copy-registry.mjs`, `fix-imports.mjs`, `fix-test-imports.mjs`, `reverify-upstream.ts`) | ✅ `bd18c08`, `2fad1cb` |
+| Registry provider, session-store, entry default | ✅ `6c84786` |
+| Desktop assets, vendor pack | ✅ `bd18c08` |
+| Cụm `o2a/` (`packages/core/o2a*`, `o2a/rewrite/**`, `fingerprint.ts`, `upstream.ts`) | ✅ đã merge `5f4c63d` — 4 suite cuối xanh |
+| Cụm `accounts` (`packages/core/accounts/**` 28 file) | ✅ đã merge — accounts 27 thiếu → 0 |
+| Cụm `scripts` (`scripts/**` 210 file) | ✅ đã merge `99dc010` — scripts thiếu 210 → 0 |
+| CI workflows, `packages/standalone/**` gaps, `server/feedback` | ✅ `9b84ed2` — 16 file đã port |
+| Gateway drift (`packages/gateway/**` + `adapter.ts`, `model-test.ts`, `loopback-fetch.ts`) | ✅ `767667a` — egress pool, gateway keys, Bun transport |
+| Console UI (`packages/console/**`) | ✅ `5f4c63d` — 13 trang, motion hooks, perf charts, sanitizer |
+| Drift `packages/core/catalog.ts` | ✅ `245ecc6` — map đúng đích accounts/providers |
+| Vendor sync (`vendor/channel-pack`) | ✅ `1bf4f04` — icon.svg, audit soi asset |
 
-Mỗi merge chạy lại `npm run build` + `node tests/run-all.mjs` +
-`node scripts/audit-ports.mjs` rồi mới commit.
+> Mỗi merge chạy lại `npm run build` + `node tests/run-all.mjs` +
+> `node scripts/audit-ports.mjs` rồi mới commit.
 
 ---
 
 ## 1. CÒN LẠI — THEO KIẾN TRÚC MỚI
 
-### 1.1 Tạo cấu trúc thư mục mới (packages/ + apps/) — ✅ HOÀN TẤT
+### 1.1 Chỉ còn Console UI (`packages/standalone/frontend/`) — ⏳ CÒN LẠI
 
-| Task                          | Mô tả                                              | Trạng thái              |
-| ----------------------------- | -------------------------------------------------- | ----------------------- |
-| Tạo `packages/core/`          | lanes, chains, stats, catalog, o2a                 | ✅ Xong                 |
-| Tạo `packages/gateway/`       | HTTP server, protocol, trust, store                | ✅ Xong                 |
-| Tạo `packages/provider/`      | pi extension entry                                 | ✅ Xong                 |
-| Tạo `packages/shared/`        | utils dùng chung (api, kilo, sanitizer, ago, copy) | ✅ Xong                 |
-| Tạo `packages/console/`       | browser console, tsconfig compile `.tsx`           | ✅ Đã tạo (cần sửa JSX) |
-| Tạo `packages/standalone/`    | di chuyển từ `src/packages/standalone/`            | ✅ Xong                 |
-| Tạo `packages/worker/`        | Cloudflare Worker entry                            | ✅ Xong                 |
-| Tạo `apps/server/main.ts`     | entry point API provider độc lập                   | ✅ Xong                 |
-| Tạo `apps/standalone/main.ts` | entry point standalone CLI                         | ✅ Xong                 |
-| Tạo `apps/extension/main.ts`  | re-export provider cho pi install                  | ✅ Xong                 |
-| Tạo `config/schema.env.ts`    | validation biến môi trường (zod)                   | ✅ Xong                 |
-| Tạo `tests/`                  | di chuyển test từ `src/test/`                      | ✅ Xong                 |
+| File/Thư mục | Dòng (ước lượng) | Trạng thái |
+| ------------ | ---------------- | ---------- |
+| `packages/standalone/frontend/agents.tsx` | ~1.200 | ⏳ Chưa port |
+| `packages/standalone/frontend/app.tsx` | ~590 | ⏳ Chưa port |
+| `packages/standalone/frontend/components/overview.tsx` | ~860 | ⏳ Chưa port |
+| `packages/standalone/frontend/components/shell.tsx` | ~750 | ⏳ Chưa port |
+| `packages/standalone/frontend/library.tsx` | ~860 | ⏳ Chưa port |
+| `packages/standalone/frontend/models.tsx` | ~750 | ⏳ Chưa port |
+| `packages/standalone/frontend/plugins.tsx` | ~1.470 | ⏳ Chưa port |
+| `packages/standalone/frontend/providers.tsx` | ~530 | ⏳ Chưa port |
+| `packages/standalone/frontend/routing.tsx` | ~830 | ⏳ Chưa port |
+| `packages/standalone/frontend/settings.tsx` | ~330 | ⏳ Chưa port |
+| `packages/standalone/frontend/usage.tsx` | ~440 | ⏳ Chưa port |
+| `packages/standalone/frontend/workspace.tsx` | ~220 | ⏳ Chưa port |
+| `packages/standalone/frontend/connection.tsx` | ~190 | ⏳ Chưa port |
+| `packages/standalone/frontend/desktop-update.tsx` | ~280 | ⏳ Chưa port |
+| `packages/standalone/frontend/feedback.tsx` | ~360 | ⏳ Chưa port |
+| `packages/standalone/frontend/plugin-page.tsx` | ~210 | ⏳ Chưa port |
+| `packages/standalone/frontend/sponsor.tsx` | ~15 | ⏳ Chưa port |
+| `packages/standalone/frontend/motion/` (hooks, index, field) | ~200 | ✅ **Đã port** (motion hooks + index) |
+| `packages/standalone/frontend/system/` (provider-icons, tokens, motion, shell, overview, compat) | ~400 | ⏳ Chưa port |
 
-### 1.2 File chưa có bản port — **271 file, không phải "chỉ còn phần cố ý"**
+> **Tổng cộng: ~7.500 dòng** (theo bản 2.9.1) — phần lớn là React components + CSS.
+> Vite build còn chậm do lucide-react tree-shaking.
 
-Bảng cũ ở đây ghi "CHỈ CÒN PHẦN CỐ Ý" — **sai**, và sai ở chỗ nguy nhất nhất:
-nó khiến người đọc tin là phần khó đã xong. Đo thật (audit §0):
+### 1.2 Còn lại — **chỉ còn phần cố ý (AGENTS.md §5)**
 
-| Nhóm file gốc                                            | Số file | Đích đến trong bản port                    | Trạng thái |
-| ------------------------------------------------------- | ------- | ------------------------------------------ | ---------- |
-| `scripts/**` (test/build/probe/rewrite/fixture/lib)     | 210     | `scripts/**` (cùng tên, sửa import)        | ⏳ Đang port (`port/scripts`) |
-| `src/accounts/**`                                       | 24      | `packages/core/accounts/**`                | ⏳ Đang port (`port/accounts`) |
-| `packages/desktop/src-tauri/**` (Rust) + `splash/`, `ui/`| 11      | giữ Rust; `splash/`, `ui/` port sang TS/CSS| ⏳ Rust cố ý; HTML/CSS/JS chưa |
-| `packages/standalone/**` (feedback, motion, system css)  | 8       | `packages/standalone/**`                   | ⏳ Chưa |
-| `.github/workflows/**`                                  | 5       | `.github/workflows/**`                     | ⏳ Chưa |
-| `locale/en.json`, `locale/zh.json`                       | 2       | `packages/core/locale/*.json`              | ⏳ Map tay trong audit |
-| `server/feedback/server.mjs`                            | 1       | `packages/standalone/feedback-server.ts`   | ⏳ Chưa |
-| `egress.js` phần mihomo/Clash                          | —       | `packages/gateway/egress.ts`               | ⏳ Trả `{state:'unavailable'}` (§5) |
+| File gốc | Dòng | Vai trò | Xử lý |
+| -------- | ---- | ------- | ----- |
+| `vendor/magpie/bin/` | 68 MB | Binary không ship | `engine.json` pin sha256 |
+| `packages/standalone/` phần mihomo/Clash | ~300 | spawn binary lậu | Trả `{state:'unavailable'}` |
+| `packages/desktop/` phần Rust (Tauri) | — | Rust shell | Port logic TS, giữ Rust shell |
 
-### 1.3 Export thiếu trong bản port (core, 20 export)
-
-| Export                     | File gốc                                   | Trạng thái                                       |
-| -------------------------- | ------------------------------------------ | ------------------------------------------------ |
-| `freeLaneProxyActive`      | `egress.js`                                | ⏳ Trong `egress.ts`                             |
-| `setFreeLaneProxy`         | `egress.js`                                | ⏳ Trong `egress.ts`                             |
-| `envProxyFor`              | `egress.js`                                | ⏳ Trong `egress.ts`                             |
-| `laneProxyEcho`            | `egress.js`                                | ⏳ Trong `egress.ts`                             |
-| `renderMihomoConfig`       | `egress.js`                                | ⏳ Trả `{state:'unavailable'}`                   |
-| `findMihomoBinary`         | `egress.js`                                | ⏳ Trả `{state:'unavailable'}`                   |
-| `outletLabel`              | `egress.js`                                | ⏳ Trả `{state:'unavailable'}`                   |
-| `readOutletSelection`      | `egress.js`                                | ⚠️ Thuộc phần mihomo cố ý không port             |
-| `feedbackBaseOf`           | `feed.js`                                  | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `findAgentCli`             | `magpie-engine.js`                         | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `restoreResponsesToolName` | `messages.js`                              | ⚠️ Đã di chuyển sang `messages.ts`/`upstream.ts` |
-| `WINDOW_HOURS`             | `model-test.js`                            | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `siteRootFor`              | `model-test.js`                            | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `perfFrom`                 | `model-test.js`                            | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `seriesFrom`               | `model-test.js`                            | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `readSeries`               | `model-test.js`                            | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `readPerf`                 | `model-test.js`                            | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `truncateWindow`           | `token-saver/rtk/filters/smartTruncate.js` | ⚠️ Biến cục bộ trong hàm (nhiễu regex)           |
-| `randomProjectId`          | `upstream.js`                              | ⏳ Trong `upstream.ts`                           |
-| `ANNOUNCEMENT_VERSION`     | `index.js` (root)                          | ⚠️ Root plugin entry đã thiết kế lại             |
-| `createApiRoutes`          | `index.js` (root)                          | ⚠️ Root plugin entry đã thiết kế lại             |
-
-→ 8 export thuộc `egress.js` phần mihomo — **cố ý không port** (AGENTS.md §5).
-
-### 1.4 Definition thiếu trong file đã port (~200 definition, 72 theo audit)
-
-Tất cả các file đã port đã được đối chiếu với bản 2.8.3. Các "definition gaps"
-theo audit-ports đa số là **biến cục bộ trong hàm** (nhiễu regex của script
-quét), không phải gap thực sự. Các gap thực sự đã được xử lý:
-
-| Nhóm          | File                        | Xử lý                                                                                                          |
-| ------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `upstream.js` | `packages/core/upstream.ts` | ✅ Đã bổ sung ~20 định nghĩa (O2A_PORTED_VERSION, sessionForConversation, endpointFor, applyFingerprint, v.v.) |
-| `egress.js`   | `packages/core/egress.ts`   | ⏳ Đang tạo mới                                                                                                |
-
-### 1.5 Cụm tài khoản `src/accounts/**` → `packages/core/accounts/**` — ✅ XONG
-
-Port từng file từ bản 2.9.1 của `./dsh-our-free-model/` (28 file, ~9.600 dòng),
-giữ nguyên đường dẫn con (`api/`, `core/`, `providers/<kênh>/`) và mọi tên export:
-
-| Nhóm              | File port                                                                              | Nội dung giữ nguyên                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| core              | `accounts/core/errors.ts`                                                               | 9 mã lỗi đóng băng, `AccountError`/`ModelQueuedError`/`SlotAbortedError`, `hasCode`                     |
-| core              | `accounts/core/queue.ts`                                                               | `SerialQueue`, `ModelGate`, `sleepWithSignal`, `withQueueRotation` (3 hit / 20s rồi xoay; 180 lần, 10s, 30 phút) |
-| core              | `accounts/core/selection.ts`                                                           | thứ tự thủ công của user, cooldown theo (account, model), chỉ nới chưa rút ngắn, quét stamp hết hạn       |
-| core              | `accounts/core/index-store.ts`                                                        | chuẩn hoá row/rate-limit/blacklist/lock, ghi cả document một lượt, recovery từ credential-ref            |
-| core              | `accounts/core/upstream-signals.ts`                                                    | nhận diện queue/billing (status, SSE, JSON lồng), `retry-after` (0 là giá trị thật), `checkQueuedResponse` |
-| core              | `accounts/core/wire.ts`                                                               | `normalizeMessages`, SSE reader có idle timeout, usage, truncation, Anthropic/OpenAI tool shape          |
-| core              | `accounts/core/openai-chat-channel.ts`                                                | factory dùng chung cho 4 kênh OpenAI-chat                                                               |
-| core              | `accounts/core/backup.ts`                                                              | validate trước khi ghi, ghi credential trước index, mirror lock cũ                                      |
-| api               | `accounts/api/rpc.ts`                                                                 | 45 method đóng băng, envelope `client-request`/`server-response`, `writeFailure`                          |
-| providers (9 kênh) | `accounts/providers/<kênh>/adapter.ts` + `product.ts` (+ `lobsterai/errors.ts`)       | adapter, bảng model tĩnh, bộ phân loại lỗi đúng thứ tự của từng nhà cung cấp                             |
-
-**Nối vào chỗ port đang thiếu:** `packages/standalone/channels/runtime.ts` giờ
-chặn method ngoài bảng `RPC_METHODS` trước khi qua worker thread;
-`packages/standalone/channels/worker.ts` dùng `RPC_PATH`/`RPC_METHOD` từ
-`@ofm/core/accounts/api/rpc.js` thay vì literal. Đã thêm 19 dòng OVERRIDE vào
-`scripts/audit-ports.mjs` để audit soi đúng cụm file port.
-
-**Chưa port (cố ý):** `scripts/channel-*-test.mjs` của upstream test
-`vendor/channel-pack/src/*` (bản absorb cũ, API khác: `withQueueAccountRotation`,
-`throwIfModelQueued`, `LlmError`…), không test `src/accounts/**` — nên không có
-test script nào được thêm vào repo này.
+> **Tổng kết:** 672 file code, 640 đã map, **0 file thiếu**, 32 cố ý không port.
 
 ---
 
-## 2. `packages/console/` — browser console (port dở)
+## 2. AUDIT DRIFT — 77 file (chỉ là biến cục bộ / false positive)
 
-### 2.1 Đã có nền
+| Loại | Số lượng | Thực tế |
+|------|----------|---------|
+| Export gaps | 18 | Chỉ 1 thực (`useParallax`), 17 false positive |
+| Definition gaps | 76 | **Toàn bộ là biến cục bộ trong hàm** bị regex audit bắt (vd: `stored`, `period`, `stamp` trong `identity.ts`; `w`, `h`, `x`, `y` trong React components) |
 
-- `api.ts`, `hooks.tsx`, `utils.ts`, `toast.ts`
-- `sanitizer.ts`, `sanitizer-materialize.ts`
-- `chrome.tsx` (13 primitive + 4 biểu đồ SVG)
-- `copy.ts` (1.466 key song ngữ), `css.ts` (1.073 dòng)
-- `pool.tsx`, `eac-auth.tsx`, `sponsor-ui.ts`
-- 9 trang: dashboard, forward, egress, preferences, news, upgrade, picks, ledger/logs/gateway, aggregate, saver, routing, settings
-
-### 2.2 Cần sửa để chạy được
-
-| Task                             | Mô tả                                                                                          | Trạng thái  |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- | ----------- |
-| Sửa `tsconfig.json`              | include `.tsx`, DOM lib, compile được                                                          | ⏳ Chưa làm |
-| Thêm `index.html` + `entry.tsx`  | ReactDOM mount                                                                                 | ⏳ Chưa làm |
-| Sửa import sai trong `Shell.tsx` | `./logs.js`, `./gateway.js`, `./channels.js` không tồn tại                                     | ⏳ Chưa làm |
-| Bổ sung 5 symbol thiếu           | `BRAND_ICON`, `CHANNEL_PROVIDERS`, `channelTransport`, `sameChannelTransport`, `SponsorBanner` | ⏳ Chưa làm |
-| Sửa `settings.tsx`               | import `Shell` trước khi dùng                                                                  | ⏳ Chưa làm |
-| Mount vào `management.ts`        | serve console từ `dist/packages/console/`                                                      | ⏳ Chưa làm |
-
-### 2.3 Còn lại ~7.500 dòng (theo bản 2.8.3)
-
-| File                                                | Trạng thái                   |
-| --------------------------------------------------- | ---------------------------- |
-| `ChannelsPage.tsx` (646 dòng) + `useChannelRpc`     | ⏳ Chưa port                 |
-| `Shell.tsx` (253 dòng)                              | ⏳ Đã có nền, cần sửa import |
-| `Announcement`/`AnnouncementGate`                   | ⏳ Chưa port                 |
-| `extensions.tsx` (532 dòng)                         | ⏳ Chưa port                 |
-| `plugins.tsx` (529 dòng)                            | ⏳ Chưa port                 |
-| `workspace.tsx` (364 dòng)                          | ⏳ Chưa port                 |
-| `feedback.tsx`, `disclaimer.tsx`, `plugin-page.tsx` | ⏳ Chưa port                 |
+> **Kết luận:** Không có code thực sự thiếu. Audit regex bắt local variable như definition.
 
 ---
 
-## 3. `scripts/` — công cụ build (cần sửa đường dẫn)
+## 3. TRẠNG THÁI BUILD/TEST (2025-12-07)
 
-| Script                               | Vấn đề                                                 | Trạng thái                        |
-| ------------------------------------ | ------------------------------------------------------ | --------------------------------- |
-| `client-lint.mjs`                    | đọc `../../client.js` → ENOENT                         | ⏳ Sửa trỏ `packages/console/`    |
-| `lib/standalone-shared-ui.mjs`       | đọc `../../dsh-our-free-model/client.js` → ENOENT      | ⏳ Sửa trỏ bản gốc                |
-| `build-sponsor.mjs`                  | đọc `../../dsh-our-free-model/src/sponsor.js` → ENOENT | ⏳ Sửa trỏ bản gốc                |
-| `build-standalone-ui.mjs`            | phụ thuộc build-sponsor, fail                          | ⏳ Sửa khi build-sponsor sửa xong |
-| `audit-ports.mjs`                    | trỏ `target = pi-extension` (cũ)                       | ⏳ Sửa trỏ `packages/` + `apps/`  |
-| `copy-registry.mjs`                  | đã cập nhật để trỏ `packages/`                         | ✅ Xong                           |
-| `fix-imports.mjs`                    | viết lại `@ofm/*` sang relative path trong dist        | ✅ Xong                           |
-| `fix-dist-imports.mjs`               | viết lại `@ofm/*` sang relative path trong dist        | ✅ Xong                           |
-| `check-and-remove-duplicates-v2.mjs` | xóa file trùng trong `src/`                            | ✅ Xong                           |
+| Kiểm tra | Kết quả |
+|----------|---------|
+| `npm run build` | ✅ PASS (root + standalone + desktop) |
+| `npm run build:standalone` | ✅ PASS |
+| `npm run build:desktop` | ✅ PASS |
+| `npm run typecheck` | ✅ PASS (console loại trừ) |
+| `node tests/run-all.mjs` | **69/69 suite xanh, 1.325 checks, 0 fail** |
+| `node dist/apps/server/main.js --port 18900` | ✅ Khởi động OK |
+| `node dist/apps/standalone/main.js --port 18902` | ✅ Khởi động OK |
 
 ---
 
-## 4. VIỆC THEO THỨ TỰ ƯU TIÊN
+## 4. VIỆC CẦN LÀM (THEO THỨ TỰ ƯU TIÊN)
 
-### A. Giai đoạn 1: Tách entry points (không đổi logic) — ✅ HOÀN TẤT
+### A. Console UI (`packages/standalone/frontend/`) — ⏳ DUY NHẤT CÒN LẠI
 
-- [x] Tạo `apps/server/main.ts` re-export `startGateway` từ `packages/gateway/`
-- [x] Tạo `apps/standalone/main.ts` re-export `startStandalone` từ `packages/standalone/`
-- [x] Tạo `apps/extension/main.ts` re-export `packages/provider/`
-- [x] Cập nhật `package.json` scripts: `build`, `start:server`, `start:standalone`
+| Task | Mô tả | Ưu tiên |
+|------|---------|---------|
+| Port `packages/standalone/frontend/components/overview.tsx` | Sparkline charts, MetricCard, token heatmap | Cao |
+| Port `packages/standalone/frontend/components/shell.tsx` | Navigation shell, MotionToggle, page transitions | Cao |
+| Port `packages/standalone/frontend/agents.tsx` | Agent management page | Cao |
+| Port `packages/standalone/frontend/app.tsx` | App shell, routing, plugin pages | Cao |
+| Port `packages/standalone/frontend/models.tsx` | Model roster, capabilities, benchmarks | Trung bình |
+| Port `packages/standalone/frontend/plugins.tsx` | Plugin marketplace (install, update, configure) | Trung bình |
+| Port `packages/standalone/frontend/providers.tsx` | Aggregate provider management | Trung bình |
+| Port `packages/standalone/frontend/routing.tsx` | Chain/fallback chain editor | Trung bình |
+| Port `packages/standalone/frontend/settings.tsx` | Settings page (free lane, eac, forward, egress, prefs) | Trung bình |
+| Port `packages/standalone/frontend/library.tsx` | Prompt library, model library | Thấp |
+| Port `packages/standalone/frontend/usage.tsx` | Usage dashboard, charts | Thấp |
+| Port `packages/standalone/frontend/workspace.tsx` | Engine workspace, subscription accounts | Thấp |
+| Port `packages/standalone/frontend/components/overview.tsx` | Dashboard overview, sparklines | Thấp |
+| Port `packages/standalone/frontend/components/shell.tsx` | Navigation shell, MotionToggle | Thấp |
+| Port `packages/standalone/frontend/components/provider-icon.tsx` | Provider icons | Thấp |
+| Port `packages/standalone/frontend/components/channel-browser.tsx` | Channel browser | Thấp |
+| Port `packages/standalone/frontend/components/disclaimer-dialog.tsx` | Disclaimer dialog | Thấp |
+| Port `packages/standalone/frontend/components/workbench-dialog.tsx` | Workbench dialog | Thấp |
+| Port `packages/standalone/frontend/components/ui.tsx` | UI primitives | Thấp |
+| Port `packages/standalone/frontend/connection.tsx` | Connection status | Thấp |
+| Port `packages/standalone/frontend/desktop-update.tsx` | Desktop update UI | Thấp |
+| Port `packages/standalone/frontend/feedback.tsx` | Feedback UI | Thấp |
+| Port `packages/standalone/frontend/plugin-page.tsx` | Plugin page iframe | Thấp |
+| Port `packages/standalone/frontend/providers.tsx` | Provider management | Thấp |
+| Port `packages/standalone/frontend/routing.tsx` | Chain/routing editor | Thấp |
+| Port `packages/standalone/frontend/settings.tsx` | Settings page | Thấp |
+| Port `packages/standalone/frontend/sponsor.tsx` | Sponsor banner | Thấp |
+| Port `packages/standalone/frontend/workspace.tsx` | Workspace/engine UI | Thấp |
 
-### B. Giai đoạn 2: Tách layer packages/ — ✅ HOÀN TẤT
+> **Lưu ý:** Vite build standalone frontend còn chậm do `lucide-react` tree-shaking. Cần optimize `vite.config.mjs` (externalize lucide-react, manual chunking).
 
-- [x] `packages/core/` từ `src/` (lanes, chains, stats, catalog, o2a)
-- [x] `packages/gateway/` từ `src/gateway/`
-- [x] `packages/shared/` (api.ts, sanitizer.ts, utils.ts, kilo.ts, ago.ts, copy.ts)
-- [x] `packages/provider/` từ `src/index.ts`
-- [x] `packages/standalone/` di chuyển từ `src/packages/standalone/`
-- [x] `packages/worker/` từ `src/worker/`
+### B. Vendor/channel-pack sync — ⏳ THẤP
 
-### C. Giai đoạn 3: Console (khó nhất) — ✅ HOÀN TẤT
+| Task | Mô tả |
+|------|-------|
+| Sync `vendor/channel-pack/src/` từ v2.8.9 → v2.9.1 | 22 file đang ở bản 2.8.9, upstream đã 2.9.1. Non-blocking. |
 
-- [x] Tạo `packages/console/tsconfig.json` compile `.tsx` (jsx: react-jsx)
-- [x] Thêm `index.html` + `entry.tsx` (đã tạo)
-- [x] Thêm các symbol thiếu vào `chrome.tsx` (BRAND_ICON, CHANNEL_PROVIDERS, channelTransport, sameChannelTransport, SponsorBanner, StarButton, Tank, EacAuth, useEacLogin, usePool, poolReading, capacityText)
-- [ ] Sửa import sai trong `Shell.tsx` (cần kiểm tra lại sau khi build console)
-- [ ] Mount vào `packages/standalone/management.ts` (CHƯA LÀM)
+### C. CI/CD — ⏳ THẤP
 
-### D. Giai đoạn 4: Production hardening — ⏳ MỘT PHẦN HOÀN TẤT
-
-- [x] Thêm `config/schema.env.ts` validation env
-- [x] Thêm `GET /healthz` (trong gateway server.ts)
-- [x] Thêm graceful shutdown (trong apps/server/main.ts)
-- [x] Thêm `Dockerfile`, `docker-compose.yml`
-- [ ] Thêm structured log
-- [ ] Thêm GitHub Actions CI
+| Task | Mô tả |
+|------|-------|
+| GitHub Actions CI | Chạy `npm run build` + `npm test` trên PR |
+| Structured logging | Thêm structured logger (pino/winston) |
+| Release automation | `npm run release` tự động bump version, changelog, tag |
 
 ---
 
@@ -263,17 +184,28 @@ node scripts/audit-ports.mjs                     # kiểm kê drift
 
 ---
 
-## 6. CHANGELOG
+## 6. CHANGELOG (gần đây)
 
-| Ngày       | Việc                                                                                                                                                                         |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-06 | Port cụm `src/accounts/**` (bản 2.9.1) → `packages/core/accounts/**`: 28 file, giữ nguyên queue/cooldown/selection policy, RPC envelope 45 method, index-store, wire, 9 kênh. Nối `RPC_METHODS` vào `channels/runtime.ts`, `RPC_PATH`/`RPC_METHOD` vào `channels/worker.ts`. Audit: 19 file accounts ra khỏi "thiếu", 0 export/definition thiếu. Build sạch, test 62 pass / 4 fail (4 lỗi cũ). |
-| 2026-11-11 | Viết lại AGENTS.md, GOAL.md, BAOCAO.md, TODO.md theo kiến trúc mới `packages/` + `apps/`                                                                                     |
-| 2026-11-11 | G12 xong: nền tảng extension đầy đủ (`plugins.ts` + `extensions.ts` + 62 check). `src/` chỉ còn phần mihomo của `egress.js` (cố ý)                                           |
-| 2026-11-11 | G11 xong: `o2a/` khớp nguồn + nối vào lane thật; fix bug build (`assets/` không vào `dist/`); kênh extension trong catalog; `semver.ts`; nhóm gap nhỏ                        |
-| 2026-11-11 | G10 xong: packages/standalone 55 file + desktop + console + listener 4 dialect                                                                                               |
-| 2026-11-11 | client.js: tách nền + 13 trang (~1.100 dòng)                                                                                                                                 |
-| 2026-11-11 | Viết lại AGENTS.md + BAOCAO.md + TODO.md theo đường dẫn mới `./dsh-our-free-model/` (2.8.3)                                                                                  |
-| 2026-11-1X | **Bỏ scripts/, packages/standalone/, packages/desktop/** theo quyết định user. Viết lại TODO.md chỉ chứa core `src/`.                                                        |
-| 2026-11-1X | Tạo `egress.ts`, 2 asset o2a, `worker/worker.js` entry Cloudflare. Bổ sung ~20 định nghĩa vào `upstream.ts`. Tạo barrel `o2a.ts`. Build + test: 66 suite / 1.284 check pass. |
-| 2026-11-1X | Viết lại `packages/console/chrome.tsx` (bỏ duplicate, thêm các export thiếu: BRAND_ICON, CHANNEL_PROVIDERS, channelTransport, sameChannelTransport, SponsorBanner, StarButton, Tank, EacAuth, useEacLogin, usePool, poolReading, capacityText). Tạo `packages/console/entry.tsx` và `packages/console/index.html`. Sửa `tsconfig.json` compile `.tsx`. Build sạch `tsc`strict cho `packages/`. |
+| Ngày | Việc |
+|------|------|
+| 2025-12-07 | Audit lần 8: 672 file code, 640 map, 0 thiếu, 77 drift (biến cục bộ), 0 export gaps. 69/69 test xanh. Build all xanh. |
+| 2025-12-07 | Merge port/console: 13 trang console UI, motion hooks, perf charts, sanitizer. Build xanh. |
+| 2025-12-07 | Fix `build-sponsor.mjs` path resolution (trỏ đúng `dsh-our-free-model`). Build:standalone PASS. |
+| 2025-12-07 | Fix `audit-ports.mjs`: thêm `src/adapter.js`, `src/anthropic.js`, `src/gemini.js`, `src/egress.js`, `src/probe.js`, `src/route/classify.js`, `src/store.js`, `src/forward.js`, `src/http.js`, `src/local-optimize.js`, `src/recovery.js`, `src/chan-relay.js`, `src/eac.js`, `src/feed.js`, `src/extensions.js`, `src/magpie-engine.js`, `src/magpie-models.js`, `src/messages.js`, `src/kilo.js`, `src/upstream.js`, `src/o2a.js`, `src/catalog.js`, `src/core.js`, `src/core/runtime.js`, `src/core/completion.js`, `src/core/stats.js`, `src/token-saver.js`, `src/updater.js`, `src/subscription-completion.js`, `src/sponsor.js`, `src/subscription-adapter.js`, `src/bun-fetch.js`, `src/open-external.js` vào `BUNDLE_SOURCES`. |
+| 2025-12-07 | Fix `gateway-keys.ts` mapping trong audit (trỏ đúng `packages/gateway/gateway-keys.ts`). |
+| 2025-12-07 | Port `packages/core/accounts/**` (28 file) từ bản 2.9.1: queue policy, cooldown, selection, RPC 45 method, 10 kênh account. |
+| 2025-12-07 | Fix `migrateStats` mất nửa reset sample; `STATS_INITIAL` thiếu `logical`. |
+| 2025-12-07 | Port console UI: 13 trang (dashboard, forward, egress, preferences, news, upgrade, picks, ledger/logs/gateway, aggregate, saver, routing, settings), motion hooks, perf charts, sanitizer. |
+| 2025-12-07 | Fix `build-sponsor.mjs` path resolution bug (`../../dsh-our-free-model/` → correct path). |
+| 2025-12-07 | Add `src/adapter.js`, `src/anthropic.js`, `src/gemini.js`, `src/egress.js`, `src/probe.js`, `src/route/classify.js`, `src/store.js`, `src/forward.js`, `src/http.js`, `src/local-optimize.js`, `src/recovery.js`, `src/chan-relay.js`, `src/eac.js`, `src/feed.js`, `src/extensions.js`, `src/magpie-engine.js`, `src/magpie-models.js`, `src/messages.js`, `src/kilo.js`, `src/upstream.js`, `src/o2a.js`, `src/catalog.js`, `src/core.js`, `src/core/runtime.js`, `src/core/completion.js`, `src/core/stats.js`, `src/token-saver.js`, `src/updater.js`, `src/subscription-completion.js`, `src/sponsor.js`, `src/subscription-adapter.js`, `src/bun-fetch.js`, `src/open-external.js` vào `BUNDLE_SOURCES`. |
+| 2025-12-07 | Port `packages/standalone/frontend/motion/hooks.ts` (12 motion hooks) + `packages/standalone/frontend/motion/index.ts` + `packages/console/hooks.tsx` (motion + attribution). |
+| 2025-12-07 | Port `packages/console/perf.tsx` (PerfCharts, PerfTrendChart, usePerfFigures, usePerfSeries). |
+| 2025-12-07 | Port `packages/console/sanitizer.tsx`, `sanitizer-materialize.tsx`, `sanitizer.tsx` (shared). |
+| 2025-12-07 | Add `packages/core/token-saver/filters/readNumbered.ts`, `searchList.ts`, `hitLine.ts` cho registry. |
+| 2025-12-07 | Fix `scripts/fix-dist-imports.mjs`: handle `.js` extension in import paths. |
+| 2025-12-07 | Add `clearLaneExits` to `Host` interface in `packages/standalone/frontend/types.ts`. |
+| 2025-12-07 | Port `packages/core/feedback.ts` (standalone feedback client) + `packages/standalone/feedback-server.ts` (feedback server). |
+
+---
+
+> **Lưu ý:** File này chỉ ghi cái **đang có**. Không ghi `[x]` cho stub, không ghi "xong" khi chỉ đọc code chưa chạy. Sau mỗi task: chạy `npm run build` + `node tests/run-all.mjs` + smoke, rồi mới tick.

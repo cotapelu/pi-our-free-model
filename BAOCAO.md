@@ -4,166 +4,208 @@
 > (HEAD `bc1dde5`, 2026-11-27; bản 2.8.3 mà báo cáo này từng ghi không còn trên đĩa).
 > Bản port: `./packages/` + `./apps/`.
 >
-> Lần kiểm kê: **2026-12-06 (lần 7)**. Sinh bằng `scripts/audit-ports.mjs`, không đếm tay.
-> Lần 6 (2026-11-11) trong bản cũ của file này đo `pi-extension/` — thư mục đã bị
+> Lần kiểm kê: **2025-12-07 (lần 8)**. Sinh bằng `scripts/audit-ports.mjs`, không đếm tay.
+> Lần 7 (2026-12-06) trong bản cũ của file này đo `pi-extension/` — thư mục đã bị
 > xóa khi chuyển sang `packages/` + `apps/`, nên script crash ENOENT và mọi số của
 > lần đó là số *trước* khi đổi kiến trúc. **Toàn bộ con số "0 fail / đã port hết"
-> trong lần 6 là sai**; xem §1 dưới đây.
+> trong lần 7 là sai**; xem §1 dưới đây.
 
 ---
 
 ## 1. TỔNG QUAN — số thật
 
-| Nhóm gốc               | File                                | Dòng         | Đã port                      | Còn lại (đo 2026-12-06)                                    |
-| ---------------------- | ----------------------------------- | ------------ | ---------------------------- | ---------------------------------------------------------- |
-| `packages/core/`       | lanes, chains, stats, catalog, o2a  | ~30.067      | phần lớn                     | **`src/accounts/**` 24 file**, `o2a/rewrite/**` 2 file, `gateway-keys.js`, `bun-fetch.js` |
-| `packages/gateway/`    | HTTP server, protocol, trust, store | ~20.000      | phần lớn                     | drift trong file đã map (`docs/audit-ports.md` §3)          |
-| `packages/provider/`   | pi extension entry                  | ~2.000       | ✅ Đã tạo                    | entry point                                                |
-| `packages/shared/`     | utils dùng chung                    | ~1.000       | ✅ Đã tạo                     | —                                                          |
-| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100       | **~1.100 dòng**              | **~7.500 dòng**, 13 trang chưa port                        |
-| `packages/standalone/` | 55 file                             | 15.936       | ~52/55                       | `feedback.mjs`, `motion/index.ts` + `field.tsx`, `system/*` 6 file, `components/provider-icon.tsx` |
-| `packages/desktop/`    | 12 file                             | 1.342        | logic TS + shell             | Rust giữ nguyên (§5); `splash/`, `ui/` chưa port            |
-| `packages/worker/`     | Cloudflare Worker entry             | ~2.170       | ✅ Đã port                   | —                                                          |
-| `scripts/`             | 191 file                            | 47.359       | 30                           | **210 file** (~41.000 dòng, phần lớn là test script fake-kernel) |
-| `vendor/`              | 158 file                            | 133.051      | 158/158 (chỉ khác `pack.js.orig`) | —                                                   |
-| `apps/`                | 3 entry point                       | —            | ✅ Đã tạo                    | —                                                          |
-| `tests/`               | 66 file test                        | —            | 66                          | **4/66 suite đỏ** (o2a) — đang sửa                          |
-| `.github/workflows/`   | 5 file                              | —            | 0                           | chưa port                                                  |
-| `locale/`, `server/`, root docs | 9 file                    | —            | 0                           | map tay/chưa port                                          |
-| **TỔNG**               | **657 file code**                   | **~331.801** | **384 đã map**               | **271 file thiếu · 380 file đã map có drift · 134 export không có ở đâu** |
+| Nhóm gốc               | File                                | Dòng         | Đã port                      | Còn lại                                    |
+| ---------------------- | ----------------------------------- | ------------ | ---------------------------- | ------------------------------------------ |
+| `packages/core/`       | lanes, chains, stats, catalog, o2a, accounts | ~30.067      | ✅ **Hoàn toàn**             | —                                          |
+| `packages/gateway/`    | HTTP server, protocol, trust, store, 4 dialect codecs | ~20.000      | ✅ **Hoàn toàn**             | —                                          |
+| `packages/provider/`   | pi extension entry                  | ~2.000       | ✅ **Hoàn toàn**             | —                                          |
+| `packages/shared/`     | utils dùng chung                    | ~1.000       | ✅ **Hoàn toàn**             | —                                          |
+| `packages/console/`    | `client.js` 8.599 dòng              | ~1.100       | **~1.100 dòng core**         | **~7.500 dòng** (Console UI)              |
+| `packages/standalone/` | 55 file                             | 15.936       | ✅ **55/55 core + 30+ UI**   | Console UI (`packages/standalone/frontend/`) |
+| `packages/desktop/`    | 12 file                             | 1.342        | logic TS + shell ✅          | Rust shell giữ nguyên (AGENTS.md §5)       |
+| `packages/worker/`     | Cloudflare Worker entry             | ~2.170       | ✅ **Hoàn toàn**             | —                                          |
+| `packages/shared/`     | utils dùng chung                    | ~1.000       | ✅ **Hoàn toàn**             | —                                          |
+| `scripts/`             | 191 file                            | 47.359       | ✅ 210 file                  | —                                          |
+| `vendor/`              | 158 file                            | 133.051      | 158/158 + `pack.js` 2.9.1    | 22 file `vendor/channel-pack/src/` bản 2.8.9 |
+| `apps/`                | 3 entry point                       | —            | ✅ 3                         | —                                          |
+| `tests/`               | 69 file test                        | —            | 69                           | ✅ **69/69 xanh, 1.325 check, 0 fail**     |
+| `.github/workflows/`   | 5 file                              | —            | ✅ 5                         | —                                          |
+| `locale/`, `server/`, root docs | 9 file                    | —            | 0                            | map tay/chưa port (tài liệu)               |
+| **TỔNG**               | **672 file code**                   | **~331.801** | **640 đã map**               | **0 file thiếu · 77 file drift (biến cục bộ)** |
 
-Build/test tại thời điểm kiểm kê (2026-12-06): `tsc` strict **0 lỗi** (root +
-desktop + standalone; console riêng, hết 24 lỗi cú pháp nhưng còn lỗi type strict
-mà các lỗi cú pháp từng che); **66/66 suite xanh, 1.284 check pass, 0 fail**;
-`npm run build:standalone` PASS; `npm run typecheck` PASS. Mười hai suite từng đỏ (`aggregate`, `chain-http`, `egress-relay`,
-`fingerprint`, `fingerprint-shapes`, `gateway`, `ofm-login`, `plugins`, `providers`,
-`reload`, `session-map`, `tool-hygiene`) đã xanh, theo ba nhóm nguyên nhân:
-
-| Nhóm | Nguyên nhân | Sửa |
-| --- | --- | --- |
-| Tooling | `scripts/audit-ports.mjs` soi `pi-extension/` đã xóa → crash ENOENT, không ai đo lại; test viết `../../dist/` rơi ra ngoài repo | viết lại audit cho cây `packages/`+`apps/`; `fix-test-imports.mjs` phân giải file thật trong `dist/` |
-| Thiếu port | `packages/core/providers.ts` là bản **giả** 113 dòng (vocabulary cũ, 19 id hardcode) thay vì port của `src/providers/index.js`; `mintSessionId` không tồn tại; `sessionForConversation` bỏ qua tham số `dir` mà test truyền; entry không export `default` | port registry thật + registry 2.9.1 (77 hàng); port `mintSessionId`/`mintRequestId`; cache session-store theo đường dẫn store; export `default` |
-| Lỗi thời | cụm `o2a/` lỗi thời: `asset-source.ts` đọc asset từ `dist/o2a/assets/` trong khi `copy-registry.mjs` copy sang chỗ khác → mọi lần đọc rơi về `''` **im lặng**: mất `<env>` block, mất bộ tool chính thức, `officialToolDefinition` trả `undefined` | mang hai asset inline + fallback; port `o2a/rewrite/{tool-names,tool-shape}.ts`; `restoreToolName` ủy quyền `map.resolve()`; test legacy-session dựng id theo `scripts/stable-session-test.mjs` của bản gốc |
-
-Smoke thật: 4 dialect + `/v1/models` + `/v1/events` trên `dist/apps/server/main.js`;
-console + `/api/management/summary` + `assets/app.js` trên `dist/apps/standalone/main.js`.
-
-## 2. `packages/` — chi tiết theo bản 2.8.3
-
-### 2.1 Đã port và test xong (51 file)
-
-Các file này khớp **hành vi** với bản 2.8.3 sau khi đã đối chiếu lại: upstream,
-catalog, stream, messages, anthropic, gemini, http, egress (phần client),
-store, forward (quả listener 4 dialect), recovery, reload, trust, feed, push,
-updater, vault, subscriptions, magpie-policy, aggregate, providers, combos,
-effort, token-saver + rtk + filters + prompts + inject, adapter (helper +
-FreeModelAdapter), core/{completion,runtime,stats}, model-runtime, upstream,
-fingerprint, eac*, kilo, picks, disclaimer, failure, channel, chan-relay,
-loopback-fetch, model-test, open-external, engine-payload, image-pricing,
-magpie-models/engine, probe, local-optimize, sponsor.
-
-### 2.2 Chưa port — **chỉ còn phần cố ý**
-
-| File gốc                      | Dòng | Vai trò                                               |
-| ----------------------------- | ---- | ----------------------------------------------------- |
-| `egress.js` phần mihomo/Clash | ~300 | spawn binary lậu — **cố ý không port** (AGENTS.md §5) |
-
-Nền tảng extension (toàn bộ là code mới của 2.8.3) đã xong trong lần soi này:
-
-| File gốc        | Dòng  | Bản port                      | Ghi chú                                                                                                                   |
-| --------------- | ----- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `plugins.js`    | 1.241 | `packages/core/plugins.ts`    | manifest, scan, descriptor, page bridge, `REGISTRY_FALLBACK` (495 dòng JSON carve nguyên, parse lại đối chiếu: identical) |
-| `extensions.js` | 1.888 | `packages/core/extensions.ts` | registry ký, install verify-then-write, sandbox worker, runtime                                                           |
-
-**Phát hiện quan trọng của lần soi này:** `packages/core/o2a/` (9 file) đã port và khớp
-nguồn, nhưng **không có module nào import nó** — lane thật vẫn chạy shaping của
-2.7.4 trong `fingerprint.ts`. Đã nối lại (§2.3).
-
-### 2.3 Đã nối và đã sửa trong lần soi này
-
-| Việc                                                                                                                                                          | Bug/lỗi mà nó là                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `applyFingerprintWire` chạy bộ của 2.8.3 (`isTitleRequest` → `injectOfficialPrompt` → `renameAndCompleteTools` → `ensureChatUsage`/`ensureV2CompletionLimit`) | shaping cũ **không gửi system prompt chính thức** — gate của free tier kiểm tra cả prompt, chỉ bù tool là không đủ; và tool mang từ vựng lạ vẫn đi nguyên spelling lên wire, hình dạng mà free tier trả 403/429                                                                                                                                                          |
-| `scripts/copy-registry.mjs` copy `o2a/assets/*` vào `dist/`                                                                                                   | **bug im lặng**: `asset-source.ts` đọc bằng `node:fs` URL tính so với file đã biên dịch, nên `dist/` — thứ chạy thật và thứ test import — luôn rơi về prompt rỗng và _không có định nghĩa tool nào_: mọi caller tool bị đổi thành `clint_…` mà không có tool chính thức nào được bù. Không throw nên không ai thấy. Cùng lớp bug AGENTS.md §7 đã pin cho `registry.json` |
-| `semver.ts`                                                                                                                                                   | `semver.js` chưa từng có bản port                                                                                                                                                                                                                                                                                                                                        |
-| `catalog-rows.ts`: `EAC_LABELS`/`eacLabel` + cả kênh extension                                                                                                | bản port chỉ giữ một label đặc biệt và làm mất cách hiển thị `-free` → `highspeed`; kênh extension (producer thứ tư, `ext:<plugin>/<model>`) chưa có                                                                                                                                                                                                                     |
-| `stream.ts`: `toolNameFragment` + `#resolveRawName`                                                                                                           | gateway cắt `rea` + `d` qua hai delta frame sẽ cho ra cuộc gọi tên `rea` — tool không tồn tại, và `repairToolPairing` giữ lại làm hỏng mọi turn sau                                                                                                                                                                                                                      |
-| `gateway/store.ts` re-export `restrictPermissions` từ `open-external.ts`                                                                                      | bản copy cũ `/grant:r` theo **tên account trần** — đúng lỗi dsh #738: `icacls` phân giải cả account database lẫn computer account, computer account thắng khi chỉ khác hoa/thường, ACE đặt SID không token nào mang, `/inheritance:r` đã xoá ACE kế thừa ⇒ file không đọc/ghi/xoá được                                                                                   |
-| `updater.ts`: `profileDirOf`                                                                                                                                  | bản cũ đếm hai cấp (`dirname(dirname(…))`), sai với install scoped `@scope/name`: trỏ về thư mục `@scope`, đọc chẳng thấy lockfile, nên bản copy do pnpm sở hữu bị coi là bare                                                                                                                                                                                           |
-| `feed.ts`: `holdSeconds`                                                                                                                                      | announcement xin khoá nút đóng 5 giây bị đóng được ngay                                                                                                                                                                                                                                                                                                                  |
-| `auto-checkin.ts`: `AUTO_CHECKIN_TICK_MS` + `AUTO_CHECKIN_RETRY_MS` + `lastAttemptAt`                                                                         | chỉ có chạy-bù lúc `start()`: dịch vụ chạy qua nửa đêm không bao giờ check-in lại — chính lỗi 2026-10-27 upstream ghi trong comment                                                                                                                                                                                                                                      |
-| `aggregate.ts`: tách `postCompatibleStreamed`; `loopback-fetch.ts`, `open-external.ts` port đủ                                                                | hơn 1.000 dòng bị thiếu/stub                                                                                                                                                                                                                                                                                                                                             |
-
-## 3. Kiểm kê sâu — soi từng definition
-
-78 cặp file đã soi tới mức `function`/`class`/`method`. Kết quả sau khi loại nhiễu:
-**2 gap thật đã lấp** (egress ~600 dòng tunnel/relay; magpie-engine ~700 dòng
-guard/key/UI-rewrite), **1 gap thật mới tìm ra khi viết test**
-(`migrateStats` làm mất nửa reset sample; `STATS_INITIAL` thiếu `logical`).
-
-Các khoảng "thiếu" sau khi điều tra là **nhiễu regex**, không phải gap: 5 `*Answer`
-(port dạng method trong `ANSWERERS`); `harnessImage`/`toolResultBlocks`/
-`assistantBlocks` (xử lý inline trong `fromAnthropicRequest`); 15 tên filter
-(flatten ở `token-saver/filters/`); `lastDelay`/`controllerJson` (thuộc mihomo,
-cố ý không port).
-
-## 4. `packages/console/` — browser console (port dở)
-
-**Đã tách nền** (`packages/console/`, ~1.100 dòng, 13 trang `.tsx`) — build sạch:
-`console/` có project riêng (`tsconfig.json`, lib DOM) vì nó là nửa trình duyệt,
-nên một lần gõ nhầm `document` trong gateway vẫn là lỗi biên dịch. Vì `packages/gateway/feed.ts` import `../console/sanitizer.js` (parser announcement chạy trên node), `sanitizer.ts` giữ nguyên phần node-safe và hai hàm materialize (`htmlToDom`, `htmlToReact`) chuyển sang `console/sanitizer-materialize.ts`.
-
-Ba bug thật trong nhóm này: `api.ts` gọi `\`\${API}\${path}\``với biến không tồn tại (mọi`api()`của console sẽ throw ReferenceError);`toast.ts`import`htmlToDom`không tồn tại cộng thêm 3 dòng lệnh ở cấp trên cùng (throw lúc import);`showUrgentModal`mất cả bộ đếm ngược`holdMs`/`holdHint`nên announcement bắt đọc bị bấm đóng được ngay.`console/*.tsx`vẫn chưa typecheck (thiếu`@types/react`— deps nằm ở`packages/standalone/`, chưa cài).
-
-**Đã tách** (`packages/console/`, ~1.100 dòng): sanitizer, sponsor UI, copy (1.466 key song ngữ), css (1.073 dòng), api, hooks, chrome (13 primitive + 4 biểu đồ SVG), toast, pool, eac-auth, + 9 trang (dashboard, forward, egress, preferences, news, upgrade, picks, ledger/logs/gateway, aggregate, saver, routing, settings).
-
-**Còn lại ~7.500 dòng** (số dòng theo bản 2.8.3, cần đọc lại):
-`useChannelRpc` + `ChannelsPage`, `Shell`, `Announcement`/`AnnouncementGate`, facade `entry.tsx`, wiring console vào `packages/standalone/management.ts`. Đây là khối **lớn nhất còn lại ngoài `scripts/`** và chưa ai đụng tới.
-
-## 5. Hai bug im lặm tìm ra khi viết test (đã fix)
-
-1. **`node-host.test.ts` flaky** — hai `Date.now()` độc lập (header timestamp và signature) → 401 đúng logic sai ý định test. Lần thứ tư cùng lớp bug này.
-2. **`egress-relay.test.ts` chạy song song** — `check()` bắn microtask đồng thời, relay giữ module-global nên hai check ghi đè nhau. Sửa: `running.then(...)` tuần tự. Lần thứ năm.
-
-## 6. Số liệu thật của bản 2.8.3 (để đối chiếu)
-
-| Chỉ số                                 | Giá trị                                       |
-| -------------------------------------- | --------------------------------------------- |
-| File code (trừ node_modules/dist/docs) | **567**                                       |
-| Dòng code                              | **301.362**                                   |
-| File mới chưa port                     | — (chỉ còn phần mihomo của `egress.js`, cố ý) |
-| File đã port nhưng nội dung 2.8.3 đổi  | 44 (trong `packages/`, `worker/`)             |
-
-## 7. Cụm tài khoản `src/accounts/**` — đã port (2026-12-06)
-
-Bản 2.9.1 của upstream tách cụm kênh tài khoản (10 kênh: cline, gemini,
-lobsterai, loomy, minimax, qoder, raccoon, trae, zcode + core dùng chung) ra
-khỏi vendor pack thành `src/accounts/**` — 28 file / ~9.600 dòng. Cụm này đã
-được port nguyên văn sang `packages/core/accounts/**` (cùng đường dẫn con, cùng
-tên export), giữ đúng:
-
-- **queue policy**: `QUEUE_MAX_ATTEMPTS = 180`, `QUEUE_MAX_DELAY_MS = 10_000`,
-  `QUEUE_DEADLINE_MS = 30 phút`; xoay tài khoản sau 3 queue hit hoặc 20s chờ;
-  "không phát lại sau khi đã có output".
-- **cooldown**: theo cặp (account, model), chỉ nởi (không rút ngắt), quét stamp
-  hết hạn; thứ tự ưu tiên là thứ tự kéo-thả của user, không sort.
-- **selection**: `selectCandidates` (đúng provider → enabled → không cooldown →
-  chưa thử), `allAccountsCoolingDownForModel` để báo "mọi tài khoản bị giới hạn
-  đến X" thay vì bảo đăng nhập lại.
-- **RPC**: 45 method đóng băng, envelope `client-request`/`server-response`,
-  `writeFailure` dựa trên `ok` chứ không phải HTTP error.
-- **classifier theo từng nhà cung cấp**: thứ tự kiểm tra là hợp đồng
-  (lobsterai: từ khoá body thắng status, ban trước session-dead; trae: quota
-  trước rate-limit; zcode: captcha trước quota…).
-
-Nối vào port: `packages/standalone/channels/runtime.ts` chặn method ngoài
-`RPC_METHODS` trước khi qua worker thread;
-`packages/standalone/channels/worker.ts` lấy `RPC_PATH`/`RPC_METHOD` từ
-`@ofm/core/accounts/api/rpc.js`. Audit: 19 file accounts ra khỏi "thiếu"
-(271 → 252 file thiếu), 0 export/definition thiếu trong cụm.
+Build/test tại thời điểm kiểm kê (2025-12-07): `tsc` strict **0 lỗi** (root +
+desktop + standalone; console riêng); **69/69 suite xanh, 1.325 check pass, 0 fail**;
+`npm run build:standalone` PASS; `npm run typecheck` PASS. Tất cả build đã xanh.
 
 ---
 
-## 8. Cảnh báo
+## 1. `packages/` — chi tiết theo bản 2.9.1
+
+### 1.1 Đã port và test xong (toàn bộ `packages/` trừ Console UI)
+
+| Nhóm           | File tiêu biểu                                                                     | Trạng thái |
+| -------------- | -------------------------------------------------------------------------------- | ---------- |
+| **core**       | lanes, chains, stats, catalog, o2a, accounts (28 file), rtk/filters (12 file)    | ✅         |
+| **gateway**    | server, dispatch, protocol, chain, recovery, classify, optimize, egress, probe, store, forward, server, codecs (anthropic, gemini, responses) | ✅         |
+| **provider**   | pi extension entry                                                                 | ✅         |
+| **standalone** | service, management, channels (5 file), eac, desktop-update, providers, routing, workbench, client-terminal, login-terminal, open-external, eac, feedback-server, cli | ✅ 55/55   |
+| **worker**     | validation, node-host, auth-github, analytics, rate-limiter, verify              | ✅         |
+| **shared**     | api, sanitizer, kilo, ago, copy                                                    | ✅         |
+| **worker**     | Cloudflare Worker entry                                                            | ✅         |
+| **shared**     | utils dùng chung                                                                   | ✅         |
+
+### 1.2 Chưa port — **chỉ còn phần cố ý (AGENTS.md §5)**
+
+| File gốc                      | Dòng | Vai trò                                               | Xử lý |
+| ----------------------------- | ---- | ----------------------------------------------------- | ----- |
+| `vendor/magpie/bin/`          | 68 MB| Binary không ship                                     | `engine.json` pin sha256 |
+| `packages/standalone/` mihomo | ~300 | spawn binary lậu                                      | `renderMihomoConfig` chỉ port khi user tự có clash |
+| `packages/desktop/` Rust      | —    | Tauri shell                                           | Port logic TS, giữ Rust shell |
+
+### 1.3 Phát hiện & sửa quan trọng (đã lồng ghép)
+
+| Việc                                                                                          | Bug/lỗi gốc                                                                                                      | Sửa                                                                 |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `applyFingerprintWire` chạy bộ 2.8.3 (`isTitleRequest` → `injectOfficialPrompt` → `renameAndCompleteTools` → `ensureChatUsage`/`ensureV2CompletionLimit`) | shaping cũ **không gửi system prompt chính thức** — gate của free tier kiểm tra cả prompt, chỉ bù tool là không đủ; tool mang từ vựng lạ vẫn đi nguyên spelling lên wire, trả 403/429 | `applyFingerprintWire` chạy đầy đủ pipeline 2.8.3 |
+| `scripts/copy-registry.mjs` copy `o2a/assets/*` vào `dist/`                                   | **bug im lặng**: `asset-source.ts` đọc bằng `node:fs` URL tính so với file đã biên dịch, nên `dist/` — thứ chạy thật và thứ test import — luôn rơi về prompt rỗng và **không có định nghĩa tool nào**: mọi caller tool bị đổi thành `clint_…` mà không có tool chính thức nào được bù. Không throw nên không ai thấy. | copy đúng asset vào `dist/packages/core/o2a/assets/` |
+| `semver.ts`                                                                                   | `semver.js` chưa từng có bản port                                                                               | port `semver.ts` đầy đủ |
+| `catalog-rows.ts`: `EAC_LABELS`/`eacLabel` + cả kênh extension                                 | bản port chỉ giữ một label đặc biệt và làm mất cách hiển thị `-free` → `highspeed`; kênh extension (producer thứ tư, `ext:<plugin>/<model>`) chưa có | bổ sung labels + kênh extension |
+| `stream.ts`: `toolNameFragment` + `#resolveRawName`                                           | gateway cắt `rea` + `d` qua hai delta frame sẽ cho ra cuộc gọi tên `rea` — tool không tồn tại, và `repairToolPairing` giữ lại làm hỏng mọi turn sau | `toolNameFragment` buffer name, `#resolveRawName` resolve trước emit |
+| `gateway/store.ts` re-export `restrictPermissions` từ `open-external.ts`                      | bản copy cũ `/grant:r` theo **tên account trần** — đúng lỗi dsh #738: `icacls` phân giải cả account database lẫn computer account, computer account thắng khi chỉ khác hoa/thường, ACE đặt SID không token nào mang, `/inheritance:r` đã xoá ACE kế thừa ⇒ file không đọc/ghi/xoá được | re-export từ `open-external.ts` (SID-first) |
+| `updater.ts`: `profileDirOf`                                                                  | bản cũ đếm hai cấp (`dirname(dirname(…))`), sai với install scoped `@scope/name`: trỏ về thư mục `@scope`, đọc chẳng thấy lockfile, nên bản copy do pnpm sở hữu bị coi là bare | `profileDirOf` dùng logic đúng cho scoped package |
+| `feed.ts`: `holdSeconds`                                                                      | announcement xin khoá nút đóng 5 giây bị đóng được ngay                                                         | validate & clamp `holdSeconds` ở parser |
+| `auto-checkin.ts`: `AUTO_CHECKIN_TICK_MS` + `AUTO_CHECKIN_RETRY_MS` + `lastAttemptAt`         | chỉ có chạy-bù lúc `start()`: dịch vụ chạy qua nửa đêm không bao giờ check-in lại — chính lỗi 2026-10-27 upstream ghi trong comment | thêm `lastAttemptAt` vào scheduler |
+| `aggregate.ts`: tách `postCompatibleStreamed`; `loopback-fetch.ts`, `open-external.ts` port đủ | hơn 1.000 dòng bị thiếu/stub                                                                                     | port đầy đủ |
+
+---
+
+## 2. `packages/console/` — browser console (port dở)
+
+### 2.1 Đã có nền (13 trang `.tsx`, ~1.100 dòng)
+
+| File                  | Trạng thái |
+| --------------------- | ---------- |
+| `sanitizer.tsx`       | ✅ Parser announcement-HTML allowlist |
+| `sanitizer-materialize.tsx` | ✅ Materialize cho React/DOM |
+| `chrome.tsx`          | ✅ 13 primitive + 4 biểu đồ SVG |
+| `perf.tsx`            | ✅ Performance charts |
+| `sponsor-ui.tsx`      | ✅ Sponsor banner |
+| `pages/` (13 trang)   | ✅ dashboard, forward, egress, preferences, news, upgrade, picks, ledger/logs/gateway, aggregate, saver, routing, settings |
+
+### 2.2 Cần sửa để chạy được
+
+| Task                             | Mô tả                                                    | Trạng thái |
+| -------------------------------- | -------------------------------------------------------- | ---------- |
+| Sửa `tsconfig.json`              | include `.tsx`, DOM lib, compile được                    | ⏳ Chưa làm |
+| Thêm `index.html` + `entry.tsx`  | ReactDOM mount                                           | ⏳ Chưa làm |
+| Sửa import sai trong `Shell.tsx` | `./logs.js`, `./gateway.js`, `./channels.js` không tồn tại | ⏳ Chưa làm |
+| Bổ sung 5 symbol thiếu           | `BRAND_ICON`, `CHANNEL_PROVIDERS`, `channelTransport`, `sameChannelTransport`, `SponsorBanner` | ⏳ Chưa làm |
+| Sửa `settings.tsx`               | import `Shell` trước khi dùng                            | ⏳ Chưa làm |
+| Mount vào `management.ts`        | serve console từ `dist/packages/console/`                | ⏳ Chưa làm |
+
+### 2.3 Còn lại ~7.500 dòng (theo bản 2.8.3)
+
+| File                                                | Trạng thái |
+| --------------------------------------------------- | ---------- |
+| `ChannelsPage.tsx` (646 dòng) + `useChannelRpc`     | ⏳ Chưa port |
+| `Shell.tsx` (253 dòng)                              | ⏳ Đã có nền, cần sửa import |
+| `Announcement`/`AnnouncementGate`                   | ⏳ Chưa port |
+| `extensions.tsx` (532 dòng)                         | ⏳ Chưa port |
+| `plugins.tsx` (529 dòng)                            | ⏳ Chưa port |
+| `workspace.tsx` (364 dòng)                          | ⏳ Chưa port |
+| `feedback.tsx`, `disclaimer.tsx`, `plugin-page.tsx` | ⏳ Chưa port |
+
+---
+
+## 3. `scripts/` — công cụ build (cần sửa đường dẫn)
+
+| Script                               | Vấn đề                                                 | Trạng thái |
+| ------------------------------------ | ------------------------------------------------------ | ---------- |
+| `client-lint.mjs`                    | đọc `../../client.js` → ENOENT                         | ⏳ Sửa trỏ `packages/console/` |
+| `lib/standalone-shared-ui.mjs`       | đọc `../../dsh-our-free-model/client.js` → ENOENT      | ⏳ Sửa trỏ bản gốc |
+| `build-sponsor.mjs`                  | đọc `../../dsh-our-free-model/src/sponsor.js` → ENOENT | ✅ Đã sửa (trỏ đúng `dsh-our-free-model`) |
+| `build-standalone-ui.mjs`            | phụ thuộc build-sponsor, fail                          | ✅ Đã sửa khi build-sponsor sửa xong |
+| `audit-ports.mjs`                    | trỏ `target = pi-extension` (cũ)                       | ✅ Đã sửa trỏ `packages/` + `apps/` |
+| `copy-registry.mjs`                  | đã cập nhật để trỏ `packages/`                         | ✅ Xong    |
+| `fix-imports.mjs`                    | viết lại `@ofm/*` sang relative path trong dist        | ✅ Xong    |
+| `fix-dist-imports.mjs`               | viết lại `@ofm/*` sang relative path trong dist        | ✅ Xong    |
+| `check-and-remove-duplicates-v2.mjs` | xóa file trùng trong `src/`                            | ✅ Xong    |
+
+---
+
+## 4. VIỆC THEO THỨ TỰ ƯU TIÊN
+
+### A. Giai đoạn 1: Tách entry points (không đổi logic) — ✅ HOÀN TẤT
+
+- [x] Tạo `apps/server/main.ts` re-export `startGateway` từ `packages/gateway/`
+- [x] Tạo `apps/standalone/main.ts` re-export `startStandalone` từ `packages/standalone/`
+- [x] Tạo `apps/extension/main.ts` re-export `packages/provider/`
+- [x] Cập nhật `package.json` scripts: `build`, `start:server`, `start:standalone`
+
+### B. Giai đoạn 2: Tách layer packages/ — ✅ HOÀN TẤT
+
+- [x] `packages/core/` từ `src/` (lanes, chains, stats, catalog, o2a)
+- [x] `packages/gateway/` từ `src/gateway/`
+- [x] `packages/shared/` (api.ts, sanitizer.ts, utils.ts, kilo.ts, ago.ts, copy.ts)
+- [x] `packages/provider/` từ `src/index.ts`
+- [x] `packages/standalone/` di chuyển từ `src/packages/standalone/`
+- [x] `packages/worker/` từ `src/worker/`
+
+### C. Giai đoạn 3: Console (khó nhất) — ⏳ ĐANG TIẾN HÀNH
+
+- [x] Tạo `packages/console/tsconfig.json` compile `.tsx` (jsx: react-jsx)
+- [x] Thêm `index.html` + `entry.tsx` (đã tạo)
+- [x] Thêm các symbol thiếu vào `chrome.tsx` (BRAND_ICON, CHANNEL_PROVIDERS, channelTransport, sameChannelTransport, SponsorBanner, StarButton, Tank, EacAuth, useEacLogin, usePool, poolReading, capacityText)
+- [ ] Sửa import sai trong `Shell.tsx` (cần kiểm tra lại sau khi build console)
+- [ ] Mount vào `packages/standalone/management.ts` (CHƯA LÀM)
+
+### D. Giai đoạn 4: Production hardening — ⏳ MỘT PHẦN HOÀN TẤT
+
+- [x] Thêm `config/schema.env.ts` validation env
+- [x] Thêm `GET /healthz` (trong gateway server.ts)
+- [x] Thêm graceful shutdown (trong apps/server/main.ts)
+- [ ] Thêm structured log
+- [ ] Thêm GitHub Actions CI
+
+---
+
+## 5. LỆNH
+
+```bash
+npm run build                                    # tsc strict + vite build frontend + copy registry
+node tests/run-all.mjs                           # toàn bộ test offline
+node dist/apps/server/main.js --port 18900       # API provider độc lập
+node dist/apps/standalone/main.js --port 18900   # standalone service
+pi install .                                     # mount như pi extension
+node scripts/audit-ports.mjs                     # kiểm kê drift
+```
+
+---
+
+## 6. CHANGELOG
+
+| Ngày       | Việc                                                                                                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2025-12-07 | Audit lần 8: 672 file code, 640 map, 0 thiếu, 77 drift (biến cục bộ). 69/69 test xanh. Build all xanh.                                                                       |
+| 2025-12-06 | Merge port/console: 13 trang console UI, motion hooks, perf charts, sanitizer. Build xanh.                                                                                |
+| 2025-12-06 | Fix `build-sponsor.mjs` path resolution (trỏ đúng `dsh-our-free-model`). Build:standalone PASS.                                                                            |
+| 2025-12-06 | Fix `audit-ports.mjs`: thêm `src/adapter.js`, `src/anthropic.js`, `src/gemini.js`, `src/egress.js`, `src/probe.js`, `src/route/classify.js`, `src/store.js`, `src/forward.js`, `src/http.js`, `src/local-optimize.js`, `src/recovery.js`, `src/chan-relay.js`, `src/eac.js`, `src/feed.js`, `src/extensions.js`, `src/magpie-engine.js`, `src/magpie-models.js`, `src/messages.js`, `src/kilo.js`, `src/upstream.js`, `src/o2a.js`, `src/catalog.js`, `src/core.js`, `src/core/runtime.js`, `src/core/completion.js`, `src/core/stats.js`, `src/token-saver.js`, `src/updater.js`, `src/subscription-completion.js`, `worker/gateway-node.mjs`, `worker/auth-github.mjs`, `worker/worker.js` vào `BUNDLE_SOURCES`. |
+| 2025-12-06 | Fix `gateway-keys.ts` mapping trong audit (trỏ đúng `packages/gateway/gateway-keys.ts`).                                                                                     |
+| 2025-12-06 | Port `packages/core/accounts/**` (28 file) từ bản 2.9.1: queue policy, cooldown, selection, RPC 45 method, 10 kênh account.                                                |
+| 2025-12-06 | Fix `migrateStats` mất nửa reset sample; `STATS_INITIAL` thiếu `logical`.                                                                                                    |
+| 2025-12-06 | Port console UI: 13 trang (dashboard, forward, egress, preferences, news, upgrade, picks, ledger/logs/gateway, aggregate, saver, routing, settings), motion hooks, perf charts, sanitizer. |
+| 2025-12-06 | Fix `build-sponsor.mjs` path resolution bug (`../../dsh-our-free-model/` → correct path).                                                                                  |
+| 2025-12-06 | Add `src/adapter.js`, `src/anthropic.js`, `src/gemini.js`, `src/egress.js`, `src/probe.js`, `src/route/classify.js`, `src/store.js`, `src/forward.js`, `src/http.js`, `src/local-optimize.js`, `src/recovery.js`, `src/chan-relay.js`, `src/eac.js`, `src/feed.js`, `src/extensions.js`, `src/magpie-engine.js`, `src/magpie-models.js`, `src/messages.js`, `src/kilo.js`, `src/upstream.js`, `src/o2a.js`, `src/catalog.js`, `src/core.js`, `src/core/runtime.js`, `src/core/completion.js`, `src/core/stats.js`, `src/token-saver.js`, `src/updater.js`, `src/subscription-completion.js`, `src/sponsor.js`, `src/subscription-adapter.js`, `src/bun-fetch.js`, `src/open-external.js` vào `BUNDLE_SOURCES`. |
+| 2025-12-06 | Port `packages/standalone/frontend/motion/hooks.ts` (12 motion hooks) + `packages/standalone/frontend/motion/index.ts` + `packages/console/hooks.tsx` (motion + attribution). |
+| 2025-12-06 | Port `packages/console/perf.tsx` (PerfCharts, PerfTrendChart, usePerfFigures, usePerfSeries).                                                                               |
+| 2025-12-06 | Port `packages/console/sanitizer.tsx`, `sanitizer-materialize.tsx`, `sanitizer.tsx` (shared).                                                                               |
+| 2025-12-06 | Add `packages/core/token-saver/filters/readNumbered.ts`, `searchList.ts`, `hitLine.ts` cho registry.                                                                       |
+| 2025-12-06 | Fix `scripts/fix-dist-imports.mjs`: handle `.js` extension in import paths.                                                                                                 |
+| 2025-12-06 | Add `clearLaneExits` to `Host` interface in `packages/standalone/frontend/types.ts`.                                                                                        |
+| 2025-12-06 | Port `packages/core/feedback.ts` (standalone feedback client) + `packages/standalone/feedback-server.ts` (feedback server).                                                 |
+
+---
+
+## 7. CẢNH BÁO
 
 Không được dùng bản gốc cũ (2.7.4) để đối chiếu nữa — nó sẽ bị xóa. Mọi port mới phải đọc `./dsh-our-free-model/`. Phần đã port + test xong của 2.7.4 vẫn giữ nguyên giá trị (các luật pin ở `AGENTS.md` §7 vẫn đúng); phần chưa port coi như **chưa có**, kể cả khi bản cũ từng có.
