@@ -37,6 +37,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:pi-extension": "npm run build && node tests/run-all.mjs",
     "verify:upstream": "node scripts/reverify-upstream.ts",
+    "start": "node dist/apps/standalone/main.js",
     "start:server": "node dist/apps/server/main.js",
     "start:standalone": "node dist/apps/standalone/main.js",
     "audit": "node scripts/audit-ports.mjs",

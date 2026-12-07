@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const source = process.env.DSH_DIR ?? path.join(root, "dsh-our-free-model");
+const source = process.env.DSH_DIR ?? path.join(root, "vendor/dsh-our-free-model");
 const verbose = process.argv.includes("--verbose");
 const jsonOut = process.argv.includes("--json")
   ? process.argv[process.argv.indexOf("--json") + 1]

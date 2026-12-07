@@ -59,7 +59,18 @@ async function main() {
   }
 
   try {
-    await startStandalone(options);
+    const service = await startStandalone(options);
+    console.log(`
+🚀 Our Free Model Standalone started`);
+    console.log(`   API:      ${service.url}`);
+    console.log(`   Console:  ${service.managementUrl}`);
+    console.log(`   Data dir: ${service.dataDir}`);
+    console.log(`   Key file: ${service.keyFile}`);
+    console.log(`
+Press Ctrl+C to stop
+`);
+    // Keep process alive
+    await new Promise(() => {});
   } catch (err: any) {
     console.error("启动失败:", err?.message ?? err);
     process.exit(1);
