@@ -41,6 +41,191 @@ export interface OpenAiRequest {
   stream: boolean;
   tools: any[];
   tool_choice?: unknown;
+  /** The effort id a `thinking` block asked for; see {@link reasoningEffortFor}. */
+  reasoning_effort?: string;
+}
+
+function isObject(value: unknown): value is Record<string, any> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function number(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function string(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * Thinking-budget buckets, chosen against `src/effort.js`'s free ladder:
+ * `light` caps generation at 2048 tokens, `balanced` at 8192, and `deep` has no
+ * rung of its own (the model's full capacity). A budget under half the balanced
+ * rung asks for less deliberation than balanced provides, so it becomes
+ * `light`; one at or above twice the balanced rung exceeds every rung and
+ * becomes `deep`. The thresholds are deliberately round numbers, not the rungs
+ * themselves: a caller sending exactly 8192 means "the default", not "deep".
+ */
+const BALANCED_AT = 4096;
+const DEEP_AT = 16384;
+
+/**
+ * Anthropic `thinking` → the effort id `src/effort.js` resolves.
+ *
+ * The returned ids are the free ladder's real rungs (`light`, `balanced`,
+ * `deep`), not decorative adjectives: `resolveLevel` silently falls back to
+ * `balanced` for any id it does not know, so an invented level would be a
+ * budget that never reaches the wire. `disabled` is the one off spelling
+ * effort.js declares (its level-name table maps `disabled` to "Off"); a
+ * free-lane model has no off rung — that lane cannot switch thinking off at
+ * all — so there it resolves to the model's default, while a model that
+ * declares the level gets its off patch.
+ */
+export function reasoningEffortFor(thinking: unknown): string | undefined {
+  if (!isObject(thinking)) return undefined;
+  if (thinking.type === "disabled") return "disabled";
+  if (thinking.type !== "enabled") return undefined;
+  const budget = number(thinking.budget_tokens);
+  if (budget !== undefined && budget >= DEEP_AT) return "deep";
+  if (budget !== undefined && budget >= BALANCED_AT) return "balanced";
+  return "light";
+}
+
+/**
+ * One Anthropic image source → an attachment block.
+ *
+ * The attachment carries the data URL in `url` (what every projector reads) and
+ * the same URL as `attachmentId` for the base64 case — the harness's attachment
+ * identity — while a remote URL gets the short `url:`-prefixed key
+ * `fromOpenAiMessages` already mints, because the full URL can be arbitrarily
+ * long and is not an id. `bytes`/`width`/`height` stay 0: the caller's base64
+ * payload is not decoded here (that would mean a decoder and a buffer copy in a
+ * pure codec), and a URL's size is unknown until it is fetched.
+ */
+export function harnessImage(source: unknown):
+  | {
+      type: "image";
+      attachment: {
+        attachmentId: string;
+        mediaType: string;
+        bytes: number;
+        width: number;
+        height: number;
+        url: string;
+      };
+    }
+  | undefined {
+  if (!isObject(source)) return undefined;
+  if (
+    source.type === "base64" &&
+    typeof source.data === "string" &&
+    source.data !== ""
+  ) {
+    const mediaType =
+      typeof source.media_type === "string" && source.media_type !== ""
+        ? source.media_type
+        : "image/png";
+    const url = `data:${mediaType};base64,${source.data}`;
+    return {
+      type: "image",
+      attachment: {
+        attachmentId: url,
+        mediaType,
+        bytes: 0,
+        width: 0,
+        height: 0,
+        url,
+      },
+    };
+  }
+  if (
+    source.type === "url" &&
+    typeof source.url === "string" &&
+    source.url !== ""
+  ) {
+    return {
+      type: "image",
+      attachment: {
+        attachmentId: `url:${source.url.slice(0, 64)}`,
+        mediaType: "image/png",
+        bytes: 0,
+        width: 0,
+        height: 0,
+        url: source.url,
+      },
+    };
+  }
+  return undefined;
+}
+
+/** A `tool_result` body (string or block list) → content blocks. */
+export function toolResultBlocks(content: unknown): any[] {
+  if (typeof content === "string")
+    return content === "" ? [] : [{ type: "text", text: content }];
+  if (!Array.isArray(content)) return [];
+  const out: any[] = [];
+  for (const block of content) {
+    if (
+      isObject(block) &&
+      block.type === "text" &&
+      typeof block.text === "string" &&
+      block.text !== ""
+    ) {
+      out.push({ type: "text", text: block.text });
+    } else if (isObject(block) && block.type === "image") {
+      const image = harnessImage(block.source);
+      if (image !== undefined) out.push(image);
+    }
+  }
+  return out;
+}
+
+/**
+ * An assistant turn's blocks.
+ *
+ * `thinking` is kept as a `reasoning` block because that is the harness's own
+ * spelling for streamed thinking (see `readStream`'s `block-end` chunks) and
+ * because every projector — `toChatMessages`, `toClaudeMessages`,
+ * `toResponseInput` — drops reasoning blocks on the way upstream. Keeping them
+ * therefore cannot replay prior thinking to the provider or trip a wire that
+ * rejects it, while dropping them would erase a turn's reasoning from anything
+ * that inspects the harness history.
+ *
+ * `redacted_thinking` is dropped instead of being mapped to an empty reasoning
+ * block: its `data` is opaque ciphertext bound to the account that produced it,
+ * the same class of payload the Responses projector refuses to echo for
+ * encrypted reasoning items, and this codec cannot tell a valid blob from a
+ * stale one.
+ */
+export function assistantBlocks(blocks: unknown): any[] {
+  const content: any[] = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (!isObject(block)) continue;
+    if (block.type === "text") {
+      if (typeof block.text === "string" && block.text !== "")
+        content.push({ type: "text", text: block.text });
+      continue;
+    }
+    if (block.type === "tool_use") {
+      content.push({
+        type: "tool-call",
+        id: String(block.id ?? ""),
+        name: String(block.name ?? ""),
+        arguments: JSON.stringify(block.input ?? {}),
+      });
+      continue;
+    }
+    if (
+      block.type === "thinking" &&
+      typeof block.thinking === "string" &&
+      block.thinking !== ""
+    ) {
+      content.push({ type: "reasoning", text: block.thinking });
+    }
+  }
+  return content;
 }
 
 const IMAGE_MEDIA = new Set([
@@ -109,10 +294,17 @@ export function fromAnthropicRequest(body: AnthropicRequest): OpenAiRequest {
     tools: [],
   };
   if (system !== "") out.messages.push({ role: "system", content: system });
-  if (Number.isFinite(Number(body.max_tokens)))
-    out.max_tokens = Number(body.max_tokens);
+  // A non-positive ceiling is "no ceiling" to the adapter (`usableTokens`),
+  // so it is reported as unset rather than passed along as 0.
+  const maxTokens = number(body.max_tokens);
+  if (maxTokens !== undefined && maxTokens > 0) out.max_tokens = maxTokens;
   if (typeof body.temperature === "number" && Number.isFinite(body.temperature))
     out.temperature = body.temperature;
+  // The `thinking` block is the only place a Claude client says how hard to
+  // think; without this mapping a request that asks for a deep budget arrives
+  // as the lane's default and the caller's setting is silently ignored.
+  const effort = reasoningEffortFor(body.thinking);
+  if (effort !== undefined) out.reasoning_effort = effort;
 
   for (const rawMessage of Array.isArray(body.messages) ? body.messages : []) {
     const role = rawMessage?.role === "assistant" ? "assistant" : "user";
@@ -122,21 +314,28 @@ export function fromAnthropicRequest(body: AnthropicRequest): OpenAiRequest {
     ) as AnthropicToolUse[];
     const toolResults = blocks.filter((block) => block?.type === "tool_result");
     if (role === "assistant") {
-      const text = blocks
-        .filter((block) => block?.type === "text")
+      // Through the harness projection first, so the rules that decide what an
+      // assistant turn *is* (text, tool-call, reasoning, and
+      // `redacted_thinking` dropped) live in one place rather than being
+      // re-derived here. Reasoning is then dropped on the way to the OpenAI
+      // wire, the same way every projector drops it.
+      const projected = assistantBlocks(blocks);
+      const text = projected
+        .filter((block) => block.type === "text")
         .map((block) => String(block.text ?? ""))
         .join("");
+      const calls = projected.filter((block) => block.type === "tool-call");
       const entry: Record<string, any> = {
         role: "assistant",
         content: text === "" ? null : text,
       };
-      if (toolUses.length > 0) {
-        entry.tool_calls = toolUses.map((block, index) => ({
+      if (calls.length > 0) {
+        entry.tool_calls = calls.map((block: any, index: number) => ({
           id: String(block.id ?? `call_${index}`),
           type: "function",
           function: {
             name: String(block.name ?? ""),
-            arguments: JSON.stringify(block.input ?? {}),
+            arguments: JSON.stringify(block.arguments ?? ""),
           },
         }));
       }
@@ -145,10 +344,15 @@ export function fromAnthropicRequest(body: AnthropicRequest): OpenAiRequest {
     }
 
     for (const block of toolResults) {
-      const text = textOf(block.content);
+      // One row per result, the way a v4 history spells them: a turn carrying
+      // three tool results must not arrive upstream as one merged row.
+      const callId = String(block.tool_use_id ?? "");
+      const text = toolResultBlocks(block.content)
+        .map((part: any) => String(part.text ?? ""))
+        .join("\n");
       out.messages.push({
         role: "tool",
-        tool_call_id: String(block.tool_use_id ?? ""),
+        tool_call_id: callId,
         content: text === "" ? "(no output)" : text,
       });
     }
@@ -161,15 +365,11 @@ export function fromAnthropicRequest(body: AnthropicRequest): OpenAiRequest {
       )
         parts.push({ type: "text", text: block.text });
       else if (block?.type === "image") {
-        const source = block.source ?? {};
-        const url =
-          source.type === "url"
-            ? source.url
-            : source.type === "base64" && typeof source.data === "string"
-              ? `data:${typeof source.media_type === "string" ? source.media_type : "image/png"};base64,${source.data}`
-              : undefined;
-        if (url !== undefined)
-          parts.push({ type: "image_url", image_url: { url } });
+        // The same attachment identity the harness shape uses, so the id a
+        // remote image gets is stable across both projections.
+        const image = harnessImage(block.source);
+        if (image !== undefined)
+          parts.push({ type: "image_url", image_url: { url: image.attachment.url } });
       }
     }
     if (parts.length > 0) {

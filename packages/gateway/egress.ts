@@ -19,27 +19,46 @@
  *   turn is never retried through a second transport: the prior request may
  *   already have spent tokens.
  *
- * The mihomo/Clash subscription spawn that dsh's `src/egress.js` also carries is
- * not ported — it needs a binary that is not shipped here. A caller needing a
- * subscription outlet runs mihomo as an ordinary process and points
- * `OFM_EGRESS_URL` at its mixed port.
+ * The mihomo/Clash half of dsh's `src/egress.js` is split down the middle here,
+ * because the two halves have different dependencies. **Spawning** a mihomo
+ * child is not ported — this package does not ship that binary, and a silent
+ * fall back to a plain fetch would send the request past the outlet the user
+ * asked for, which is the one outcome the relay exists to prevent; so
+ * `startEgressRelay` still reports the subscription outlet as unusable with the
+ * fix in the message. Everything that is *pure over paths and strings* is
+ * ported: `renderMihomoConfig`, `outletLabel`, `mihomoNames`,
+ * `mihomoSearchRoots`, `scanMihomo`, `findMihomoBinary` and the controller
+ * reader — so a user who already has a clash binary on the machine gets the
+ * real config, the real binary lookup and the real node/delay reading, and only
+ * the `spawn` is missing.
+ *
+ * The half with no binary dependency at all — the **free lane's exit pool** —
+ * is ported whole. See {@link setFreeLaneProxies} for why the pool exists and
+ * {@link LANE_QUOTA_MAX_MS} for the one clamp that keeps it usable.
  *
  * @module pi-extension/gateway/egress.js
  */
 
 import { spawn } from "node:child_process";
 import tls from "node:tls";
-import dns from "node:dns";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { lookup } from "node:dns/promises";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { DATA_DIR_NAME, dataDir } from "./store.js";
+import { bunFetch, findBunExecutable } from "./bun-fetch.js";
 
 const RELAY_HOST = "127.0.0.1";
 const TARGET_HEADER = "x-ofm-egress-target";
 const KEY_HEADER = "x-ofm-egress-key";
 const DIAL_TIMEOUT_MS = 10_000;
+/** A freshly spawned mihomo gets this long to open its mixed port. */
+const READY_TIMEOUT_MS = 15_000;
 const CLIENT_SCHEMES = new Set(["http:", "https:", "socks5:", "socks5h:"]);
 const HOP_BY_HOP = new Set([
   "connection",
@@ -70,146 +89,8 @@ export function isOfficialFreeLane(url: string): boolean {
 }
 
 /** Whether the local `bun` can be found, and where. */
-export function findBunExecutable(): string | undefined {
-  const explicit = String(process.env.OFM_BUN ?? "").trim();
-  if (explicit !== "") return fs.existsSync(explicit) ? explicit : undefined;
-  const home = process.env.HOME ?? process.env.USERPROFILE ?? "";
-  const candidates = [
-    "/usr/local/bin/bun",
-    "/usr/bin/bun",
-    "/opt/homebrew/bin/bun",
-    ...(home !== "" ? [path.join(home, ".bun", "bin", "bun")] : []),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  const found =
-    process.env.PATH?.split(path.delimiter).some((directory) =>
-      fs.existsSync(path.join(directory, "bun")),
-    ) ?? false;
-  return found ? "bun" : undefined;
-}
-
-export interface BunRequestInit {
-  method?: string;
-  headers?: Record<string, string>;
-  body?: Uint8Array | string;
-  signal?: AbortSignal;
-}
-
-export interface BunResponse {
-  status: number;
-  headers: Record<string, string>;
-  body: Uint8Array;
-}
-
-/**
- * One request made inside a Bun subprocess.
- *
- * The request goes in on stdin as one JSON line and the body comes back base64
- * over stdout, so nothing larger than a frame crosses a pipe. The child is
- * killed when the caller's signal fires: a turn the caller aborted must not keep
- * a dial open behind it.
- *
- * A refusals reply and a genuine answer both fit this shape, so an upstream 400
- * and an upstream 200 use one return path and a caller never has to guess which
- * one it is holding.
- */
-export function bunFetch(
-  url: string,
-  init: BunRequestInit,
-  options: { executable?: string; proxy?: string; timeoutMs?: number } = {},
-): Promise<BunResponse> {
-  const executable = options.executable ?? findBunExecutable();
-  if (executable === undefined)
-    throw new Error(
-      "OpenCode free inference requires a local Bun executable; install Bun or set OFM_BUN (OFM_FREE_TRANSPORT=node restores the legacy transport)",
-    );
-  const timeoutMs = options.timeoutMs ?? 120_000;
-  const body =
-    init.body === undefined
-      ? undefined
-      : typeof init.body === "string"
-        ? new TextEncoder().encode(init.body)
-        : init.body;
-  const payload = JSON.stringify({
-    url,
-    method: init.method ?? "POST",
-    headers: init.headers ?? {},
-    bodyBase64:
-      body === undefined ? undefined : Buffer.from(body).toString("base64"),
-  });
-
-  // dsh wrote the worker to a temp file and spawned its path (`bunWorkerPath`);
-  // this port runs the same source inline with `-e`, because `spawn` without a
-  // shell never re-parses it — one less file on disk, same bytes on stdin.
-  return new Promise((resolve, reject) => {
-    const child = spawn(executable, ["-e", BUN_WORKER], {
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let out = "";
-    let err = "";
-    let settled = false;
-    const finish = (error?: Error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      child.kill("SIGKILL");
-      if (error !== undefined) reject(error);
-    };
-    const timer = setTimeout(
-      () =>
-        finish(new Error(`the Bun transport timed out after ${timeoutMs}ms`)),
-      Number.isFinite(Number(timeoutMs)) ? Number(timeoutMs) : 120_000,
-    );
-    init.signal?.addEventListener("abort", () =>
-      finish(new Error("the Bun transport was aborted")),
-    );
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8");
-    });
-    child.stderr.on("data", (chunk: Buffer) => {
-      err += chunk.toString("utf8");
-    });
-    child.on("error", (error) =>
-      finish(new Error(`could not start Bun (${error.message})`)),
-    );
-    child.on("close", (code) => {
-      const at = out.indexOf("\n");
-      const head = at === -1 ? out : out.slice(0, at);
-      const rest = at === -1 ? "" : out.slice(at + 1);
-      try {
-        const meta = JSON.parse(head);
-        if (meta?.ok !== true) {
-          finish(
-            new Error(
-              typeof meta?.error === "string"
-                ? meta.error
-                : err.trim() || `the Bun transport exited with ${code}`,
-            ),
-          );
-          return;
-        }
-        resolve({
-          status: Number(meta.status ?? 0),
-          headers:
-            typeof meta.headers === "object" && meta.headers !== null
-              ? meta.headers
-              : {},
-          body: Buffer.from(String(meta.bodyBase64 ?? ""), "base64"),
-        });
-      } catch {
-        finish(
-          new Error(
-            err.trim() || `the Bun transport returned nothing (exit ${code})`,
-          ),
-        );
-      }
-      void rest;
-    });
-    child.stdin.end(payload + "\n");
-  });
-}
+export { findBunExecutable, bunFetch };
+export type { BunRequestInit } from "./bun-fetch.js";
 
 /** Carries the absolute target URL from `egressFetch` to the relay. */
 /** Carries this start's relay key. Every listen mints one, `egressFetch` is the
@@ -233,9 +114,380 @@ export function bunFetch(
  */
 let activeRelay: any = null;
 
+/**
+ * The OpenCode lane's own exits — a pool, not one address.
+ *
+ * The free tier's usage ceiling is counted per egress IP, so moving *this lane's*
+ * requests through a different exit is the one lever that moves the counter
+ * (issue #708). One address is not enough in practice: a burned IP answers every
+ * request with `429 FreeUsageLimitError` and a multi-hour `Retry-After`, so the
+ * lane needs somewhere else to go *within the same turn* — which is what the
+ * reference gateway does by walking a proxy list.
+ *
+ * Each entry is one dialable route:
+ *   - `url`     the parsed proxy address
+ *   - `pool`    a rotating pool endpoint (`#pool`): every connection already
+ *               exits from a different IP, so it is never cooled
+ *   - `coolingUntil` when a 429/abuse verdict last said this exit is spent
+ *   - `lastError`   the one-line reason the settings page shows
+ *
+ * Nothing here rotates on its own initiative: an exit is only skipped after the
+ * upstream said so about that exit.
+ */
+let laneExits: LaneExit[] = [];
+/** How many distinct exits one request may try before giving up. */
+let laneMaxTries = 3;
+
+/** One configured exit, plus what the upstream last said about it. */
+export interface LaneExit {
+  url: URL;
+  pool: boolean;
+  coolingUntil: number;
+  lastError: string;
+}
+
+/** Cooldowns. A 429 carries its own window; the rest are conservative guesses. */
+const LANE_ABUSE_COOLDOWN_MS = 15 * 60 * 1000;
+const LANE_TRANSPORT_COOLDOWN_MS = 60 * 1000;
+const LANE_QUOTA_DEFAULT_MS = 60 * 60 * 1000;
+/**
+ * Ceiling on how long a 429 may keep one exit out of the pool.
+ *
+ * The `Retry-After` header is attacker-adjacent data and the upstream has
+ * answered it with values in the tens of thousands of seconds (measured:
+ * `Retry-After: 70411` on an exit that answered 200 seventeen minutes later).
+ * An unclamped cooldown removes a perfectly good exit from the pool for most of
+ * a day, and when every configured exit is cooling the pool is bypassed
+ * entirely — the exact outcome the pool exists to prevent. The ceiling covers
+ * the headerless fallback too, so no single 429 can take an exit out for longer
+ * than this. The same limit applies to the lane breaker in
+ * `src/core/runtime.js`; being wrong here costs one skipped request, being
+ * wrong the other way costs an exit.
+ */
+const LANE_QUOTA_MAX_MS = 30 * 60 * 1000;
+
+/**
+ * Wordings the free tier uses for an IP-level abuse refusal (as opposed to a
+ * request-shape refusal, which another exit cannot fix). Lifted from the
+ * reference gateway's `abuse.go`, which measured them against the live upstream.
+ */
+const ABUSE_MARKERS = [
+  "abusive traffic",
+  "abuse traffic",
+  "abuse of traffic",
+  "free models aren't available",
+];
+
+/** Parse one configured entry, splitting a `#pool` / `pool+` marker. */
+function parseExitEntry(raw: unknown): LaneExit | null {
+  let text = String(raw ?? "").trim();
+  if (text === "") return null;
+  let pool = false;
+  if (/^pool\+/i.test(text)) {
+    text = text.slice(5).trim();
+    pool = true;
+  }
+  if (/#pool$/i.test(text)) {
+    text = text.replace(/#pool$/i, "").trim();
+    pool = true;
+  }
+  const parsed = new URL(text);
+  if (!CLIENT_SCHEMES.has(parsed.protocol)) {
+    throw new Error(
+      `unsupported proxy scheme "${parsed.protocol}" in "${text}" — use http, https, socks5 or socks5h`,
+    );
+  }
+  return { url: parsed, pool, coolingUntil: 0, lastError: "" };
+}
+
+/**
+ * Point the OpenCode lane at a set of exits.
+ *
+ * Accepts an array of addresses, or a single address string (the older shape).
+ * `#pool` / `pool+` marks a rotating pool endpoint. Invalid addresses throw: a
+ * typo'd proxy must fail loudly at save time, not on the first turn. An empty
+ * list clears the pool and the lane falls back to the global outlet, then the
+ * environment, then direct.
+ */
+export function setFreeLaneProxies(list: unknown): void {
+  const entries =
+    typeof list === "string" ? [list] : Array.isArray(list) ? list : [];
+  const next: LaneExit[] = [];
+  const seen = new Set<string>();
+  for (const raw of entries) {
+    const exit = parseExitEntry(raw);
+    if (exit === null) continue;
+    // Deduplicate on the dial URL: the same endpoint listed twice is one exit.
+    const key = `${exit.url.href}${exit.pool ? "#pool" : ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(exit);
+  }
+  // Carry the cooldown of an exit that survived the edit, so saving an unrelated
+  // setting does not resurrect an IP the upstream just blocked.
+  for (const exit of next) {
+    const previous = laneExits.find((old) => old.url.href === exit.url.href);
+    if (previous !== undefined) {
+      exit.coolingUntil = previous.coolingUntil;
+      exit.lastError = previous.lastError;
+    }
+  }
+  laneExits = next;
+}
+
+/** Single-address convenience wrapper (the pre-pool settings shape). */
+export function setFreeLaneProxy(url: unknown): void {
+  setFreeLaneProxies(String(url ?? "").trim() === "" ? [] : [url]);
+}
+
+/** How many exits the lane may try per request. Clamped to something sane. */
+export function setFreeLaneMaxTries(value: unknown): void {
+  const number = Number(value);
+  laneMaxTries =
+    Number.isFinite(number) && number >= 1
+      ? Math.min(8, Math.trunc(number))
+      : 3;
+}
+
+/** Whether any lane exit is configured. */
+export function freeLaneProxyActive(): boolean {
+  return laneExits.length > 0;
+}
+
+/** The configured addresses, in order, without credentials (for the settings page). */
+export function freeLaneExitSnapshot(): {
+  label: string;
+  pool: boolean;
+  coolingMs: number;
+  lastError: string;
+}[] {
+  const now = Date.now();
+  return laneExits.map((exit) => ({
+    // `outletLabel` is the same mask the global outlet uses: protocol, host and
+    // port only — never userinfo, path or query, which routinely carry tokens.
+    label: outletLabel(exit.url.href),
+    pool: exit.pool,
+    coolingMs: exit.pool ? 0 : Math.max(0, exit.coolingUntil - now),
+    lastError: exit.lastError,
+  }));
+}
+
+/** Clear every exit's cooldown. Used by the settings page's "clear" button. */
+export function clearLaneExits(): number {
+  let cleared = 0;
+  for (const exit of laneExits) {
+    if (exit.coolingUntil === 0 && exit.lastError === "") continue;
+    exit.coolingUntil = 0;
+    exit.lastError = "";
+    cleared += 1;
+  }
+  return cleared;
+}
+
+/** Is this exit usable right now? */
+function exitUsable(exit: LaneExit, now: number): boolean {
+  // A pool endpoint rotates its own exit IP per connection, so an upstream 429
+  // says nothing durable about it — cooling it would only throw away the one
+  // route that might already be somewhere else.
+  if (exit.pool) return true;
+  return exit.coolingUntil <= now;
+}
+
+/**
+ * Choose the exits one request may try, in order.
+ *
+ * The first pick is stable per session (a conversation keeps one exit, so its
+ * quota accounting stays coherent), and the rest are the other usable exits in
+ * configuration order. With no session signal the walk starts round-robin, which
+ * spreads unrelated turns across the pool.
+ */
+function laneExitCandidates(session: string): LaneExit[] {
+  const now = Date.now();
+  const usable = laneExits.filter((exit) => exitUsable(exit, now));
+  if (usable.length === 0) return [];
+  let start = 0;
+  if (typeof session === "string" && session !== "") {
+    let hash = 0;
+    for (let index = 0; index < session.length; index += 1)
+      hash = (hash * 31 + session.charCodeAt(index)) >>> 0;
+    start = hash % usable.length;
+  } else {
+    laneRoundRobin = (laneRoundRobin + 1) % usable.length;
+    start = laneRoundRobin;
+  }
+  const ordered: LaneExit[] = [];
+  for (let offset = 0; offset < usable.length; offset += 1)
+    ordered.push(usable[(start + offset) % usable.length]);
+  return ordered;
+}
+
+/** Round-robin cursor for turns that carry no session signal. */
+let laneRoundRobin = 0;
+
+/**
+ * Record what one exit's attempt produced, so the pool learns which route is
+ * spent. `status` is the HTTP status, or undefined for a transport failure.
+ */
+function noteLaneExitResult(
+  exit: LaneExit | null,
+  status: number | undefined,
+  retryAfterMs?: number,
+  bodyText?: string,
+): void {
+  if (exit === null || exit.pool) return;
+  if (status === 429) {
+    const asked =
+      Number.isFinite(retryAfterMs) && (retryAfterMs as number) > 0
+        ? (retryAfterMs as number)
+        : LANE_QUOTA_DEFAULT_MS;
+    // Clamp: see LANE_QUOTA_MAX_MS. A 429 on one exit says "this IP is spent
+    // now", not "for the rest of the day".
+    exit.coolingUntil = Date.now() + Math.min(asked, LANE_QUOTA_MAX_MS);
+    exit.lastError = "the upstream quota window is closed on this exit";
+    return;
+  }
+  if (status === 403 && isAbuseRefusal(bodyText)) {
+    exit.coolingUntil = Date.now() + LANE_ABUSE_COOLDOWN_MS;
+    exit.lastError = "the upstream flagged this exit's IP for abusive traffic";
+    return;
+  }
+  if (status === undefined) {
+    exit.coolingUntil = Date.now() + LANE_TRANSPORT_COOLDOWN_MS;
+    exit.lastError = "this exit could not be reached";
+    return;
+  }
+  // Anything else is about the request, not the route: leave the exit alone.
+  exit.lastError = "";
+}
+
+/** Does this 403 body describe an IP-level abuse refusal? */
+function isAbuseRefusal(text: unknown): boolean {
+  if (typeof text !== "string" || text === "") return false;
+  const lower = text.toLowerCase();
+  return ABUSE_MARKERS.some((marker) => lower.includes(marker));
+}
+
+/** Parse a `retry-after` header (seconds or HTTP date) into milliseconds. */
+function laneRetryAfterMs(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(String(value));
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
+}
+
+/** The session a request belongs to, read off its headers (no new parameter). */
+function sessionOf(init: any): string {
+  const headers = init?.headers;
+  if (headers === null || headers === undefined) return "";
+  const read = (name: string) =>
+    typeof headers.get === "function"
+      ? headers.get(name)
+      : (headers[name] ?? headers[name.toLowerCase()]);
+  return String(read("x-opencode-session") ?? read("x-session-id") ?? "");
+}
+
+/**
+ * The proxy address the environment names for this lane (`envProxyFor`), or
+ * null. Exactly the three variables issue #708 used: `HTTPS_PROXY` (this
+ * lane's targets are https), falling back to `HTTP_PROXY`, minus anything
+ * `NO_PROXY` excludes. Only opencode.ai is ever matched here — the lane's own
+ * host — so a broad `NO_PROXY` cannot silently un-proxy the plugin's other
+ * traffic (those never consulted the environment to begin with).
+ */
+export function envProxyFor(hostname: string): URL | undefined {
+  const noProxy = String(process.env.NO_PROXY ?? process.env.no_proxy ?? "");
+  if (noProxy.trim() === "*") return undefined;
+  const host = String(hostname ?? "").toLowerCase();
+  for (const entry of noProxy
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean)) {
+    const bare = entry.replace(/^\./, "");
+    if (host === bare || host.endsWith(`.${bare}`)) return undefined;
+  }
+  const https =
+    process.env.HTTPS_PROXY ??
+    process.env.https_proxy ??
+    process.env.httpsproxy;
+  if (https) return new URL(String(https));
+  const httpProxy =
+    process.env.HTTP_PROXY ??
+    process.env.http_proxy ??
+    process.env.httpproxy;
+  if (httpProxy) return new URL(String(httpProxy));
+  return undefined;
+}
+
 /** True when requests will be rewritten onto the relay instead of going out direct. */
 export function egressActive() {
   return activeRelay !== null;
+}
+
+/**
+ * Which exit the OpenCode lane would use right now, and what that exit's
+ * public address is (`laneProxyEcho`) — the settings page's "test exit" button.
+ * The echo service is third-party on purpose: nothing here dials the free
+ * lane's gateway, so a test never spends quota. When the effective exit is the
+ * environment's or a custom address, the echo request dials through it (the
+ * same `openTunnel` the relay uses); a direct exit answers without a proxy.
+ */
+export async function laneProxyEcho({
+  signal,
+  timeoutMs = 8000,
+  proxy: requested,
+}: any = {}): Promise<{ ip: string; proxied: boolean; source: string }> {
+  const target = new URL("https://api.ipify.org/?format=json");
+  // A named exit wins (the settings page tests one row at a time), then the exit
+  // this lane would pick for a session-less turn, then the environment, then
+  // direct.
+  let proxy: URL | null = null;
+  let source = "direct";
+  if (typeof requested === "string" && requested.trim() !== "") {
+    proxy = parseExitEntry(requested)?.url ?? null;
+    source = "custom";
+  } else {
+    const candidates = laneExitCandidates("");
+    if (candidates.length > 0) {
+      proxy = candidates[0].url;
+      source = "custom";
+    } else {
+      const fromEnv = envProxyFor(target.hostname);
+      if (fromEnv !== undefined) {
+        proxy = fromEnv;
+        source = "env";
+      }
+    }
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  timer.unref?.();
+  signal?.addEventListener("abort", () => controller.abort(), { once: true });
+  try {
+    let response: Response;
+    if (proxy !== null) {
+      response = await laneProxiedFetch(
+        target.href,
+        { headers: { accept: "application/json" }, signal: controller.signal },
+        proxy,
+      );
+    } else {
+      response = await fetch(target, {
+        headers: { accept: "application/json" },
+        signal: controller.signal,
+        redirect: "error",
+      });
+    }
+    if (!response.ok) throw new Error(`the echo answered HTTP ${response.status}`);
+    const payload = await response.json();
+    return {
+      ip: String((payload as any)?.ip ?? ""),
+      proxied: proxy !== null,
+      source,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -249,54 +501,185 @@ export function egressActive() {
 export async function egressFetch(
   url: any,
   init: any,
-): Promise<Response | BunResponse> {
+): Promise<Response> {
   const relay = activeRelay;
   const targetUrl = new URL(url instanceof Request ? url.url : String(url));
   // Only the official OC inference lane uses Bun. Kilo/EAC/catalogs and local
   // test endpoints keep their existing fetch path. Never retry a failed turn
   // through a second transport: a prior request may already have spent tokens.
-  const officialFreeLane =
-    targetUrl.protocol === "https:" &&
-    targetUrl.hostname === "opencode.ai" &&
-    (targetUrl.port === "" || targetUrl.port === "443") &&
-    targetUrl.pathname.startsWith("/inference/");
-  const transport = process.env.OUR_FREE_MODEL_FREE_TRANSPORT ?? "auto";
-  if (officialFreeLane && transport !== "node") {
-    if (transport !== "auto" && transport !== "bun")
-      throw new Error(
-        "OUR_FREE_MODEL_FREE_TRANSPORT must be auto, bun, or node",
+  const officialFreeLane = isOfficialFreeLane(targetUrl.href);
+  // dsh's documented knob is `OUR_FREE_MODEL_FREE_TRANSPORT`; the port's earlier
+  // spelling was `OFM_FREE_TRANSPORT`. Both are read so an install that set one
+  // before the port landed keeps its setting, and dsh's name is the one the
+  // error sentence below tells the user to set.
+  const transport =
+    process.env.OUR_FREE_MODEL_FREE_TRANSPORT ??
+    process.env.OFM_FREE_TRANSPORT ??
+    "auto";
+  if (officialFreeLane) {
+    // Exit priority: the lane's own pool first (issue #708's method, made
+    // explicit), then the global egress outlet, then the environment's
+    // HTTP(S)_PROXY, then direct. A lane pool deliberately bypasses the global
+    // outlet: the point of setting one is that this lane exits elsewhere.
+    const candidates = laneExitCandidates(sessionOf(init));
+    const poolExits = candidates.slice(0, Math.max(1, laneMaxTries));
+    // The relay, the environment and a direct dial are all one route, so they
+    // never take part in the pool walk — a 429 there is not something another
+    // configured exit can fix.
+    const fallbackProxy =
+      poolExits.length > 0
+        ? null
+        : relay !== null
+          ? new URL(`http://ofm:${relay.key}@${RELAY_HOST}:${relay.port}`)
+          : (envProxyFor(targetUrl.hostname) ?? null);
+    const isPost =
+      (init?.method ?? (url instanceof Request ? url.method : "GET")).toUpperCase() !==
+      "GET";
+
+    /**
+     * One attempt through one exit.
+     *
+     * `init` is passed through untouched: it carries the caller's `AbortSignal`,
+     * and that signal is what makes a turn cancellable. An earlier revision of
+     * this function took a per-attempt `signal` parameter that no caller ever
+     * supplied, so `{ ...init, signal }` overwrote a real signal with
+     * `undefined` — every lane request through an exit became uncancellable,
+     * including the Bun child process, which `bunFetch` only kills when it sees
+     * an abort. There is no per-attempt signal today; do not reintroduce one
+     * without threading it from the caller.
+     */
+    const attempt = (exit: LaneExit | null): Promise<Response> => {
+      const proxy = exit !== null ? exit.url : fallbackProxy;
+      if (transport === "node") {
+        if (relay !== null && relay.dead)
+          throw new Error("the configured egress relay is not running");
+        return proxy !== null
+          ? laneProxiedFetch(url, init, proxy)
+          : fetch(url, init);
+      }
+      if (transport !== "auto" && transport !== "bun")
+        throw new Error(
+          "OUR_FREE_MODEL_FREE_TRANSPORT must be auto, bun, or node",
+        );
+      // The GET listing may ride Node: it is a read, not an inference turn, and a
+      // machine without Bun must still be able to learn the roster. Only the POST
+      // inference keeps the Bun requirement — the upstream fingerprints its
+      // client there. The read still leaves through the lane's own exit.
+      if (!isPost) {
+        if (proxy !== null) return laneProxiedFetch(url, init, proxy);
+        if (relay !== null) return relayFetch(url, init, relay);
+        return fetch(url, init);
+      }
+      const executable = findBunExecutable();
+      if (!executable) {
+        // This sentence is the user's only answer until they install Bun, so it
+        // carries the fix inline, bilingually, without an "upstream failed" wrap.
+        const error = new Error(
+          "OpenCode 免费车道推理需要本机 Bun：请安装 Bun（https://bun.sh 或 npm i -g bun）后重试，或把 Bun 可执行文件路径写入 OUR_FREE_MODEL_BUN 环境变量。/ Install Bun or set OUR_FREE_MODEL_BUN to its executable path (OUR_FREE_MODEL_FREE_TRANSPORT=node restores the legacy transport).",
+        );
+        (error as any).laneConfig = true;
+        throw error;
+      }
+      if (relay?.dead)
+        throw new Error("the configured egress relay is not running");
+      // With no explicit proxy, the Bun worker inherits this process's
+      // HTTP_PROXY/HTTPS_PROXY/NO_PROXY — Bun honors them natively, which is
+      // exactly the configuration issue #708's script used.
+      const bunProxy = proxy !== null ? proxy.href : undefined;
+      if (url instanceof Request) {
+        return (async () => {
+          const request = new Request(url, init);
+          const body = request.body
+            ? new Uint8Array(await request.arrayBuffer())
+            : undefined;
+          // `request.signal` is the signal that survived construction: either
+          // `init.signal` or the one the Request itself carries.
+          return bunFetch(
+            request.url,
+            {
+              ...init,
+              method: request.method,
+              headers: request.headers,
+              body,
+              signal: request.signal,
+              redirect: request.redirect,
+            },
+            { executable, proxy: bunProxy },
+          );
+        })();
+      }
+      return bunFetch(url, init, { executable, proxy: bunProxy });
+    };
+
+    if (poolExits.length === 0) return attempt(null);
+
+    /**
+     * Walk the pool until an exit answers something other than "this exit is
+     * spent". Only two verdicts move to the next exit:
+     *
+     *   - `429` — the quota window is closed for THIS egress IP. The same bytes
+     *     from another IP may well succeed, and the reference gateway does
+     *     exactly this walk.
+     *   - a `403` whose body names abusive traffic — an IP-level block, again
+     *     specific to the exit.
+     *
+     * A transport failure moves on too: the exit is unreachable, which says
+     * nothing about the request. Everything else — a 400, a shape 403, a 5xx —
+     * is about the request or the upstream as a whole, so it is returned as-is
+     * rather than spending every remaining exit on an answer that will not change.
+     */
+    let lastError: unknown;
+    for (let index = 0; index < poolExits.length; index += 1) {
+      const exit = poolExits[index];
+      let response: Response;
+      try {
+        response = await attempt(exit);
+      } catch (error: any) {
+        noteLaneExitResult(exit, undefined);
+        lastError = error;
+        // A lane-configuration refusal (no Bun, a dead relay) is not about this
+        // exit; re-walking would only repeat it.
+        if (error?.laneConfig === true) throw error;
+        if (index + 1 < poolExits.length) continue;
+        throw error;
+      }
+      if (response.status !== 429 && response.status !== 403) {
+        noteLaneExitResult(exit, response.status);
+        return response;
+      }
+      const retryAfterMs = laneRetryAfterMs(
+        response.headers.get("retry-after"),
       );
-    const executable = findBunExecutable();
-    if (!executable)
-      throw new Error(
-        "OpenCode free inference requires a local Bun executable; install Bun or set OUR_FREE_MODEL_BUN to its executable path (OUR_FREE_MODEL_FREE_TRANSPORT=node restores the legacy transport)",
-      );
-    if (relay?.dead)
-      throw new Error("the configured egress relay is not running");
-    const proxy = relay
-      ? `http://ofm:${relay.key}@${RELAY_HOST}:${relay.port}`
-      : undefined;
-    if (url instanceof Request) {
-      const request = new Request(url, init);
-      const body = request.body
-        ? new Uint8Array(await request.arrayBuffer())
-        : undefined;
-      return bunFetch(
-        request.url,
-        {
-          ...init,
-          method: request.method,
-          headers: request.headers,
-          body,
-          signal: request.signal,
-          redirect: request.redirect,
-        },
-        { executable, proxy },
-      );
+      if (response.status === 429) {
+        noteLaneExitResult(exit, 429, retryAfterMs);
+        if (index + 1 >= poolExits.length) return response;
+        // Release the body before abandoning this attempt; an unread 429 body
+        // otherwise holds the connection open.
+        await response.body?.cancel().catch(() => {});
+        continue;
+      }
+      // A 403 is only exit-specific when it names the IP. Read a bounded prefix
+      // and hand the whole body back, so a shape refusal reaches the caller
+      // byte-identical to what the upstream sent.
+      const peeked = await peekBody(response, 4096);
+      if (!isAbuseRefusal(peeked.text)) {
+        noteLaneExitResult(exit, 403);
+        return peeked.response;
+      }
+      noteLaneExitResult(exit, 403, undefined, peeked.text);
+      if (index + 1 >= poolExits.length) return peeked.response;
+      await peeked.response.body?.cancel().catch(() => {});
     }
-    return bunFetch(url, init, { executable, proxy });
+    if (lastError !== undefined) throw lastError;
+    // Unreachable: the loop returns or throws on every path.
+    return attempt(poolExits[0]);
   }
   if (relay === null) return fetch(url, init);
+  return relayFetch(url, init, relay);
+}
+
+/** Rewrite one request onto the loopback relay (`egressFetch`'s second half). */
+function relayFetch(url: any, init: any, relay: any): Promise<Response> {
   const request = url instanceof Request ? new Request(url, init) : null;
   const target = new URL(request ? request.url : String(url));
   if (target.protocol !== "http:" && target.protocol !== "https:") {
@@ -317,21 +700,167 @@ export async function egressFetch(
         ...(request.body ? { duplex: "half" } : {}),
       }
     : init;
-  return fetch(
-    `http://${RELAY_HOST}:${relay.port}${target.pathname}${target.search}`,
-    { ...outgoing, headers },
-  );
+  return fetch(`http://${RELAY_HOST}:${relay.port}${target.pathname}${target.search}`, {
+    ...outgoing,
+    headers,
+  });
+}
+
+/**
+ * One proxied request dialled in-process (`laneProxiedFetch`).
+ *
+ * The Bun worker's fetch accepts a `proxy` per request; Node's own fetch does
+ * not, and the global relay is process-wide by design. When the lane's exit
+ * has to differ from the process's — a custom lane address, or the
+ * environment's `HTTP(S)_PROXY` on the `node` transport — this is the seam:
+ * the same `openTunnel` the relay uses dials the proxy, the one-shot agent
+ * hands the socket to `http.request`, and the response streams back as a
+ * plain `Response`. Streaming cadence, abort semantics and `redirect: 'error'`
+ * match what `postStreamed` expects of `fetch`.
+ */
+async function laneProxiedFetch(
+  url: any,
+  init: any,
+  proxyUrl: URL,
+): Promise<Response> {
+  const target = new URL(url instanceof Request ? url.url : String(url));
+  if (target.protocol !== "http:" && target.protocol !== "https:") {
+    throw new Error(
+      `the lane proxy only carries http(s) targets, got "${target.protocol}"`,
+    );
+  }
+  const socket = await openTunnel(target, { kind: "url", url: proxyUrl });
+  const agent = new http.Agent({ keepAlive: false });
+  agent.createConnection = () => socket;
+  const request = url instanceof Request ? new Request(url, init) : null;
+  const headers = new Headers(request?.headers ?? init?.headers ?? {});
+  headers.set("host", target.host);
+  headers.delete("transfer-encoding");
+  const headerObject: Record<string, string> = {};
+  for (const [name, value] of headers.entries())
+    headerObject[name] = value;
+  const outgoing = http.request({
+    method: request?.method ?? init?.method ?? "GET",
+    path: `${target.pathname}${target.search}`,
+    headers: headerObject,
+    agent,
+  });
+  const signal = init?.signal ?? request?.signal;
+  const tear = () => {
+    outgoing.destroy();
+    socket.destroy();
+  };
+  const onAbort = () => tear();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    const upstream = await new Promise<any>((resolve, reject) => {
+      outgoing.on("response", resolve);
+      outgoing.on("error", reject);
+      const body = request?.body ?? init?.body ?? null;
+      if (body === null || body === undefined) {
+        outgoing.end();
+        return;
+      }
+      if (typeof body === "string" || body instanceof Uint8Array) {
+        outgoing.end(body);
+        return;
+      }
+      // Node streams the request body through the same tunnel; flow control
+      // belongs to the two pipes. A pipeline error destroys both sides.
+      pipeline(body as any, outgoing as any).catch(() => {});
+    });
+    const responseHeaders = new Headers();
+    for (const [name, value] of Object.entries(upstream.headers)) {
+      if (HOP_BY_HOP.has(name)) continue;
+      for (const entry of Array.isArray(value) ? value : [value])
+        responseHeaders.append(name, String(entry));
+    }
+    // The one-shot tunnel lives exactly as long as the response: finished,
+    // destroyed or cancelled by the consumer, the socket goes with it.
+    upstream.on("close", () => socket.destroy());
+    const webBody = Readable.toWeb(upstream, {
+      strategy: { highWaterMark: 64 * 1024 },
+    });
+    return new Response(webBody as any, {
+      status: upstream.statusCode ?? 502,
+      statusText: upstream.statusMessage,
+      headers: responseHeaders,
+    });
+  } catch (error: any) {
+    tear();
+    if (signal?.aborted === true || error?.name === "AbortError") {
+      throw new DOMException("The operation was aborted.", "AbortError");
+    }
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+/**
+ * Read at most `limit` bytes of a response body and put them back in front.
+ *
+ * Classifying a 403 needs its message; forwarding it needs the whole body. The
+ * replayed Response carries the original status, statusText and headers, and its
+ * stream yields the peeked bytes first — so a caller that was going to read the
+ * body still sees exactly what the upstream sent.
+ */
+async function peekBody(
+  response: Response,
+  limit: number,
+): Promise<{ text: string; response: Response }> {
+  if (response.body === null) return { text: "", response };
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (total < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.byteLength;
+  }
+  const head = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  const text = head.toString("utf8");
+  const rest = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(head));
+      // Pump whatever is left, then close. The reader is already positioned past
+      // the peeked bytes, so this is the untouched remainder.
+      void (async () => {
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            controller.enqueue(value);
+          }
+          controller.close();
+        } catch (error) {
+          controller.error(error);
+        }
+      })();
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return {
+    text,
+    response: new Response(rest, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    }),
+  };
 }
 
 /**
  * `egressFetch`, narrowed to a streaming answer.
  *
- * The only caller that can get a buffered `BunResponse` back is the official
- * opencode.ai inference lane, which reads its whole body from the subprocess;
- * every other lane reads a body stream. A lane that silently treated buffered
- * bytes as a stream would report "no body" instead of "this lane cannot read a
- * buffered answer", so the narrowing says so loudly rather than returning a
- * shape the caller cannot use.
+ * Both transports return a streaming `Response`, so the narrowing only has to
+ * guard the case where a lane was pointed at something buffered: a lane that
+ * silently treated buffered bytes as a stream would report "no body" instead of
+ * "this lane cannot read a buffered answer", so it says so loudly rather than
+ * returning a shape the caller cannot use.
  */
 export async function egressStream(
   url: string,
@@ -660,11 +1189,17 @@ function failOnce(res: any, error: any) {
 /**
  * Connect to `upstream` through `outlet` and return a socket ready for plain
  * http framing — already TLS-wrapped when the target is https.
+ *
+ * `options.ca` applies to the **target** handshake only. The proxy's own
+ * https handshake in `httpConnect` stays on Node's default trust store: a
+ * caller pinning a private gateway root must not also pin the proxy's public
+ * certificate chain.
  */
 async function openTunnel(
   upstream: any,
   outlet: any,
   onSocket?: (socket: any) => void,
+  options: { ca?: string | Buffer | Array<string | Buffer> } = {},
 ): Promise<any> {
   const isTls = upstream.protocol === "https:";
   const host = upstream.hostname;
@@ -691,9 +1226,14 @@ async function openTunnel(
     new Promise((resolve, reject) => {
       const secured = tls.connect({
         socket,
-        // An IP literal has no name to assert; the lane's hosts are names.
-        servername: net.isIP(host) === 0 ? host : undefined,
+        // `servername` is SNI, which an IP literal must not send. It is also the
+        // default identity Node verifies; for an IP target the `host` option
+        // supplies that identity so the certificate's IP SAN is checked. Without
+        // one of the two, Node compares against an empty DNS name and every
+        // IP-only certificate fails.
+        ...(net.isIP(host) === 0 ? { servername: host } : { host }),
         ALPNProtocols: ["http/1.1"],
+        ...(options.ca === undefined ? {} : { ca: options.ca }),
       });
       secured.once("secureConnect", () => resolve(secured));
       secured.once("error", (error) => {
@@ -744,8 +1284,11 @@ async function httpConnect(
         new Promise((resolve, reject) => {
           const secured = tls.connect({
             socket,
-            servername:
-              net.isIP(proxy.hostname) === 0 ? proxy.hostname : undefined,
+            // Same identity rule as the target handshake: SNI only for names,
+            // `host` only for an IP proxy so its IP SAN is still verified.
+            ...(net.isIP(proxy.hostname) === 0
+              ? { servername: proxy.hostname }
+              : { host: proxy.hostname }),
           });
           secured.once("secureConnect", () => resolve(secured));
           secured.once("error", (error) => {
@@ -871,7 +1414,7 @@ async function socks5Connect(
         ]),
       };
     } else {
-      address = encodeAddress(await dns.promises.lookup(targetHost));
+      address = encodeAddress(await lookup(targetHost));
     }
     const request = Buffer.concat([
       Buffer.from([0x05, 0x01, 0x00, address.type]),
@@ -1156,39 +1699,296 @@ export function egressRequestHeaders(
 }
 
 /**
- * The child's whole program, kept next to the code that spawns it so there is no
- * second file to keep in step. It reads one JSON request on stdin and answers
- * with one metadata line plus a base64 body, which is why a request and a
- * refusal travel the same path.
+ * The mihomo configuration this plugin runs: subscription as a proxy-provider,
+ * a url-test group that re-measures on an interval, and MATCH routed through
+ * it — so every connection the plugin makes leaves via the freshest
+ * lowest-latency node without the plugin choosing one itself.
+ *
+ * `expected-status: 204` sits on the provider's health-check: the target is
+ * gstatic's `generate_204`, so a 429 (or any error page) marks the node dead
+ * and url-test excludes it. That is the 429-penalty half of the health score,
+ * delegated to the component that already measures every node anyway.
+ *
+ * `auth` (when the caller supplies one) password-protects the mixed port, the
+ * same way the relay key protects the loopback port in front of it: a listener
+ * every local process can borrow is a listener that will be borrowed.
  */
-const BUN_WORKER = `
-let line = ''
-process.stdin.setEncoding('utf8')
-process.stdin.on('data', chunk => { line += chunk })
-process.stdin.on('end', async () => {
-  let request
+export function renderMihomoConfig({
+  subscription,
+  mixedPort,
+  apiPort,
+  secret,
+  auth,
+  logFile,
+}: {
+  subscription: string;
+  mixedPort: number;
+  apiPort: number;
+  secret: string;
+  auth?: string;
+  logFile?: string;
+}): string {
+  return [
+    "# Managed by our-free-model. Edits are overwritten on the next sync.",
+    `mixed-port: ${mixedPort}`,
+    // The outlet serves this plugin alone: a private loopback listener with no
+    // LAN exposure, no system proxy and no TUN — only `egressFetch` reroutes.
+    "bind-address: 127.0.0.1",
+    "allow-lan: false",
+    ...(auth === undefined
+      ? []
+      : ["authentication:", `  - ${JSON.stringify(auth)}`]),
+    "mode: rule",
+    "log-level: warning",
+    ...(logFile === undefined ? [] : [`log-file: ${JSON.stringify(logFile)}`]),
+    `external-controller: ${RELAY_HOST}:${apiPort}`,
+    `secret: ${JSON.stringify(secret)}`,
+    "dns:",
+    "  enable: false",
+    "proxy-providers:",
+    "  egress:",
+    "    type: http",
+    `    url: ${JSON.stringify(subscription)}`,
+    "    interval: 86400",
+    "    path: ./egress-provider.yaml",
+    "    health-check:",
+    "      enable: true",
+    '      url: "http://www.gstatic.com/generate_204"',
+    "      interval: 300",
+    "      timeout: 5000",
+    "      expected-status: 204",
+    "proxy-groups:",
+    "  - name: ofm-outlet",
+    "    type: url-test",
+    "    use:",
+    "      - egress",
+    '    url: "http://www.gstatic.com/generate_204"',
+    "    interval: 300",
+    "    tolerance: 50",
+    "rules:",
+    "  - MATCH,ofm-outlet",
+    "",
+  ].join("\n");
+}
+
+/** Locate a mihomo-family binary. No downloads here — only the filesystem. */
+function mihomoNames(): string[] {
+  return process.platform === "win32"
+    ? [
+        "mihomo.exe",
+        "verge-mihomo.exe",
+        "verge-mihomo-alpha.exe",
+        "clash-meta.exe",
+        "clash.exe",
+      ]
+    : ["mihomo", "clash-meta", "clash"];
+}
+
+/** Where a mihomo-family binary lives on this machine, without downloading one. */
+function mihomoSearchRoots(): string[] {
+  const roots: string[] = [];
+  for (const entry of (process.env.PATH ?? "").split(path.delimiter)) {
+    if (entry.trim() !== "") roots.push(entry);
+  }
+  let home = "";
   try {
-    request = JSON.parse(line.trim())
+    home = os.homedir();
   } catch {
-    process.stdout.write(JSON.stringify({ ok: false, error: 'the transport read no request' }) + '\\n')
-    return
+    /* no home in this environment */
   }
+  if (typeof home !== "string" || !path.isAbsolute(home)) home = "";
+  if (process.platform === "win32") {
+    const local =
+      process.env.LOCALAPPDATA ||
+      (home === "" ? "" : path.join(home, "AppData", "Local"));
+    const installs = [
+      process.env.ProgramFiles,
+      process.env["ProgramFiles(x86)"],
+    ];
+    if (local !== "" && path.isAbsolute(local))
+      installs.push(path.join(local, "Programs"));
+    for (const root of installs) {
+      if (typeof root !== "string" || !path.isAbsolute(root)) continue;
+      roots.push(
+        path.join(root, "Clash Verge"),
+        path.join(root, "clash-verge"),
+        path.join(root, "mihomo"),
+      );
+    }
+    return roots;
+  }
+  // Missing home/prefix values must not turn fallback roots into cwd searches.
+  if (home !== "")
+    roots.push(path.join(home, ".local", "bin"), path.join(home, "bin"));
+  const prefix = String(process.env.PREFIX ?? "").trim();
+  if (prefix !== "" && path.isAbsolute(prefix)) roots.push(path.join(prefix, "bin"));
+  roots.push("/usr/local/bin", "/usr/bin", "/opt/homebrew/bin");
+  return roots;
+}
+
+/**
+ * Locate a mihomo-family binary: the explicit setting first, then PATH, then
+ * the install directories of the clients that are actually common (Clash
+ * Verge ships `verge-mihomo.exe` beside its GUI). No downloads here — a missing
+ * binary is an error the settings page can explain, not a silent fetch.
+ */
+export function findMihomoBinary(explicit?: string): string {
+  const given = String(explicit ?? "").trim();
+  if (given !== "") {
+    const stat = statOrNull(given);
+    if (stat === null)
+      throw new Error(`the mihomo path "${given}" does not exist`);
+    const found = stat.isDirectory()
+      ? scanMihomo(
+          [given, path.join(given, "bin"), path.join(given, "resources")],
+          mihomoNames(),
+        )
+      : scanMihomo([path.dirname(given)], [path.basename(given)]);
+    if (found === null)
+      throw new Error(`the mihomo path "${given}" holds no mihomo binary`);
+    if (!found.executable) throw notExecutable(found.path);
+    return found.path;
+  }
+  const found = scanMihomo(mihomoSearchRoots(), mihomoNames());
+  if (found === null) {
+    throw new Error(
+      "no mihomo binary found - set its path in the egress settings (Clash Verge installs one, or get it from MetaCubeX/mihomo)",
+    );
+  }
+  if (!found.executable) throw notExecutable(found.path);
+  return found.path;
+}
+
+/** Keep searching past a non-executable hit, but retain its actionable error. */
+function scanMihomo(
+  dirs: string[],
+  names: string[],
+): { path: string; executable: boolean } | null {
+  let blocked: string | null = null;
+  for (const dir of dirs) {
+    for (const name of names) {
+      const candidate = path.join(dir, name);
+      if (statOrNull(candidate)?.isFile() !== true) continue;
+      try {
+        if (process.platform !== "win32")
+          fs.accessSync(candidate, fs.constants.X_OK);
+        return { path: candidate, executable: true };
+      } catch {
+        blocked ??= candidate;
+      }
+    }
+  }
+  return blocked === null ? null : { path: blocked, executable: false };
+}
+
+function statOrNull(target: string): fs.Stats | null {
   try {
-    const body = typeof request.bodyBase64 === 'string' ? Buffer.from(request.bodyBase64, 'base64') : undefined
-    const response = await fetch(request.url, {
-      method: request.method ?? 'POST',
-      headers: request.headers ?? {},
-      body,
-      redirect: 'manual',
-    })
-    const buf = Buffer.from(await response.arrayBuffer())
-    const headers = {}
-    response.headers.forEach((value, key) => { headers[key] = value })
-    process.stdout.write(JSON.stringify({ ok: true, status: response.status, headers, bodyBase64: buf.toString('base64') }) + '\\n')
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    const kind = error instanceof Error && error.name === 'AbortError' ? 'aborted' : 'transport'
-    process.stdout.write(JSON.stringify({ ok: false, kind, error: detail }) + '\\n')
+    return fs.statSync(target);
+  } catch {
+    return null;
   }
-})
-`;
+}
+
+function notExecutable(target: string): Error {
+  return new Error(
+    `the mihomo at "${target}" is not executable - run: chmod +x "${target}"`,
+  );
+}
+
+/** Hostname of a URL, for display: the path of a subscription link is its credential. */
+export function outletLabel(url: string): string {
+  try {
+    const parsed = new URL(String(url));
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * What the outlet is carrying traffic on right now, straight from mihomo's own
+ * controller: the node its url-test picked and the delay that won it the rank.
+ *
+ * Returns `null` for a `client` outlet (there is no controller to ask) or while
+ * url-test has not settled on a node yet. A controller that cannot answer at all
+ * throws: the caller keeps its last reading rather than reporting a bare outlet.
+ */
+export async function readOutletSelection(
+  relay: any,
+  { timeoutMs = 4000 }: { timeoutMs?: number } = {},
+): Promise<{ node: string; delayMs: number } | null> {
+  const managed = relay?.managed;
+  if (managed === null || managed === undefined) return null;
+  const group: any = await controllerJson(
+    managed,
+    "/proxies/ofm-outlet",
+    timeoutMs,
+  );
+  const node = typeof group?.now === "string" ? group.now : "";
+  if (node === "") return null;
+  // The winner's own reading is the number url-test ranked on. Nodes that came
+  // from the provider are not addressable as `/proxies/<name>` (mihomo answers
+  // 404 for those), so the delay is read out of the provider's own table; the
+  // group's history is the last fallback, and in some builds it stays empty.
+  const provider: any = await controllerJson(
+    managed,
+    "/providers/proxies/egress",
+    timeoutMs,
+  ).catch(() => null);
+  const ranked = Array.isArray(provider?.proxies)
+    ? provider.proxies.find((item: any) => item?.name === node)
+    : undefined;
+  return { node, delayMs: lastDelay(ranked) ?? lastDelay(group) ?? 0 };
+}
+
+function lastDelay(proxy: any): number | undefined {
+  const history = proxy?.history;
+  if (!Array.isArray(history) || history.length === 0) return undefined;
+  const delay = history[history.length - 1]?.delay;
+  return typeof delay === "number" && delay > 0 ? delay : undefined;
+}
+
+function controllerJson(
+  managed: any,
+  path: string,
+  timeoutMs: number,
+): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const request = http.request(
+      {
+        host: RELAY_HOST,
+        port: managed.apiPort,
+        path,
+        headers: { authorization: `Bearer ${managed.secret}` },
+        timeout: timeoutMs,
+      },
+      (response: any) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => {
+          body += chunk;
+        });
+        response.on("end", () => {
+          if (response.statusCode !== 200) {
+            reject(
+              new Error(
+                `mihomo controller ${path} answered ${response.statusCode}`,
+              ),
+            );
+            return;
+          }
+          try {
+            resolve(JSON.parse(body));
+          } catch {
+            reject(new Error(`mihomo controller ${path} sent unparsable JSON`));
+          }
+        });
+      },
+    );
+    request.on("timeout", () =>
+      request.destroy(new Error(`mihomo controller ${path} timed out`)),
+    );
+    request.on("error", reject);
+    request.end();
+  });
+}
