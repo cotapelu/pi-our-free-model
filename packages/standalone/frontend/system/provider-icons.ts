@@ -1,15 +1,16 @@
-/* 供应商图标：几何与品牌色来自 magpie 引擎内置的图标集（MIT）。
+/* Provider icons: geometry and brand colors from magpie engine's built-in icon set (MIT).
 
-   为什么放源码里而不是运行时取图：图标是品牌资产，必须在离线、断网、
-   自建域名都不通的情况下仍然画得出来；magpie 自己也是把图标随引擎打包、
-   由 /api/icons/{name} 本地提供，从不联网抓 favicon。
+   Why in source rather than runtime fetch: icons are brand assets, must render offline,
+   air-gapped, custom domains failing; magpie also bundles icons with engine,
+   served locally via /api/icons/{name}, never fetching favicons remotely.
 
-   为什么保留品牌色：品牌标志是第三方资产，重上色既不合适也不可行 ——
-   HuggingFace、腾讯云、Kiro 这些图标的层次完全靠颜色区分，压成单色后
-   最上面那层会把整张图抹成一个纯色块。单色体系管的是界面本身（背景、
-   文字、描边、按钮）；图标住在中性容器里，只有那一小块是彩色的。
+   Why keep brand colors: brand marks are third-party assets, recoloring is inappropriate
+   and impractical — HuggingFace, Tencent Cloud, Kiro icons rely on color for layer
+   distinction, flattening to monochrome collapses the whole image to a solid block.
+   Monochrome system governs the UI itself (background, text, borders, buttons);
+   icons sit in neutral containers, only that small block is colored.
 
-   生成方式见 packages/standalone/frontend/system/provider-icons.README.md。 */
+   Generation method in packages/standalone/frontend/system/provider-icons.README.md. */
 
 export const PROVIDER_ICONS: Record<string, string> = {
   "alibaba_cloud": "<path d=\"M14.752 4.64h5.274C22.242 4.64 24 6.475 24 8.691V15.8a3.947 3.947 0 01-3.974 3.975h-5.274l1.299-1.835 3.822-1.222c.688-.23 1.146-.918 1.146-1.605v-5.81c0-.687-.458-1.375-1.146-1.605L16.05 6.475l-1.3-1.835zM2.98 15.111c0 .688.46 1.376 1.147 1.606l3.822 1.146 1.3 1.835H3.974A3.947 3.947 0 010 15.723V8.69c0-2.216 1.758-4.05 3.975-4.05h5.273L7.95 6.474 4.127 7.697c-.688.23-1.146.918-1.146 1.606v5.808z\" fill=\"#FF6A00\"></path><path d=\"M16.051 11.213H8.025v1.835h8.026v-1.835z\" fill=\"#FF6A00\"></path>",

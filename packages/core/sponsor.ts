@@ -26,18 +26,18 @@
 
 /** The sponsor copy, verbatim. Frozen: no surface edits the text it shows. */
 export const SPONSOR = Object.freeze({
-  title: "来自赞助商的广告",
-  name: "北辰 API",
+  title: "Ad from Sponsor",
+  name: "Beichen API",
   url: "https://beichenapi.com/register?aff=DL49WAC2DQNG",
   invite: "DL49WAC2DQNG",
-  greeting: "非常抱歉，亲爱的朋友：",
+  greeting: "Dear friends, we're sorry:",
   paragraphs: Object.freeze([
-    "为了租上服务器(超级贵，我们几个穷学生...)，让我们的插件正常使用，我们不得不找甲方接一点广告和挣一点佣金。非常抱歉，这都是为了提高服务器并发量和号池(100%是为了提升体验和维护运营)(突然爆火了，我们的小服务器直接炸，只好花钱换)，属实是无奈之举。若广告带来了不好的体验，还望体谅。",
-    "本插件旨在给大家学习提供免费的算力，可能响应速度确实偏慢，但已经尽我们所能在提升。(肯定不是为了骗你star，最近的爆火，真是意料之外)如果响应太慢，可能是因为同时多人使用，还希望多多包涵。",
-    "关于广告：广告是为了用服务器以及运营，并且其来源是大家使用中转站的抽成。(所以如果可以，请务必使用我们的邀请码呀ʕ  •ᴥ•ʔ)",
-    "这是我们甲方的中转站，可以去官网首页有群链接找群主要体验，提供了优质的外国大模型算力(肯定是有品质保证的，不然也不敢挂合作)。如果希望使用外国优质大模型(大胆进行鹈鹕)测试，请务必考虑使用我们的链接。(求求大家了，不要跳过这个邀请码，我们的某位成员为此什么都会做的( •̥́ ˍ •̀ू ))",
-    "(•‾̑⌣‾‑•)✧˖如果你希望使用相关付费算力，请务必考虑我们提供的渠道(其实这个渠道很不错的，价格和质量还不错)。我们的项目还会继续运营，以后也会免费下去。打这个广告也是迫不得已...(相信我们，真的不想圈米，只想运营好这个项目(所以租了个很贵的服务器)，(ó﹏ò｡) 对于讨厌广告的朋友实在抱歉啊)",
-    "总之，还是感谢大家的支持(没办法以中转站的形式中支持也没关系，愿意点Star和使用，就已经让我们非常高兴)和陪伴，有了这种变相的赞助，我们肯定会保障ofm服务的越来越好。再次真心谢谢大家。",
+    "To afford servers (super expensive, we're just broke students...), to keep the plugin running, we had to take some ads and commissions. Really sorry, it's all to boost server concurrency and account pool (100% for UX and ops) (suddenly went viral, our tiny server crashed, had to pay for a bigger one), truly no choice. If ads ruin your experience, please understand.",
+    "This plugin aims to give everyone free compute for learning; responses may be slow but we've tried our best. (Def not for farming stars, the viral spike was unexpected) If it's slow, might be concurrent users, please bear with us.",
+    "About ads: ads fund servers and ops, revenue from your middle station usage. (So if you can, please use our invite code ʕ  •ᴥ•ʔ)",
+    "This is our partner's middle station, find group link on homepage for trial, provides quality foreign model compute (definitely quality guaranteed, wouldn't partner otherwise). Want to test foreign SOTA models (pelican test big time), consider using our link. (Please don't skip the invite code, a certain member would do anything for it ( •̥́ ˍ •̀ू ))",
+    "(•‾̑⌣‾‑•)✧˖ If you want paid compute, consider our channel (actually pretty good, price and quality solid). Project stays running, stays free. Running this ad is truly forced... (Trust us, really don't want to milk money, just want to run this well (rented expensive server), (ó﹏ò｡) For ad-haters, really sorry)",
+    "Anyway, thanks for the support (using our middle station or not, starring and using already makes us happy) and company. With this implicit sponsorship, OFM service will only get better. Once more, sincere thanks.",
   ]),
 });
 

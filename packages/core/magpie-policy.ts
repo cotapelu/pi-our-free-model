@@ -36,7 +36,7 @@ const DENIED_IDS = new Set([
 // or provider row could carry for one of these channels. "CodeArts" is Huawei
 // Cloud's own coding plan, served by a community plugin rather than a preset.
 const DENIED_TEXT =
-  /workbuddy|codebuddy|huaweicloud|huawei[\s-]*cloud|modelarts|codearts|华为云|码道/i;
+  /workbuddy|codebuddy|huaweicloud|huawei[\s-]*cloud|华为云|华为\s*cloud|modelarts|codearts|Huawei Cloud|CodeArts/i;
 export const POLICY_REFUSED =
   "WorkBuddy and Huawei Cloud are not offered by this build";
 

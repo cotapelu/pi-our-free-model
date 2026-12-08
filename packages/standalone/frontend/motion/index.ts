@@ -78,9 +78,10 @@ export function spring(elapsed: number, duration = 420): number {
 export function pressScale(progress: number): number {
   const t = clamp(progress, 0, 1)
   return t < 0.35 ? lerp(1, 0.965, t / 0.35) : lerp(0.965, 1, spring((t - 0.35) * 900, 620))
-}
 
-/** 数字滚动用的缓出曲线（指数衰减），比线性自然。 */
+/**
+ * 数字滚动用的缓出曲线（指数衰减），比线性自然。
+ */
 export function easeOutExpo(t: number): number {
-  return t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(t, 0, 1))
+  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t)
 }

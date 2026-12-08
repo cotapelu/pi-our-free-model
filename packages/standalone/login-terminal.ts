@@ -83,7 +83,7 @@ export async function openLoginTerminal(
   if (platform !== "win32") {
     throw Object.assign(
       new Error(
-        "自动打开终端仅支持 Windows 和 macOS，请按页面说明手动获取令牌。",
+        "Auto-open terminal only supports Windows and macOS, please follow page instructions to get token manually.",
       ),
       { statusCode: 400 },
     );
@@ -96,18 +96,18 @@ export async function openLoginTerminal(
     "powershell.exe",
   );
   const command = [
-    "$Host.UI.RawUI.WindowTitle = 'Our Free Model - 获取登录令牌'",
+    "$Host.UI.RawUI.WindowTitle = 'Our Free Model - Get Login Token'",
     "$ErrorActionPreference = 'Stop'",
     "try {",
     `  $ofmLoginSettings = Get-Content -LiteralPath ${quote(keyFile)} -Raw -Encoding UTF8 | ConvertFrom-Json`,
     "  $ofmLoginKey = $ofmLoginSettings.managementKey",
     "  if ([string]::IsNullOrWhiteSpace($ofmLoginKey)) { $ofmLoginKey = $ofmLoginSettings.forwardKey }",
-    "  if ([string]::IsNullOrWhiteSpace($ofmLoginKey)) { throw '配置文件没有登录令牌' }",
+    "  if ([string]::IsNullOrWhiteSpace($ofmLoginKey)) { throw 'Config file has no login token' }",
     "  Set-Clipboard -Value $ofmLoginKey",
     "  $ofmLoginKey = $null",
-    "  Write-Host '登录令牌已复制。回到网页，粘贴到登录令牌输入框即可。' -ForegroundColor Green",
-    "  Write-Host '完成后可以关闭此窗口，请勿向他人分享令牌。'",
-    "} catch { Write-Host '获取令牌失败，请检查本地 settings.json 或使用页面的手动入口。' -ForegroundColor Red }",
+    "  Write-Host 'Login token copied. Return to web page and paste into token input.' -ForegroundColor Green",
+    "  Write-Host 'You can close this window after pasting. Do not share the token with anyone.'",
+    "} catch { Write-Host 'Failed to get token, check local settings.json or use manual entry on page.' -ForegroundColor Red }",
   ].join("\n");
   const launch = `Start-Process -FilePath ${quote(powershell)} -WindowStyle Normal -ArgumentList '-NoProfile -STA -NoExit -EncodedCommand ${encode(command)}' -ErrorAction Stop`;
   await exec(

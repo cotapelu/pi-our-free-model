@@ -394,7 +394,7 @@ export function ChannelCard(props) {
         if (value?.done === true) {
           setLogin(null)
           if (value.success === false) {
-            setNotice(t('chan.login.failed').replace('{reason}', value.error ?? '未知原因'))
+            setNotice(t('chan.login.failed').replace('{reason}', value.error ?? t('chan.login.unknownReason')))
           } else {
             setNotice(t('chan.login.done').replace('{login}', value.login ?? ''))
             onChanged()

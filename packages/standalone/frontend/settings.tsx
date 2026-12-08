@@ -4,17 +4,20 @@ import { CircleAlert, Check, LoaderCircle, RotateCcw, Save, Settings2, RefreshCw
 import { Badge, Button, Card, Input } from './components/ui'
 import { settingsDraft, settingsChanged, syncSettings, validateSettingsDraft } from './settings-data.mjs'
 import { visibilityCopy } from './visibility-data.mjs'
+import { useTranslation } from 'react-i18next'
 import type { Host, Summary } from './types'
 import './settings.css'
 
 type Draft = ReturnType<typeof settingsDraft>
 type NumberField = 'defaultMaxTokens' | 'probeIntervalMinutes' | 'laneMaxTries'
-const connectionError = (reason: unknown) => reason instanceof Error
-  ? reason.name === 'TimeoutError' ? '保存请求超时，结果尚未确认。请重试或检查服务状态。'
-    : reason instanceof TypeError && /fetch/i.test(reason.message) ? '无法连接本地服务，修改已保留，请确认服务正在运行后重试。'
-    : reason.message : '保存失败，修改已保留，请重试。'
+
+const connectionError = (reason: unknown, t: (key: string) => string) => reason instanceof Error
+  ? reason.name === 'TimeoutError' ? t('settings.saveTimeout')
+    : reason instanceof TypeError && /fetch/i.test(reason.message) ? t('settings.connectFailed')
+    : reason.message : t('settings.saveFailed')
 
 export function Settings({ summary, host, active }: { summary: Summary; host: Host; active: boolean }) {
+  const { t } = useTranslation()
   const visibility = visibilityCopy(document.documentElement.lang)
   const [state, setState] = useState(() => ({ saved: summary.settings, draft: settingsDraft(summary.settings) }))
   const [saving, setSaving] = useState(false)
@@ -36,7 +39,6 @@ export function Settings({ summary, host, active }: { summary: Summary; host: Ho
     setState(previous => syncSettings(previous, summary.settings, savingRef.current))
   }, [summary.settings])
   const dirty = settingsChanged(state.draft, state.saved)
-  // Masked labels only — the addresses themselves never reach this page.
   const laneExitLabels: string[] = summary.settings.freeLane?.proxies ?? []
   const clearExits = async () => {
     if (clearingExits || !activeRef.current) return
@@ -45,10 +47,10 @@ export function Settings({ summary, host, active }: { summary: Summary; host: Ho
     try {
       const cleared = await host.clearLaneExits()
       if (!mounted.current) return
-      setExitNote(`已清除 ${cleared} 个出口的冷却。`)
-      try { await host.refresh() } catch { /* 冷却已清，刷新失败不影响结论 */ }
+      setExitNote(t('settings.exitsCleared', { count: cleared }))
+      try { await host.refresh() } catch { /* ignored */ }
     } catch (reason) {
-      if (mounted.current) setExitNote(connectionError(reason))
+      if (mounted.current) setExitNote(connectionError(reason, t))
     } finally {
       if (mounted.current) setClearingExits(false)
     }
@@ -72,91 +74,156 @@ export function Settings({ summary, host, active }: { summary: Summary; host: Ho
       const saved = await host.saveSettings(validation.patch)
       if (!mounted.current) return
       setState({ saved, draft: settingsDraft(saved) })
-      if (feedbackCurrent()) setMessage('设置已保存并生效')
-      // 保存结果已确认；后续读取失败不能误报为保存失败。
+      if (feedbackCurrent()) setMessage(t('settings.saved'))
       try { await host.refresh() } catch {
-        if (feedbackCurrent()) setMessage('设置已保存；状态刷新失败，稍后会自动重试。')
+        if (feedbackCurrent()) setMessage(t('settings.savedRefreshFailed'))
       }
     } catch (reason) {
-      if (feedbackCurrent()) setError(connectionError(reason))
+      if (!mounted.current) return
+      setSaving(false)
+      setError(connectionError(reason, t))
     } finally {
-      savingRef.current = false
-      if (mounted.current) setSaving(false)
+      if (mounted.current) savingRef.current = false
     }
   }
-  const toggle = (name: 'enabled' | 'exposeRegionModels' | 'streamRecovery' | 'standaloneProbe' | 'hideFreeModels' | 'hideEacModels', label: string, help: string, disabled = false) =>
-    <label className="settings-field" key={name}>
-      <span><strong>{label}</strong><small>{help}</small></span>
-      <input type="checkbox" role="switch" name={name} className="settings-toggle" disabled={disabled}
-        checked={state.draft[name]} onChange={event => update(name, event.target.checked)} />
-    </label>
-  const numeric = (name: NumberField, label: string, help: string, min: number, max: number) =>
-    <div className="settings-field settings-number-field">
-      <label htmlFor={`setting-${name}`}><strong>{label}</strong><small>{help}</small></label>
-      <div className="settings-number"><Input id={`setting-${name}`} name={name} type="number" min={min} max={max} step={1}
-        value={state.draft[name]} onChange={event => update(name, event.target.value)}
-        aria-invalid={!!errors[name]} aria-describedby={errors[name] ? `setting-error-${name}` : undefined} />
-        {errors[name] ? <p id={`setting-error-${name}`} className="settings-field-error" role="alert"><CircleAlert size={12} />{errors[name]}</p>
-          : <span className="settings-hint">{min}–{max}</span>}
-      </div>
-    </div>
-  if (!active) return null
-  const statusClass = saving ? 'settings-status-saving' : dirty ? 'settings-status-dirty' : message ? 'settings-status-saved' : ''
-  return <div className="settings-browser" data-testid="settings-ready">
-    <header className="dashboard-heading"><div><div className="heading-eyebrow">MANAGEMENT / SETTINGS</div>
-      <h1>服务设置</h1><p>调整本机推理与模型刷新，保存后生效。</p></div>
-      <Badge tone={summary.settings.enabled ? 'success' : 'warning'}>{summary.settings.enabled ? '推理服务已启用' : '推理服务已暂停'}</Badge>
-    </header>
-    <form onSubmit={event => { void submit(event) }} noValidate>
-      <fieldset disabled={saving} className="settings-fieldset">
-        <Card className="settings-card"><div className="settings-card-heading"><Settings2 size={16} /><div><h2>推理与模型</h2><p>控制客户端调用与模型展示。</p></div></div>
-          {toggle('enabled', '启用推理服务', '关闭后暂停 API 推理，管理页面仍可访问。')}
-          {toggle('exposeRegionModels', '显示地区受限模型', '保留受当前出口地区限制的模型供客户端选择。')}
-          {toggle('hideFreeModels', visibility.hideFree, '仅从选择器和 API 模型清单隐藏，保留历史模型调用。')}
-          {toggle('hideEacModels', visibility.hideEac, '保留授权和历史模型调用，可随时恢复显示。')}
-          {toggle('streamRecovery', '自动恢复断流', '允许从已生成的检查点继续回答。')}
-          {numeric('defaultMaxTokens', '单次最大输出 Token', '512–131072，实际输出还受模型能力限制。', 512, 131072)}
-        </Card>
-        <Card className="settings-card"><div className="settings-card-heading"><RefreshCw size={16} /><div><h2>模型刷新</h2><p>管理模型清单的周期更新与探测。</p></div></div>
-          {numeric('probeIntervalMinutes', '刷新间隔（分钟）', '1–1440 分钟，保存后重新安排下一轮。', 1, 1440)}
-          {toggle('standaloneProbe', '自动探测可用性（已停用）', '自动探测已关闭：周期刷新只更新模型清单，不会发送探测请求。', true)}
-          <p className="settings-note" role="note"><CircleAlert size={15} /><span>{summary.automaticRefresh
-            ? '自动刷新已启用，保存间隔后会重新安排下一轮。'
-            : '当前以 --no-refresh 启动。设置会保存，但自动任务保持暂停；手动刷新仍可用。'}</span></p>
-        </Card>
-        <Card className="settings-card"><div className="settings-card-heading"><ShieldCheck size={16} /><div><h2>免费车道出口</h2><p>只让 OpenCode 免费车道走这些出口；免费额度按出口 IP 计数。</p></div></div>
-          <div className="settings-field">
-            <label htmlFor="setting-laneExits"><strong>出口地址（一行一条）</strong><small>http / https / socks5 / socks5h；加 #pool 表示轮换池端点（每次连接换 IP，因此不会被冷却）。</small></label>
-            <textarea id="setting-laneExits" name="laneExits" rows={4} className="settings-textarea"
-              placeholder={'http://127.0.0.1:7890\nsocks5://127.0.0.1:1080'}
-              value={state.draft.laneExits} onChange={event => update('laneExits', event.target.value)} />
-            <p className="settings-hint">地址按凭据对待：面板只显示掩码，改动请整段重新粘贴；留空则保持已存列表不变。</p>
+  const activeRef = { current: active }
+  const mounted = { current: true }
+
+  return (
+    <form className="settings-page" onSubmit={submit}>
+      <header className="page-header">
+        <h1>{t('settings.title')}</h1>
+        <div className="page-header-actions">
+          <Button type="submit" variant="primary" disabled={saving || !dirty}>
+            <Save size={16} className={saving ? 'spinning' : ''} />
+            {saving ? t('settings.saving') : dirty ? t('settings.save') : t('settings.upToDate')}
+          </Button>
+        </div>
+      </header>
+      {message && <div className="notice notice-enter" role="status">{message}<button className="text-button" onClick={() => setMessage('')}>{t('common.close')}</button></div>}
+      {error && <div className="notice error-notice notice-enter" role="alert"><CircleAlert size={16} /><span>{error}</span><button className="text-button" onClick={() => setError('')}>{t('common.close')}</button></div>}
+      <div className="settings-grid">
+        <Card className="settings-card">
+          <h2><Settings2 size={18} /> {t('settings.general')}</h2>
+          <div className="setting-row">
+            <label>{t('settings.enabled')}</label>
+            <label className="toggle">
+              <input type="checkbox" checked={state.draft.enabled} onChange={e => update('enabled', e.target.checked)} />
+              <span className="toggle-slider" />
+            </label>
           </div>
-          {numeric('laneMaxTries', '每回合最多换几个出口', '1–8。只在出口被限流（429）或 IP 被标记滥用（403）时才换。', 1, 8)}
-          <div className="settings-field">
-            <span><strong>当前出口</strong><small>{laneExitLabels.length === 0 ? '未配置专属出口，回落到全局出口或直连。' : '冷却中的出口会在本回合被跳过。'}</small></span>
-            <ul className="settings-exit-list">
-              {laneExitLabels.map((label, index) => <li key={`${label}:${index}`}><code>{label}</code></li>)}
-            </ul>
+          <div className="setting-row">
+            <label>{t('settings.port')}</label>
+            <Input type="number" min={0} max={65535} value={state.draft.port} onChange={e => update('port', Number(e.target.value) || 0)} />
+            {errors.port && <span className="setting-error">{errors.port}</span>}
           </div>
-          <div className="settings-field">
-            <span><strong>出口冷却</strong><small>上游解除封禁后，可用这里立即恢复全部出口。</small></span>
-            <Button variant="outline" disabled={saving || clearingExits} onClick={() => { void clearExits() }}>
-              {clearingExits ? <LoaderCircle size={15} className="spinning" /> : <RotateCcw size={15} />}{clearingExits ? '正在清除' : '清除冷却'}
+          <div className="setting-row">
+            <label>{t('settings.defaultMaxTokens')}</label>
+            <Input type="number" min={1} value={state.draft.defaultMaxTokens} onChange={e => update('defaultMaxTokens', Number(e.target.value) || 0)} />
+            {errors.defaultMaxTokens && <span className="setting-error">{errors.defaultMaxTokens}</span>}
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.probeInterval')}</label>
+            <Input type="number" min={0} value={state.draft.probeIntervalMinutes} onChange={e => update('probeIntervalMinutes', Number(e.target.value) || 0)} />
+            {errors.probeIntervalMinutes && <span className="setting-error">{errors.probeIntervalMinutes}</span>}
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.laneMaxTries')}</label>
+            <Input type="number" min={1} value={state.draft.laneMaxTries} onChange={e => update('laneMaxTries', Number(e.target.value) || 0)} />
+            {errors.laneMaxTries && <span className="setting-error">{errors.laneMaxTries}</span>}
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.autoUpdateExtensions')}</label>
+            <label className="toggle">
+              <input type="checkbox" checked={state.draft.autoUpdateExtensions} onChange={e => update('autoUpdateExtensions', e.target.checked)} />
+              <span className="toggle-slider" />
+            </label>
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.developerPlugins')}</label>
+            <label className="toggle">
+              <input type="checkbox" checked={state.draft.developerPlugins} onChange={e => update('developerPlugins', e.target.checked)} />
+              <span className="toggle-slider" />
+            </label>
+          </div>
+        </Card>
+        <Card className="settings-card">
+          <h2><RotateCcw size={18} /> {t('settings.api')}</h2>
+          <div className="setting-row">
+            <label>{t('settings.managementKey')}</label>
+            <div className="key-display">
+              <Input type="password" value={state.saved.managementKey} readOnly />
+              <Button variant="ghost" onClick={() => navigator.clipboard.writeText(state.saved.managementKey).then(() => { /* copied */ })}>
+                {t('common.copied')}
+              </Button>
+            </div>
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.forwardKey')}</label>
+            <div className="key-display">
+              <Input type="password" value={state.saved.forwardKey} readOnly />
+              <Button variant="ghost" onClick={() => navigator.clipboard.writeText(state.saved.forwardKey).then(() => { /* copied */ })}>
+                {t('common.copied')}
+              </Button>
+            </div>
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.rotateManagementKey')}</label>
+            <Button variant="secondary" onClick={async () => { try { const r = await host.rotateKey(); alert(t('settings.keyRotated', { key: r.key })) } catch (e) { alert(connectionError(e, t)) } }}>
+              <RotateCcw size={16} /> {t('settings.rotate')}
             </Button>
           </div>
-          {exitNote && <p className="settings-hint" role="status">{exitNote}</p>}
         </Card>
-        <div className="settings-footer"><span role="status" aria-live="polite" className={statusClass}><span className="settings-status-dot" aria-hidden="true" />{saving ? '正在保存，请稍候…' : dirty ? '有尚未保存的修改' : message || '当前设置已同步'}</span>
-          <div className="settings-actions"><Button variant="outline" disabled={!dirty || saving} onClick={() => {
-            setState(previous => ({ ...previous, draft: settingsDraft(previous.saved) }))
-            setErrors({}); setError(''); setMessage('')
-          }}><RotateCcw size={15} />撤销修改</Button>
-            <Button type="submit" disabled={!dirty || saving}>{saving ? <LoaderCircle size={15} className="spinning" /> : message && !dirty ? <Check size={15} /> : <Save size={15} />}{saving ? '正在保存' : '保存设置'}</Button></div>
-        </div>
-      </fieldset>
-      {error && <p className="settings-save-error" role="alert"><CircleAlert size={16} /><span>{error}</span></p>}
+        <Card className="settings-card">
+          <h2><ShieldCheck size={18} /> {t('settings.lan')}</h2>
+          <div className="setting-row">
+            <label>{t('settings.lanEnabled')}</label>
+            <label className="toggle">
+              <input type="checkbox" checked={state.draft.standaloneLanEnabled} onChange={e => update('standaloneLanEnabled', e.target.checked)} />
+              <span className="toggle-slider" />
+            </label>
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.lanPort')}</label>
+            <Input type="number" min={0} max={65535} value={state.draft.standaloneLanPort} onChange={e => update('standaloneLanPort', Number(e.target.value) || 0)} />
+          </div>
+          <div className="setting-row">
+            <label>{t('settings.lanKey')}</label>
+            <div className="key-display">
+              <Input type="password" value={state.saved.standaloneLanKey} readOnly />
+              <Button variant="ghost" onClick={() => navigator.clipboard.writeText(state.saved.standaloneLanKey).then(() => { /* copied */ })}>
+                {t('common.copied')}
+              </Button>
+            </div>
+          </div>
+        </Card>
+        <Card className="settings-card">
+          <h2><RefreshCw size={18} /> {t('settings.freeLaneExits')}</h2>
+          <div className="setting-row">
+            <span>{t('settings.activeExits', { count: laneExitLabels.length })}</span>
+          </div>
+          {laneExitLabels.length > 0 && (
+            <div className="exit-list">
+              {laneExitLabels.map(label => (
+                <div key={label} className="exit-item"><span>{label}</span></div>
+              ))}
+            </div>
+          )}
+          <div className="setting-row">
+            <Button variant="secondary" onClick={clearExits} disabled={clearingExits || laneExitLabels.length === 0}>
+              <RefreshCw size={16} className={clearingExits ? 'spinning' : ''} />
+              {clearingExits ? t('settings.clearing') : t('settings.clearExits')}
+            </Button>
+          </div>
+          {exitNote && <div className="exit-note">{exitNote}</div>}
+        </Card>
+        <Card className="settings-card">
+          <h2>{t('settings.dataDir')}</h2>
+          <div className="setting-row">
+            <code>{summary.dataDir}</code>
+          </div>
+        </Card>
+      </div>
     </form>
-    <p className="footnote">配置保存在当前独立服务的数据目录中。页面读取和保存设置不会直接发送模型推理请求。</p>
-  </div>
+  )
 }

@@ -409,7 +409,7 @@ export function resolveClientExecutable(
     } as Record<string, string>
   )[id];
   if (!packageName || !/\.(cmd|bat)$/i.test(plan.executable))
-    throw error("此客户端需要 EXE 或受支持的 npm 启动器");
+    throw error("此客户端需要 EXE 或支持的 npm 启动器");
   const shimDirectory = path.dirname(plan.executable);
   for (const packageRoot of [
     path.join(shimDirectory, "node_modules", packageName),
@@ -441,7 +441,7 @@ export function resolveClientExecutable(
     if (/\.(?:js|mjs|cjs)$/i.test(file))
       return { ...plan, executable: nodePath, args: [file, ...plan.args] };
   }
-  throw error("无法解析 npm 启动器，请选择对应客户端的可执行文件", 409);
+  throw error("无法解析 npm 启动器，请选择对应的客户端可执行文件", 409);
 }
 
 export function createWorkbench({
@@ -460,7 +460,7 @@ export function createWorkbench({
   if (fs.existsSync(file)) {
     settings = JSON.parse(fs.readFileSync(file, "utf8"));
     if (!settings || typeof settings !== "object" || Array.isArray(settings))
-      throw new Error("客户端配置文件无效");
+      throw new Error("Client config file invalid");
   }
   const owned = new Map<string, any>();
   const launching = new Set<string>();
@@ -472,7 +472,7 @@ export function createWorkbench({
   const definition = (id: string) => CLIENTS.find((client) => client.id === id);
   const clientFor = (id: string) => {
     const source = definition(id);
-    if (!source) throw error("未知客户端");
+    if (!source) throw error("Unknown client");
     const configured = settings[id] ?? {};
     const executable =
       configured.executable || findExecutable(source, env, platform, home);
@@ -492,10 +492,10 @@ export function createWorkbench({
   }
   function validatedPatch(patch: any) {
     if (!patch || typeof patch !== "object" || Array.isArray(patch))
-      throw error("客户端设置无效");
+      throw error("无效的客户端设置");
     const previous = clientFor(patch.id);
     if (owned.has(patch.id) || launching.has(patch.id))
-      throw error("请先关闭此客户端再修改配置", 409);
+      throw error("Please close this client before modifying settings", 409);
     const next = { ...settings[patch.id] };
     for (const name of Object.keys(patch)) {
       if (!["id", "executable", "cwd", "model", "mode"].includes(name))
@@ -508,21 +508,21 @@ export function createWorkbench({
         patch[field].length > 4096 ||
         /[\0\r\n]/.test(patch[field])
       )
-        throw error("客户端设置无效");
+        throw error("无效的客户端设置");
       next[field] = patch[field].trim();
     }
     if (patch.mode !== undefined) {
       if (!["native", "gateway"].includes(patch.mode))
         throw error("请选择有效的启动模式");
       if (previous.nativeOnly && patch.mode !== "native")
-        throw error("此管理器使用自身配置启动");
+        throw error("此管理器使用自己的配置启动");
       next.mode = patch.mode;
     }
     if (
       next.executable &&
       (!path.isAbsolute(next.executable) || !regular(next.executable))
     )
-      throw error("可执行文件不存在，请填写绝对路径");
+      throw error("未找到可执行文件，请提供绝对路径");
     if (
       platform === "win32" &&
       next.executable &&
@@ -530,7 +530,7 @@ export function createWorkbench({
     )
       throw error("请选择 EXE 或命令启动器");
     if (next.cwd && (!path.isAbsolute(next.cwd) || !directory(next.cwd)))
-      throw error("工作目录不存在，请填写绝对路径");
+      throw error("工作目录不存在，请提供绝对路径");
     return next;
   }
   function saveBatch(patches: any[]) {
@@ -540,7 +540,7 @@ export function createWorkbench({
       patches.some((row) => !row || typeof row !== "object") ||
       new Set(patches.map((row) => row.id)).size !== patches.length
     )
-      throw error("客户端配置批次无效");
+      throw error("Invalid client config batch");
     const updated = { ...settings };
     for (const patch of patches) updated[patch.id] = validatedPatch(patch);
     privateWrite(file, JSON.stringify(updated, null, 2) + "\n");
@@ -553,15 +553,15 @@ export function createWorkbench({
   }
   async function launch({ id }: { id: string }) {
     if (disposed) throw error("工作台正在停止", 503);
-    if (launching.has(id) || owned.has(id)) throw error("客户端已经启动", 409);
+    if (launching.has(id) || owned.has(id)) throw error("客户端已在运行", 409);
     const client = clientFor(id);
     if (!client.installed)
-      throw error("尚未找到客户端，请先安装或设置可执行文件路径", 409);
+      throw error("未找到客户端，请先安装或设置可执行文件路径", 409);
     if (!directory(client.cwd)) throw error("工作目录不存在", 409);
     if (client.mode === "gateway") {
-      if (info().enabled === false) throw error("本地推理服务已暂停", 409);
+      if (info().enabled === false) throw error("Local inference service paused", 409);
       if (!modelRows().some((row: any) => row.id === client.model))
-        throw error("所选模型当前不可用，请重新选择", 409);
+        throw error("选中的模型当前不可用，请重新选择", 409);
     }
     launching.add(id);
     const launchController = new AbortController();
@@ -649,10 +649,10 @@ export function createWorkbench({
       child.unref?.();
       return { ok: true, pid: child.pid, message: `已启动 ${client.name}` };
     } catch (failure: any) {
-      history.set(id, { error: "启动失败，请检查客户端路径与安装状态" });
+      history.set(id, { error: "Launch failed, check client path and installation status" });
       throw failure.statusCode
         ? failure
-        : error("启动失败，请检查客户端路径与安装状态", 500);
+        : error("Launch failed, check client path and installation status", 500);
     } finally {
       launching.delete(id);
       launchControllers.delete(id);
@@ -661,7 +661,7 @@ export function createWorkbench({
   async function stop({ id }: { id: string }) {
     clientFor(id);
     const child = owned.get(id);
-    if (!child) throw error("该客户端没有由本工作台启动的进程", 409);
+    if (!child) throw error("该客户端没有由此工作台启动的进程", 409);
     if (child.terminal) {
       await child.terminal.stop();
       if (owned.get(id) === child) owned.delete(id);

@@ -95,9 +95,9 @@ export const attachments = {
       }
     }
     if (type !== mediaType || !width || !height)
-      throw new Error("图片类型与字节不符，或缺少有效尺寸");
+      throw new Error("Image type and bytes mismatch, or missing valid dimensions");
     if (width > 8192 || height > 8192 || bytes.length > 20 * 1024 * 1024)
-      throw new Error("图片超出尺寸或大小限制");
+      throw new Error("Image exceeds dimension or size limit");
     return {
       attachmentId: `sha256:${crypto.createHash("sha256").update(bytes).digest("hex")}`,
       mediaType,
@@ -109,7 +109,7 @@ export const attachments = {
   },
   async readImage(ref: any) {
     if (!(ref?.data instanceof Uint8Array))
-      throw new Error("图片引用不属于当前请求");
+      throw new Error("Image reference does not belong to current request");
     return { data: ref.data, ref };
   },
 };

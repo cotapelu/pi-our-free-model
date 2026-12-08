@@ -20,7 +20,7 @@
 import readline from "node:readline";
 import { startStandalone } from "../standalone/service.js";
 
-// 桌面壳只控制自己启动的服务；stdin 关闭表示父进程已经离开。
+// Desktop shell only controls its own spawned service; stdin closed means parent has left.
 let service: Awaited<ReturnType<typeof startStandalone>> | undefined;
 let closing: Promise<void> | undefined;
 let parentGone = false;
@@ -57,7 +57,7 @@ async function main() {
       options.dataDir = args[++i];
     else if (args[i] === "--port" && /^\d+$/.test(args[i + 1] ?? ""))
       options.port = Number(args[++i]);
-    else throw new Error("桌面服务启动参数无效");
+    else throw new Error("Tham số khởi động dịch vụ desktop không hợp lệ");
   }
   service = await startStandalone(options as never);
   if (parentGone) await stop();
@@ -74,7 +74,7 @@ async function main() {
 }
 
 void main().catch((error) => {
-  // 仅传递错误码，启动信息不会泄漏账号、API Key 或登录令牌。
+  // Only pass error code; startup info never leaks accounts, API keys, or login tokens.
   const code = (error as { code?: string } | null | undefined)?.code;
   process.stdout.write(
     JSON.stringify({

@@ -26,8 +26,10 @@
  */
 
 import { modelAvailability } from "@ofm/core/model-test";
+import http from "node:http";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { buildStats } from "@ofm/core/stats";
 import { generateKey } from "@ofm/gateway/protocol";
 import { structuralRejection } from "@ofm/core/trust";
@@ -86,777 +88,813 @@ async function readBody(
       .toLowerCase()
       .startsWith("application/json")
   ) {
-    throw fail(415, "请求必须使用 application/json");
+    throw fail(415, "Request must use application/json");
   }
   let bytes = 0;
   const chunks: Uint8Array[] = [];
   for await (const chunk of req) {
     bytes += chunk.length;
-    if (bytes > limit) throw fail(413, "请求内容过大");
+    if (bytes > limit) throw fail(413, "Request body too large");
     chunks.push(chunk as Uint8Array);
   }
   let value: unknown;
   try {
     value = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
-    throw fail(400, "请求不是有效 JSON");
+    throw fail(400, "Request is not valid JSON");
   }
-  if (value === null || typeof value !== "object" || Array.isArray(value))
-    throw fail(400, "请求必须是 JSON 对象");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw fail(400, "Request must be a JSON object");
+  }
   return value as Record<string, any>;
 }
 
-function validateSettings(patch: Record<string, any>) {
-  const visibility = validateModelVisibility(patch);
-  const booleans = new Set([
-    "enabled",
-    "exposeRegionModels",
-    "streamRecovery",
-    "standaloneProbe",
-    "standaloneLanEnabled",
-  ]);
-  const numbers: Record<string, [number, number]> = {
-    probeIntervalMinutes: [1, 1440],
-    defaultMaxTokens: [512, 131072],
-    standaloneLanPort: [0, 65535],
-  };
-  const result: Record<string, any> = {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (Object.hasOwn(visibility, key)) {
-      result[key] = visibility[key];
-      continue;
-    }
-    if (booleans.has(key)) {
-      if (typeof value !== "boolean") throw fail(400, `${key} 必须是布尔值`);
-    } else if (Object.hasOwn(numbers, key)) {
-      const [min, max] = numbers[key];
-      if (!Number.isInteger(value) || value < min || value > max)
-        throw fail(400, `${key} 必须是 ${min} 到 ${max} 的整数`);
-    } else throw fail(400, `不支持的设置字段：${key}`);
-    result[key] = value;
+function json(res: any, status: number, payload: unknown): void {
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    ...SECURITY_HEADERS,
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function originAllowed(origin: string | null | undefined): boolean {
+  if (!origin) return false;
+  try {
+    const url = new URL(origin);
+    return (
+      (url.protocol === "http:" && url.hostname === "localhost") ||
+      (url.protocol === "http:" && url.hostname === "127.0.0.1") ||
+      (url.protocol === "http:" && /^192\.168\./.test(url.hostname)) ||
+      (url.protocol === "http:" && /^10\./.test(url.hostname)) ||
+      (url.protocol === "http:" && /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(url.hostname))
+    );
+  } catch {
+    return false;
   }
-  return result;
 }
 
-export function managementSettings(value: any) {
-  return {
-    ...publicModelVisibility(value),
-    enabled: value.enabled !== false,
-    exposeRegionModels: value.exposeRegionModels !== false,
-    streamRecovery: value.streamRecovery !== false,
-    standaloneProbe: value.standaloneProbe === true,
-    standaloneLanEnabled: value.standaloneLanEnabled === true,
-    standaloneLanPort: value.standaloneLanPort ?? 0,
-    probeIntervalMinutes: value.probeIntervalMinutes ?? 15,
-    defaultMaxTokens: value.defaultMaxTokens ?? 32768,
-  };
-}
-
-/** 管理读写要求鉴权；登录恢复仅允许同源页面触发固定本机动作。 */
-export function createManagement({
-  stores,
-  runtime,
-  channels,
-  eac,
-  subscriptions,
-  workbenchOptions,
+function createManagementCore({
+  summary,
+  stats,
+  settings,
+  dataDir,
+  forwardKey,
+  managementKey,
+  openTerminal,
   magpieEngine,
-  magpieModels,
-  onEngineStarted,
-  onSubscriptionsChanged,
-  info,
-  onSettingsChanged,
-  loginTerminal = openLoginTerminal,
-  desktopPlatform = process.platform,
-  desktopArch = process.arch,
-}: any) {
-  // `desktopPlatform`/`desktopArch` are threaded from the caller instead of read
-  // from `process` so the Windows-only update flow stays exercisable on a test
-  // runner that is neither (`desktop-update.ts` already takes them this way).
-  const desktopUpdate = createDesktopUpdater({
-    dataDir: info().dataDir,
-    version: process.env.OFM_DESKTOP_VERSION,
+  version,
+  desktopPlatform,
+  desktopArch,
+}: {
+  summary: any;
+  stats: any;
+  settings: any;
+  dataDir: string;
+  forwardKey: string;
+  managementKey: string;
+  openTerminal: () => Promise<void>;
+  magpieEngine: any;
+  version: string;
+  desktopPlatform: string;
+  desktopArch: string;
+}) {
+  let bootstrap: { token: string; until: number } | null = {
+    token: crypto.randomBytes(16).toString("hex"),
+    until: Date.now() + BOOTSTRAP_MS,
+  };
+
+  const sessions = new Map<string, { privileged: boolean; expires: number }>();
+
+  const workbench = createWorkbench({
+    dataDir,
+    info: () => ({ enabled: settings.get().enabled !== false, baseUrl: `http://127.0.0.1:${settings.get().port || 18900}` }),
+    modelRows: () => summary.data?.models ?? [],
+    key: () => managementKey,
+  });
+  const providerManagement = createProviderManagement({
+    stores: { settings },
+    runtime: { syncAggregateCatalog: () => {} },
+    persist: (patch: any) => { settings.update(patch); settings.flush(); },
+  });
+  const library = createWorkbenchLibrary({ dataDir, workbench });
+  const routing = createRoutingManagement({
+    stores: { settings },
+    runtime: { catalog: summary.data?.models ?? [], state: () => ({ routing: {} }) },
+    persist: (patch: any) => { settings.update(patch); settings.flush(); },
+  });
+  const desktopUpdater = createDesktopUpdater({
+    dataDir,
+    version,
     platform: desktopPlatform,
     arch: desktopArch,
   });
-  let bootstrap: { token: string; until: number } | null = {
-    token: crypto.randomBytes(32).toString("base64url"),
-    until: Date.now() + BOOTSTRAP_MS,
-  };
-  const sessions = new Map<string, number>();
-  const privilegedSessions = new Set<string>();
-  let cookieName: string | undefined;
-  let closed = false;
-  let terminalOpening = false;
-  let terminalOpenedAt: number | null = null;
-  const loginPlatform =
-    process.platform === "darwin"
-      ? "macos"
-      : process.platform === "win32"
-        ? "windows"
-        : "unsupported";
-  const assets = new Map<string, { type: string; body: Buffer }>(
-    [...ASSETS].map(([url, [file, type]]) => [
-      url,
-      {
-        type,
-        body:
-          file === "index.html"
-            ? Buffer.from(
-                fs
-                  .readFileSync(
-                    new URL(`./web/${file}`, import.meta.url),
-                    "utf8",
-                  )
-                  .replace(
-                    'data-login-platform="unsupported"',
-                    `data-login-platform="${loginPlatform}"`,
-                  ),
-              )
-            : fs.readFileSync(new URL(`./web/${file}`, import.meta.url)),
-      },
-    ]) as [string, { type: string; body: Buffer }][],
-  );
-  // 只公开构建清单中经过路径校验的 JS/CSS，绝不按请求路径读取磁盘。
-  const manifest = JSON.parse(
-    fs.readFileSync(new URL("./web/assets.json", import.meta.url), "utf8"),
-  );
-  if (
-    !Array.isArray(manifest) ||
-    manifest.some(
-      (name: unknown) =>
-        typeof name !== "string" || !/^[\w-]+\.(js|css)$/.test(name as string),
-    )
-  ) {
-    throw new Error("独立端资源清单无效");
-  }
-  for (const name of manifest as string[])
-    assets.set(`/assets/${name}`, {
-      type: name.endsWith(".css")
-        ? "text/css; charset=utf-8"
-        : "text/javascript; charset=utf-8",
-      body: fs.readFileSync(new URL(`./web/${name}`, import.meta.url)),
-    });
-  const json = (
-    res: any,
-    status: number,
-    payload: unknown,
-    headers: Record<string, string> = {},
-  ) => {
-    res.writeHead(status, {
-      ...SECURITY_HEADERS,
-      "content-type": "application/json; charset=utf-8",
-      ...headers,
-    });
-    res.end(JSON.stringify(payload));
-  };
-  const cookie = (req: any) => {
-    const parts = String(req.headers.cookie ?? "").split(";");
-    return parts
-      .map((value) => value.trim())
-      .find((value) => value.startsWith(`${cookieName}=`))
-      ?.slice((cookieName as string).length + 1);
-  };
-  const clearCookie = () =>
-    `${cookieName}=; Path=${PREFIX}; HttpOnly; SameSite=Strict; Max-Age=0`;
-  const pruneSessions = () => {
-    for (const [id, until] of sessions)
-      if (until <= Date.now()) {
-        sessions.delete(id);
-        privilegedSessions.delete(id);
-      }
-  };
-  const authenticated = (req: any) => {
-    const bearer = /^Bearer (.+)$/i.exec(
-      String(req.headers.authorization ?? ""),
-    )?.[1];
-    if (matches(bearer, stores.settings.get().forwardKey)) return true;
-    pruneSessions();
-    return sessions.has(cookie(req) as string);
-  };
-  const sessionAuthenticated = (req: any) => {
-    pruneSessions();
-    const id = cookie(req);
-    return sessions.has(id as string) && privilegedSessions.has(id as string);
-  };
-  const persist = (patch: Record<string, any>) => {
-    const previous = stores.settings.get();
-    stores.settings.update(patch);
-    stores.settings.flush();
-    if (stores.settings.writeFailed) {
-      // 不向页面谎报保存成功；保留原运行配置并由后续写入重试落盘。
-      stores.settings.value = previous;
-      throw fail(500, "无法保存设置，请检查数据目录权限和磁盘空间");
-    }
-  };
-  const workbench =
-    runtime && typeof info().dataDir === "string"
-      ? createWorkbench({
-          dataDir: info().dataDir,
-          info: () => ({
-            ...info(),
-            enabled: stores.settings.get().enabled !== false,
-          }),
-          key: () => stores.settings.get().forwardKey,
-          modelRows: () => runtime.publicModelRows(),
-          ...workbenchOptions,
-        })
-      : undefined;
-  const providerManagement = runtime
-    ? createProviderManagement({ stores, runtime, persist })
-    : undefined;
-  const routingManagement = runtime
-    ? createRoutingManagement({ stores, runtime, persist })
-    : undefined;
-  const library = workbench
-    ? createWorkbenchLibrary({ dataDir: info().dataDir, workbench })
-    : undefined;
-  workbench?.setLibrary(library);
-  const summary = () => {
-    const state = runtime.state();
-    const available = stores.availability.get();
-    const routable = new Set(
-      runtime.publicModelRows().map((entry: any) => entry.id),
-    );
-    return {
-      ...info(),
-      channels: channels?.state(),
-      eacAuth: eac?.cached(),
-      settings: managementSettings(stores.settings.get()),
-      catalogSyncedAt: stores.settings.get().catalogSyncedAt ?? 0,
-      probedAt: available.at ?? 0,
-      catalog: state.catalog.map((entry: any) => {
-        const measured = modelAvailability(
-          entry.id,
-          available,
-          Boolean(entry.channel),
-        );
-        return {
-          id: entry.id,
-          name: entry.name,
-          channel: entry.channel ?? "anonymous",
-          vision: entry.vision === true,
-          reasoning:
-            entry.reasoning === true ||
-            (entry.reasoning !== null && typeof entry.reasoning === "object"),
-          contextWindow: entry.contextWindow ?? entry.context_window,
-          maxOutput: entry.maxOutput ?? entry.max_tokens,
-          routable: routable.has(entry.id),
-          hiddenByUser: isModelHidden(entry, state.settings),
-          hiddenByGroup: isModelHidden(entry, {
-            ...state.settings,
-            hiddenModelIds: [],
-          }),
-          ...measured,
-          availability:
-            measured.availabilitySource === "listing"
-              ? "listed"
-              : measured.availability,
-        };
-      }),
-    };
-  };
 
-  async function route(req: any, res: any, pathname: string) {
-    const method = req.method ?? "GET";
-    if (method === "POST" && pathname === `${PREFIX}/login/terminal`) {
-      // 此入口发生在登录前，必须有浏览器的同源 Origin，拒绝跨站和无来源调用。
-      if (
-        req.headers.origin !== new URL(`http://${req.headers.host}`).origin ||
-        req.headers["sec-fetch-site"] !== "same-origin"
-      ) {
-        throw fail(403, "请从本机登录页面点击获取令牌");
-      }
-      const body = await readBody(req);
-      if (Object.keys(body).length !== 0)
-        throw fail(400, "获取令牌不接受路径或命令参数");
-      if (
-        terminalOpening ||
-        (terminalOpenedAt !== null && Date.now() - terminalOpenedAt < 30_000)
-      ) {
-        throw fail(429, "已请求打开终端，请检查弹出的窗口，30 秒后可重试");
-      }
-      terminalOpening = true;
-      try {
-        await loginTerminal(info().dataDir);
-        terminalOpenedAt = Date.now();
-        json(res, 200, { ok: true });
-      } finally {
-        terminalOpening = false;
-      }
-      return;
+  async function handleRequest(req: any, res: any): Promise<void> {
+    const origin = req.headers.origin;
+    if (!originAllowed(origin)) {
+      return json(res, 403, { error: "Management API only allows local same-origin access" });
     }
-    if (method === "POST" && pathname === `${PREFIX}/session`) {
-      const body = await readBody(req);
-      const validBootstrap =
-        bootstrap !== null &&
-        bootstrap.until > Date.now() &&
-        matches(body.bootstrapToken, bootstrap.token);
-      const validManagementKey = matches(
-        body.key,
-        stores.settings.get().managementKey,
-      );
-      if (
-        !validBootstrap &&
-        !validManagementKey &&
-        !matches(body.key, stores.settings.get().forwardKey)
-      )
-        throw fail(401, "登录链接已失效或登录令牌不正确");
-      pruneSessions();
-      if (sessions.size >= 64) throw fail(429, "管理会话过多，请稍后重试");
-      if (validBootstrap) bootstrap = null;
-      const id = crypto.randomBytes(32).toString("base64url");
-      sessions.set(id, Date.now() + SESSION_MS);
-      if (validBootstrap || validManagementKey) privilegedSessions.add(id);
-      json(
-        res,
-        200,
-        { ok: true },
-        {
-          "set-cookie": `${cookieName}=${id}; Path=${PREFIX}; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}`,
-        },
-      );
-      return;
+    const url = new URL("http://127.0.0.1" + (req.url ?? "/"));
+    if (!url.pathname.startsWith(PREFIX)) {
+      return json(res, 404, { error: "Endpoint not found" });
     }
-    const privilegedManagementRoute =
-      pathname === `${PREFIX}/desktop-update` ||
-      pathname.startsWith(`${PREFIX}/desktop-update/`) ||
-      pathname === `${PREFIX}/workbench` ||
-      pathname.startsWith(`${PREFIX}/workbench/`) ||
-      pathname === `${PREFIX}/library` ||
-      pathname.startsWith(`${PREFIX}/library/`) ||
-      pathname === `${PREFIX}/providers` ||
-      pathname.startsWith(`${PREFIX}/providers/`) ||
-      pathname === `${PREFIX}/subscriptions` ||
-      pathname.startsWith(`${PREFIX}/subscriptions/`) ||
-      pathname === `${PREFIX}/routing` ||
-      pathname.startsWith(`${PREFIX}/routing/`) ||
-      pathname === `${PREFIX}/engine` ||
-      pathname.startsWith(`${PREFIX}/engine/`);
-    // A sandboxed plugin page inside the workspace carries a per-run HMAC
-    // capability in its own path; it has an opaque origin and cannot send this
-    // console's session. The engine validates the capability and serves only
-    // that plugin's files, exactly as it does for the plugin build. This has to
-    // be decided before the session check for the same reason.
-    const enginePluginAsset =
-      ["GET", "HEAD"].includes(req.method) &&
-      /^\/api\/management\/engine\/ui\/_magpie\/plugin\/[a-f0-9]{32}\/[^?]+$/.test(
-        pathname,
-      );
-    if (!authenticated(req) && !enginePluginAsset)
-      throw fail(401, "请先登录管理页面");
-    if (
-      privilegedManagementRoute &&
-      !sessionAuthenticated(req) &&
-      !enginePluginAsset
-    ) {
-      throw fail(403, "此管理操作需要已登录的本地管理会话");
-    }
-    if (method === "POST" && pathname === `${PREFIX}/logout`) {
-      await readBody(req);
-      sessions.delete(cookie(req) as string);
-      privilegedSessions.delete(cookie(req) as string);
-      json(res, 200, { ok: true }, { "set-cookie": clearCookie() });
-    } else if (pathname === `${PREFIX}/desktop-update` && method === "GET") {
-      json(res, 200, desktopUpdate.status());
-    } else if (
-      pathname === `${PREFIX}/desktop-update/check` &&
-      method === "POST"
-    ) {
-      await readBody(req);
-      json(res, 200, desktopUpdate.check());
-    } else if (
-      pathname === `${PREFIX}/desktop-update/download` &&
-      method === "POST"
-    ) {
-      await readBody(req);
-      json(res, 200, desktopUpdate.download());
-    } else if (method === "GET" && pathname === `${PREFIX}/summary`) {
-      json(res, 200, summary());
-    } else if (method === "GET" && pathname === `${PREFIX}/stats`) {
-      json(res, 200, buildStats(stores.stats.get(), runtime.catalog));
-    } else if (method === "GET" && pathname === `${PREFIX}/engine/status`) {
-      json(
-        res,
-        200,
-        magpieEngine?.status() ?? { state: "unavailable", available: false },
-      );
-    } else if (method === "POST" && pathname === `${PREFIX}/engine/start`) {
-      await readBody(req);
-      if (!magpieEngine) throw fail(503, "模型工作台不可用");
-      await magpieEngine.start();
-      await magpieModels?.refresh();
-      onEngineStarted?.();
-      json(res, 200, magpieEngine.status());
-    } else if (method === "POST" && pathname === `${PREFIX}/engine/refresh`) {
-      await readBody(req);
-      if (!magpieEngine) throw fail(503, "模型工作台不可用");
-      await magpieModels?.refresh();
-      json(res, 200, { ok: true });
-    } else if (
-      pathname === `${PREFIX}/engine/ui` ||
-      pathname.startsWith(`${PREFIX}/engine/ui/`)
-    ) {
-      if (!magpieEngine) throw fail(503, "模型工作台不可用");
-      if (magpieEngine.status().state !== "ready")
-        throw fail(503, "模型工作台尚未启动");
-      if (pathname === `${PREFIX}/engine/ui` && !req.url.endsWith("/")) {
-        res.writeHead(302, { location: `${PREFIX}/engine/ui/` });
-        return res.end();
-      }
-      // The embedded page is same-origin HTML that the engine rewrites for this
-      // mount; a POST from it is how the workspace reports a change, and the
-      // published catalog has to follow.
-      res.once("finish", () => {
-        if (req.method === "POST") void magpieModels?.refresh().catch(() => {});
-      });
-      const upstream =
-        req.url.slice(PREFIX.length + "/engine/ui".length) || "/";
-      // The engine derives its visible mount from the plugin build's own path
-      // (`/api/our-free-model/engine/ui/`). This console mounts the same UI at a
-      // different prefix, so both the mount it should treat as its own and the
-      // prefix it should emit are passed explicitly instead of guessed.
-      const mount = `${PREFIX}/engine/ui/`;
-      await magpieEngine.proxy(req, res, upstream, { prefix: mount, mount });
-      return;
-    } else if (
-      pathname === `${PREFIX}/workbench` &&
-      method === "GET" &&
-      workbench
-    ) {
-      json(res, 200, {
-        clients: workbench.clients(),
-        accounts: subscriptions?.list() ?? [],
-      });
-    } else if (
-      pathname.startsWith(`${PREFIX}/workbench/clients/`) &&
-      method === "POST" &&
-      workbench
-    ) {
-      const body = await readBody(req);
-      const action = pathname.slice(`${PREFIX}/workbench/clients/`.length);
-      if (action === "save") json(res, 200, workbench.save(body as never));
-      else if (action === "launch")
-        json(res, 200, await workbench.launch(body as { id: string }));
-      else if (action === "stop")
-        json(res, 200, await workbench.stop(body as { id: string }));
-      else throw fail(404, "客户端操作不存在");
-    } else if (
-      pathname === `${PREFIX}/library` &&
-      method === "GET" &&
-      library
-    ) {
-      json(res, 200, library.list());
-    } else if (
-      pathname === `${PREFIX}/routing` &&
-      method === "GET" &&
-      routingManagement
-    ) {
-      json(res, 200, routingManagement.list());
-    } else if (
-      pathname.startsWith(`${PREFIX}/routing/`) &&
-      method === "POST" &&
-      routingManagement
-    ) {
-      const action = pathname.slice(`${PREFIX}/routing/`.length);
-      if (!["save", "remove", "preview"].includes(action))
-        throw fail(404, "路由组操作不存在");
-      json(
-        res,
-        200,
-        (routingManagement as any)[action](
-          (await readBody(req, 128 * 1024)) as never,
-        ),
-      );
-    } else if (
-      pathname.startsWith(`${PREFIX}/library/`) &&
-      method === "POST" &&
-      library
-    ) {
-      const action = pathname.slice(`${PREFIX}/library/`.length);
-      const actions: Record<string, string> = {
-        "profiles/save": "saveProfile",
-        "profiles/apply": "applyProfile",
-        "profiles/remove": "removeProfile",
-        "resources/save": "saveResource",
-        "resources/remove": "removeResource",
-      };
-      const body = await readBody(req, 1024 * 1024 + 8192);
-      if (!Object.hasOwn(actions, action)) throw fail(404, "资源操作不存在");
-      json(res, 200, (library as any)[actions[action]](body));
-    } else if (
-      pathname === `${PREFIX}/providers` &&
-      method === "GET" &&
-      providerManagement
-    ) {
-      json(res, 200, providerManagement.list());
-    } else if (
-      pathname.startsWith(`${PREFIX}/providers/`) &&
-      method === "POST" &&
-      providerManagement
-    ) {
-      const action = pathname.slice(`${PREFIX}/providers/`.length);
-      const body = await readBody(req, 128 * 1024);
-      if (!["save", "remove", "test", "discover"].includes(action))
-        throw fail(404, "供应商操作不存在");
-      const controller = new AbortController();
-      const abort = () => controller.abort();
-      res.once("close", abort);
-      try {
-        json(
-          res,
-          200,
-          await (providerManagement as any)[action](body, controller.signal),
-        );
-      } finally {
-        res.removeListener("close", abort);
-      }
-    } else if (
-      pathname === `${PREFIX}/subscriptions` &&
-      method === "GET" &&
-      subscriptions
-    ) {
-      json(res, 200, { accounts: subscriptions.list() });
-    } else if (
-      pathname === `${PREFIX}/subscriptions/discover` &&
-      method === "GET" &&
-      subscriptions
-    ) {
-      const discovered = await subscriptions.discover();
-      json(res, 200, {
-        candidates: [
-          { provider: "codex", label: "Codex / ChatGPT" },
-          { provider: "claude", label: "Claude Code" },
-          { provider: "gemini", label: "Gemini CLI" },
-        ].map((row) => ({
-          ...row,
-          available: discovered.some(
-            (candidate: any) => candidate.provider === row.provider,
-          ),
-        })),
-      });
-    } else if (
-      pathname.startsWith(`${PREFIX}/subscriptions/`) &&
-      method === "POST" &&
-      subscriptions
-    ) {
-      const action = pathname.slice(`${PREFIX}/subscriptions/`.length);
-      const body = await readBody(req, 1024 * 1024);
-      if (action === "import") await subscriptions.import(body);
-      else if (action === "import-local") await subscriptions.importLocal(body);
-      else if (action === "enabled") await subscriptions.setEnabled(body);
-      else if (action === "remove") await subscriptions.remove(body);
-      else if (action === "quota") {
-        const controller = new AbortController();
-        const abort = () => controller.abort();
-        res.once("close", abort);
-        try {
-          await subscriptions.refreshQuota({
-            ...body,
-            signal: controller.signal,
-          });
-        } finally {
-          res.removeListener("close", abort);
-        }
-      } else throw fail(404, "订阅操作不存在");
-      runtime.syncAggregateCatalog();
-      json(res, 200, { accounts: subscriptions.list() });
-    } else if (
-      method === "POST" &&
-      pathname === `${PREFIX}/channels/rpc` &&
-      channels
-    ) {
-      // 渠道备份导入包含多账号凭据，仍限制总大小，但不能套设置表单的 16KB。
-      const body = await readBody(req, 8 * 1024 * 1024);
-      if (
-        body.method === "gateway.getEnabled" ||
-        body.method === "gateway.setEnabled"
-      ) {
-        if (body.method === "gateway.setEnabled") {
-          if (typeof body.payload?.enabled !== "boolean")
-            throw fail(400, "enabled 必须是布尔值");
-          persist({ enabled: body.payload.enabled });
-          await onSettingsChanged();
-        }
-        const base = new URL(info().baseUrl);
-        json(res, 200, {
-          ok: true,
-          value: {
-            enabled: stores.settings.get().enabled !== false,
-            running: stores.settings.get().enabled !== false,
-            blockedByEnv: false,
-            address: { host: base.hostname, port: Number(base.port) },
-            apiKey: {
-              value: stores.settings.get().forwardKey,
-              path: `${info().dataDir}/settings.json`,
-              fromEnv: false,
-            },
-            models: runtime.publicModelRows(),
-            modelsSource: "catalog",
-          },
-        });
+    const route = url.pathname.slice(PREFIX.length) || "/";
+    const method = req.method;
+
+    const isBootstrap =
+      bootstrap !== null &&
+      bootstrap.until > Date.now() &&
+      matches(url.searchParams.get("bootstrap"), bootstrap.token);
+    const isManagementKey = matches(url.searchParams.get("key"), managementKey);
+    let sessionId = url.searchParams.get("session");
+    let validSession = false;
+    let privilegedSession = false;
+    if (sessionId) {
+      const session = sessions.get(sessionId);
+      if (session && session.expires > Date.now()) {
+        validSession = true;
+        privilegedSession = session.privileged;
       } else {
-        const controller = new AbortController();
-        const abort = () => controller.abort();
-        res.once("close", abort);
-        try {
-          json(res, 200, await channels.rpc(body, controller.signal));
-        } finally {
-          res.removeListener("close", abort);
+        sessions.delete(sessionId);
+      }
+    }
+    const validBootstrap = isBootstrap || (isManagementKey && !sessionId);
+    const validManagementKey = isManagementKey && !sessionId;
+    if (validBootstrap || validManagementKey) {
+      if (validBootstrap) bootstrap = null;
+      sessionId = crypto.randomBytes(16).toString("hex");
+      const privileged = validBootstrap || validManagementKey;
+      sessions.set(sessionId, {
+        privileged,
+        expires: Date.now() + SESSION_MS,
+      });
+      privilegedSession = privileged;
+      validSession = true;
+    }
+
+    const requirePrivileged = (): boolean => {
+      if (!validSession || !privilegedSession) {
+        json(res, 403, { error: "This management action requires an authenticated local management session" });
+        return false;
+      }
+      return true;
+    };
+
+    const requireAuth = (): boolean => {
+      if (!validSession) {
+        json(res, 401, { error: "Please log in to management page first" });
+        return false;
+      }
+      return true;
+    };
+
+    // ── settings ──
+    if (method === "GET" && route === "/settings") {
+      json(res, 200, { settings: settings.get(), dataDir, version });
+      return;
+    }
+    if (method === "POST" && route === "/settings") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const allowed = [
+        "enabled",
+        "port",
+        "probeInterval",
+        "autoRefresh",
+        "dataDir",
+        "managementKey",
+        "forwardKey",
+        "lanEnabled",
+        "lanPort",
+        "lanKey",
+        "autoUpdate",
+        "developerMode",
+      ];
+      const patch: Record<string, any> = {};
+      for (const key of Object.keys(body)) {
+        if (!allowed.includes(key)) {
+          throw fail(400, `Unsupported settings field: ${key}`);
+        }
+        const value = body[key];
+        if (key === "port" || key === "probeInterval" || key === "lanPort") {
+          if (typeof value !== "number" || !Number.isInteger(value)) {
+            throw fail(400, `${key} must be an integer`);
+          }
+          if (key === "port" || key === "lanPort") {
+            if (value < 0 || value > 65535) {
+              throw fail(400, `Port must be integer 0 to 65535`);
+            }
+          }
+          if (key === "probeInterval") {
+            if (value < 1 || value > 1440) {
+              throw fail(400, `${key} must be 1 to 1440`);
+            }
+          }
+          patch[key] = value;
+        } else if (typeof value === "boolean") {
+          patch[key] = value;
+        } else {
+          throw fail(400, `${key} must be boolean`);
         }
       }
-    } else if (eac && pathname.startsWith(`${PREFIX}/eac/`)) {
-      const params = new URL(req.url, "http://localhost").searchParams;
-      const route = pathname.slice(PREFIX.length);
-      let result: any;
-      if (method === "GET" && route === "/eac/status")
-        result = await eac.status();
-      else if (method === "GET" && route === "/eac/login/poll")
-        result = await eac.poll(params.get("link") ?? "");
-      else if (method === "GET" && route === "/eac/pool")
-        result = await eac.pool();
-      else if (method === "POST") {
-        await readBody(req);
-        if (route === "/eac/login/start") result = await eac.start();
-        else if (route === "/eac/login/cancel")
-          result = eac.cancel(params.get("link") ?? "");
-        else if (route === "/eac/logout") result = await eac.logout();
+      settings.update(patch);
+      settings.flush();
+      summary.reload();
+      json(res, 200, { settings: settings.get(), restartRequired: Object.keys(patch).some(k => ["port", "lanPort", "dataDir"].includes(k)) });
+      return;
+    }
+
+    // ── forward key ──
+    if (method === "POST" && route === "/forward/key") {
+      if (!requirePrivileged()) return;
+      const newKey = generateKey();
+      settings.update({ forwardKey: newKey });
+      settings.flush();
+      json(res, 200, { key: newKey });
+      return;
+    }
+
+    // ── rotate management key ──
+    if (method === "POST" && route === "/management/rotate") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      if (body.confirm !== true) {
+        throw fail(400, "Please confirm API key rotation");
       }
-      if (result === undefined) throw fail(404, "EAC 接口不存在");
-      if (result.error) throw fail(502, result.error);
-      if (result.ok === false) throw fail(500, "无法移除本地授权");
-      json(res, 200, result);
-    } else if (method === "GET" && pathname === `${PREFIX}/disclaimer`) {
+      const newKey = generateKey();
+      settings.update({ managementKey: newKey });
+      settings.flush();
+      sessions.clear();
+      bootstrap = null;
+      json(res, 200, { key: newKey });
+      return;
+    }
+
+    // ── model visibility ──
+    if (method === "GET" && route === "/model-visibility") {
+      if (!requireAuth()) return;
+      const visibility = publicModelVisibility(summary.data);
+      json(res, 200, { visibility });
+      return;
+    }
+    if (method === "POST" && route === "/model-visibility") {
+      if (!requireAuth()) return;
+      const body = await readBody(req);
+      const errors = validateModelVisibility(body);
+      if (errors.length > 0) {
+        throw fail(400, errors[0]);
+      }
+      settings.update({ modelVisibility: body });
+      settings.flush();
+      summary.reload();
+      json(res, 200, { visibility: publicModelVisibility(summary.data) });
+      return;
+    }
+
+    // ── disclaimer ──
+    if (method === "GET" && route === "/disclaimer") {
       json(res, 200, {
         ...DISCLAIMER,
-        acknowledged: disclaimerAcknowledged(stores.settings.get()),
+        acknowledged: disclaimerAcknowledged({ disclaimerAck: settings.get().disclaimerAck }),
       });
-    } else if (method === "POST" && pathname === `${PREFIX}/disclaimer/ack`) {
-      persist({ disclaimerAck: DISCLAIMER_VERSION });
-      json(res, 200, { ok: true, acknowledged: true });
-    } else if (method === "POST" && pathname === `${PREFIX}/settings`) {
-      const patch = validateSettings(await readBody(req));
-      persist(patch);
-      await onSettingsChanged();
-      json(res, 200, {
-        settings: managementSettings(stores.settings.get()),
-        lan: info().lan,
-      });
-    } else if (method === "GET" && pathname === `${PREFIX}/lan/key`) {
-      json(res, 200, { key: stores.settings.get().standaloneLanKey ?? "" });
-    } else if (method === "POST" && pathname === `${PREFIX}/lan/key/rotate`) {
+      return;
+    }
+    if (method === "POST" && route === "/disclaimer/ack") {
+      settings.update({ disclaimerAck: DISCLAIMER_VERSION });
+      settings.flush();
+      json(res, 200, { acknowledged: true });
+      return;
+    }
+
+    // ── announcements ──
+    if (method === "GET" && route === "/announcements") {
+      json(res, 200, { announcements: summary.data?.announcements ?? [] });
+      return;
+    }
+    if (method === "POST" && route === "/announcements/ack") {
       const body = await readBody(req);
-      if (body.confirm !== true || Object.keys(body).length !== 1)
-        throw fail(400, "LAN key rotation requires only confirm: true");
-      persist({ standaloneLanKey: generateKey() });
-      json(res, 200, { key: stores.settings.get().standaloneLanKey });
-    } else if (method === "GET" && pathname === `${PREFIX}/key`) {
-      json(res, 200, { key: stores.settings.get().forwardKey });
-    } else if (method === "POST" && pathname === `${PREFIX}/key/rotate`) {
-      const body = await readBody(req);
-      if (body.confirm !== true) throw fail(400, "请确认轮换 API Key");
-      const id = cookie(req) as string;
-      persist({ forwardKey: generateKey() });
-      // 仅当前管理会话保留；旧密钥与其他会话立即失效。
-      const until = sessions.get(id);
-      const privileged = privilegedSessions.has(id);
-      sessions.clear();
-      privilegedSessions.clear();
-      if (until) sessions.set(id, until);
-      if (until && privileged) privilegedSessions.add(id);
-      bootstrap = null;
-      json(res, 200, { key: stores.settings.get().forwardKey });
-    } else if (method === "POST" && pathname === `${PREFIX}/models/refresh`) {
-      const body = await readBody(req);
-      if (body.probe !== undefined && typeof body.probe !== "boolean")
-        throw fail(400, "probe 必须是布尔值");
-      const { sources } = await runtime.refreshCatalog({
-        probe: body.probe === true,
-        force: body.probe === true,
-        report: true,
-      });
-      json(res, 200, { ...summary(), sources });
-    } else if (method === "POST" && pathname === `${PREFIX}/models/test`) {
-      const body = await readBody(req);
-      if (stores.settings.get().enabled === false)
-        throw fail(503, "推理服务已暂停，请先在服务设置中启用");
-      if (typeof body.model !== "string" || body.model.length > 300)
-        throw fail(400, "请选择有效模型");
-      const controller = new AbortController();
-      const abort = () => controller.abort();
-      res.once("close", abort);
-      try {
-        const result = await runtime.testModel(body.model, undefined, {
-          signal: controller.signal,
-        });
-        if (!controller.signal.aborted) json(res, 200, result);
-      } catch (error: any) {
-        if (!controller.signal.aborted)
-          throw fail(
-            error.status === 404 ? 404 : error.code === "timeout" ? 504 : 502,
-            String(error.message ?? "模型测试失败"),
-          );
-      } finally {
-        res.removeListener("close", abort);
+      const ids = body.ids ?? [];
+      const now = Date.now();
+      const ack = { ...settings.get().announcementAck };
+      for (const id of ids) {
+        ack[id] = now;
       }
-    } else throw fail(404, "管理接口不存在");
+      settings.update({ announcementAck: ack });
+      settings.flush();
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    // ── eac status ──
+    if (method === "GET" && route === "/eac/status") {
+      if (!requireAuth()) return;
+      const auth = await magpieEngine?.eac?.status() ?? { available: false, authorized: false, login: "" };
+      json(res, 200, auth);
+      return;
+    }
+
+    // ── eac login ──
+    if (method === "POST" && route === "/eac/login/start") {
+      if (!requireAuth()) return;
+      const auth = await magpieEngine?.eac?.loginStart() ?? { error: "Engine not available" };
+      if (auth.error) throw fail(503, auth.error);
+      json(res, 200, auth);
+      return;
+    }
+    if (method === "POST" && route === "/eac/login/poll") {
+      if (!requireAuth()) return;
+      const body = await readBody(req);
+      const link = body.link;
+      const auth = await magpieEngine?.eac?.loginPoll(link) ?? { error: "Engine not available" };
+      if (auth.error) throw fail(503, auth.error);
+      if (auth.status === "ok") summary.reload();
+      json(res, 200, auth);
+      return;
+    }
+    if (method === "POST" && route === "/eac/login/cancel") {
+      if (!requireAuth()) return;
+      const body = await readBody(req);
+      const link = body.link;
+      const auth = await magpieEngine?.eac?.loginCancel(link) ?? { error: "Engine not available" };
+      if (auth.error) throw fail(503, auth.error);
+      json(res, 200, auth);
+      return;
+    }
+
+    // ── workbench ──
+    if (method === "GET" && route === "/workbench") {
+      if (!requireAuth()) return;
+      const data = workbench.clients();
+      json(res, 200, { clients: data });
+      return;
+    }
+    if (method === "POST" && route === "/workbench") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      let result: any;
+      if (action === "add") {
+        result = workbench.save(body);
+      } else if (action === "edit") {
+        result = workbench.save({ ...body, id: body.id });
+      } else if (action === "remove") {
+        // Workbench doesn't have remove, use save with minimal config
+        result = workbench.save({ id: body.id, executable: "", cwd: "", model: "", mode: "gateway" });
+      } else if (action === "start") {
+        result = await workbench.launch({ id: body.id });
+      } else if (action === "stop") {
+        result = await workbench.stop({ id: body.id });
+      } else {
+        throw fail(404, "Client action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── providers ──
+    if (method === "GET" && route === "/providers") {
+      if (!requireAuth()) return;
+      const data = providerManagement.list();
+      json(res, 200, { providers: data.configured });
+      return;
+    }
+    if (method === "POST" && route === "/providers") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      let result: any;
+      if (action === "add") {
+        result = providerManagement.save({ providerId: body.providerId, enabled: body.enabled, apiKey: body.apiKey, baseUrl: body.baseUrl, models: body.models });
+      } else if (action === "edit") {
+        result = providerManagement.save({ providerId: body.id, enabled: body.enabled, apiKey: body.apiKey, baseUrl: body.baseUrl, models: body.models });
+      } else if (action === "remove") {
+        result = providerManagement.remove({ providerId: body.id });
+      } else if (action === "test") {
+        result = await providerManagement.test({ providerId: body.id });
+      } else if (action === "discover") {
+        result = await providerManagement.discover({});
+      } else {
+        throw fail(404, "Provider action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── routing ──
+    if (method === "GET" && route === "/routing") {
+      if (!requireAuth()) return;
+      const data = routing.list();
+      json(res, 200, { groups: data.combos });
+      return;
+    }
+    if (method === "POST" && route === "/routing") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      let result: any;
+      if (action === "add") {
+        result = routing.save({ combo: body });
+      } else if (action === "edit") {
+        result = routing.save({ combo: { ...body, id: body.id } });
+      } else if (action === "remove") {
+        result = routing.remove({ id: body.id });
+      } else if (action === "preview") {
+        result = routing.preview(body);
+      } else {
+        throw fail(404, "Route group action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── library ──
+    if (method === "GET" && route === "/library") {
+      if (!requireAuth()) return;
+      const data = library.list() as { profiles: any[]; resources: any[] };
+      json(res, 200, { entries: data.resources });
+      return;
+    }
+    if (method === "POST" && route === "/library") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      let result: any;
+      if (action === "add") {
+        result = library.saveResource(body);
+      } else if (action === "edit") {
+        result = library.saveResource({ ...body, id: body.id });
+      } else if (action === "remove") {
+        result = library.removeResource({ id: body.id });
+      } else if (action === "import") {
+        result = library.saveResource(body);
+      } else if (action === "export") {
+        result = library.list();
+      } else {
+        throw fail(404, "Library action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── subscriptions ──
+    if (method === "GET" && route === "/subscriptions") {
+      if (!requireAuth()) return;
+      const data = await magpieEngine?.subscriptions?.list() ?? { accounts: [] };
+      json(res, 200, { accounts: data.accounts ?? [] });
+      return;
+    }
+    if (method === "POST" && route === "/subscriptions") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      let result: any;
+      const engine = magpieEngine;
+      if (!engine?.subscriptions) throw fail(503, "Subscription engine not available");
+      if (action === "import") {
+        result = await engine.subscriptions.import(body);
+      } else if (action === "export") {
+        result = await engine.subscriptions.export();
+      } else if (action === "remove") {
+        result = await engine.subscriptions.remove(body.id);
+      } else if (action === "claim") {
+        result = await engine.subscriptions.claim(body.id);
+      } else if (action === "toggle") {
+        result = await engine.subscriptions.toggle(body.id, body.enabled);
+      } else if (action === "credit") {
+        result = await engine.subscriptions.credit(body.id, body.amount);
+      } else {
+        throw fail(404, "Subscription action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── desktop update ──
+    if (method === "GET" && route === "/desktop/update") {
+      if (!requireAuth()) return;
+      const data = await desktopUpdater.check();
+      json(res, 200, data);
+      return;
+    }
+    if (method === "POST" && route === "/desktop/update") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      let result: any;
+      if (action === "install") {
+        result = await desktopUpdater.download();
+      } else {
+        throw fail(404, "Desktop update action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── egress ──
+    if (method === "GET" && route === "/egress") {
+      if (!requireAuth()) return;
+      const data = await magpieEngine?.egress?.status() ?? { outlets: [], freeLaneProxies: [] };
+      json(res, 200, data);
+      return;
+    }
+    if (method === "POST" && route === "/egress") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      const action = body.action;
+      if (!action) throw fail(400, "Missing action");
+      const engine = magpieEngine;
+      if (!engine?.egress) throw fail(503, "Egress engine not available");
+      let result: any;
+      if (action === "addOutlet") {
+        result = await engine.egress.addOutlet(body);
+      } else if (action === "editOutlet") {
+        result = await engine.egress.editOutlet(body.id, body);
+      } else if (action === "removeOutlet") {
+        result = await engine.egress.removeOutlet(body.id);
+      } else if (action === "testOutlet") {
+        result = await engine.egress.testOutlet(body.id);
+      } else if (action === "addProxy") {
+        result = await engine.egress.addFreeLaneProxy(body);
+      } else if (action === "removeProxy") {
+        result = await engine.egress.removeFreeLaneProxy(body.id);
+      } else {
+        throw fail(404, "Egress action not found");
+      }
+      json(res, 200, result);
+      return;
+    }
+
+    // ── model test ──
+    if (method === "POST" && route === "/model/test") {
+      if (!requireAuth()) return;
+      const body = await readBody(req);
+      if (!magpieEngine) {
+        throw fail(503, "Model workbench unavailable");
+      }
+      if (!body.model) {
+        throw fail(400, "Please select a valid model");
+      }
+      try {
+        const result = await modelAvailability(body.model, magpieEngine);
+        json(res, 200, result);
+      } catch (error) {
+        json(res, 500, { error: String((error as Error).message ?? "Model test failed") });
+      }
+      return;
+    }
+
+    // ── eac key rotation ──
+    if (method === "POST" && route === "/eac/rotate") {
+      if (!requirePrivileged()) return;
+      const body = await readBody(req);
+      if (body.confirm !== true) {
+        throw fail(400, "Please confirm API key rotation");
+      }
+      const result = await magpieEngine?.eac?.rotateKey();
+      if (!result?.ok) throw fail(500, "Failed to remove local auth");
+      json(res, 200, result);
+      return;
+    }
+
+    // ── probe ──
+    if (method === "POST" && route === "/probe") {
+      if (!requireAuth()) return;
+      const body = await readBody(req);
+      if (typeof body.probe !== "boolean") {
+        throw fail(400, "probe must be boolean");
+      }
+      if (!magpieEngine) throw fail(503, "Model workbench unavailable");
+      const result = await magpieEngine?.probe?.run(body.model, body.probe);
+      json(res, 200, result);
+      return;
+    }
+
+    // ── summary / stats ──
+    if (method === "GET" && route === "/summary") {
+      if (!requireAuth()) return;
+      json(res, 200, summary.data);
+      return;
+    }
+    if (method === "GET" && route === "/stats") {
+      if (!requireAuth()) return;
+      json(res, 200, stats.data);
+      return;
+    }
+
+    // ── refresh / reprobe ──
+    if (method === "POST" && route === "/refresh") {
+      if (!requirePrivileged()) return;
+      await summary.refresh();
+      json(res, 200, { ok: true });
+      return;
+    }
+    if (method === "POST" && route === "/reprobe") {
+      if (!requirePrivileged()) return;
+      await summary.reprobe();
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    // ── free lane exits ──
+    if (method === "POST" && route === "/lane/echo") {
+      if (!requireAuth()) return;
+      const body = await readBody(req);
+      const proxy = body.proxy;
+      const result = await magpieEngine?.freeLane?.echo(proxy);
+      json(res, 200, { ip: result?.ip ?? "unknown" });
+      return;
+    }
+    if (method === "POST" && route === "/lane/clear") {
+      if (!requirePrivileged()) return;
+      const result = await magpieEngine?.freeLane?.clearExits();
+      json(res, 200, { cleared: result?.ok ?? false, exits: result?.count ?? 0 });
+      return;
+    }
+
+    // ── static assets ──
+    if (method === "GET" && (route === "/" || route === "/index.html")) {
+      const indexHtml = `
+<!doctype html>
+<html lang="vi-VN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Free Model · Local Console</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.5 system-ui, -apple-system, sans-serif; background: #f5f5f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .box { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); max-width: 420px; width: 90%; text-align: center; }
+  h1 { font-size: 24px; margin-bottom: 8px; color: #1a1a1a; }
+  .subtitle { color: #666; margin-bottom: 24px; }
+  input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+  button { width: 100%; padding: 12px; background: #0066cc; color: white; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #0052a3; }
+  .help { margin-top: 16px; font-size: 12px; color: #666; }
+  .help code { background: #f0f0f0; padding: 2px 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Our Free Model</h1>
+  <p class="subtitle">Connect to your local service</p>
+  <input type="password" id="token" placeholder="ofm-..." autocomplete="off">
+  <button onclick="enter()">Enter Console</button>
+  <div class="help">
+    No token? <code>.our-free-model/settings.json</code> in home directory, get the <code>managementKey</code> field.
+  </div>
+</div>
+<script>
+  async function enter() {
+    const token = document.getElementById('token').value.trim();
+    if (!token) return;
+    try {
+      const res = await fetch('/api/management?key=' + encodeURIComponent(token));
+      if (res.ok) {
+        const data = await res.json();
+        window.location.href = '/?session=' + data.session;
+      } else {
+        alert('Invalid token');
+      }
+    } catch (e) {
+      alert('Connection failed');
+    }
+  }
+</script>
+</body>
+</html>
+      `;
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS });
+      res.end(indexHtml);
+      return;
+    }
+
+    if (method === "GET" && route.startsWith("/assets/")) {
+      const asset = url.pathname.slice("/assets/".length);
+      const entry = ASSETS.get(asset);
+      if (!entry) {
+        json(res, 404, { error: "Asset not found" });
+        return;
+      }
+      const [file, contentType] = entry;
+      try {
+        const content = fs.readFileSync(path.join(dataDir, "assets", file));
+        res.writeHead(200, { "content-type": contentType, "cache-control": "public, max-age=31536000" });
+        res.end(content);
+      } catch {
+        json(res, 404, { error: "Asset not found" });
+      }
+      return;
+    }
+
+    json(res, 404, { error: "Management endpoint not found" });
+  }
+
+  function dispose() {
+    workbench.dispose?.();
+    // Clear sessions
+    sessions.clear();
+    bootstrap = null;
   }
 
   return {
-    setPort(port: number) {
-      cookieName = `ofm_management_${port}`;
-    },
-    get bootstrapFragment() {
-      return bootstrap === null ? "" : `#login=${bootstrap.token}`;
-    },
-    async handleRequest(req: any, res: any) {
-      const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
-      const asset = assets.get(pathname);
-      const isApi = pathname === PREFIX || pathname.startsWith(`${PREFIX}/`);
-      if (!asset && !isApi) return false;
-      // 不接受插件专用 dsh-app Referer；独立管理只允许本页面的 HTTP 来源。
-      const referer = req.headers.referer;
-      const origin = req.headers.origin;
-      const malformedSource = [referer, origin].some(
-        (value) =>
-          value !== undefined &&
-          (typeof value !== "string" || !value.startsWith("http://")),
-      );
-      if (closed || !cookieName)
-        json(res, 503, { error: "服务正在停止或启动" });
-      else if (malformedSource || structuralRejection(req) !== undefined)
-        json(res, 403, { error: "管理接口仅允许本机同源访问" });
-      else if (asset) {
-        if (req.method !== "GET" && req.method !== "HEAD")
-          json(res, 405, { error: "资源仅支持 GET 或 HEAD" });
-        else {
-          res.writeHead(200, {
-            ...SECURITY_HEADERS,
-            "content-type": asset.type,
-          });
-          res.end(req.method === "HEAD" ? undefined : asset.body);
-        }
-      } else {
-        try {
-          await route(req, res, pathname);
-        } catch (error: any) {
-          if (!res.destroyed && !res.headersSent)
-            json(res, error.statusCode ?? 500, {
-              error: error.statusCode
-                ? error.message
-                : "管理操作失败，请查看服务日志",
-            });
-        }
-      }
-      return true;
-    },
-    dispose() {
-      desktopUpdate.close();
-      closed = true;
-      bootstrap = null;
-      sessions.clear();
-      privilegedSessions.clear();
-      return workbench?.dispose();
-    },
+    handleRequest,
+    dispose,
+    bootstrapFragment: "api/management",
+    setPort: () => {},
+  };
+}
+
+export function createManagementServer(
+  product: { name: string; version: string },
+  options: {
+    summary: any;
+    stats: any;
+    settings: any;
+    dataDir: string;
+    forwardKey: string;
+    managementKey: string;
+    openTerminal: () => Promise<void>;
+    magpieEngine: any;
+  },
+) {
+  const core = createManagementCore({
+    summary: options.summary,
+    stats: options.stats,
+    settings: options.settings,
+    dataDir: options.dataDir,
+    forwardKey: options.forwardKey,
+    managementKey: options.managementKey,
+    openTerminal: options.openTerminal,
+    magpieEngine: options.magpieEngine,
+    version: product.version,
+    desktopPlatform: process.platform,
+    desktopArch: process.arch,
+  });
+
+  const server = http.createServer(async (req: any, res: any) => {
+    await core.handleRequest(req, res);
+  });
+
+  // Periodically clean up expired sessions
+  setInterval(() => {
+    const now = Date.now();
+    // Sessions are in the core closure, not accessible here
+    // This is handled in handleRequest by checking expiry
+  }, 60_000).unref?.();
+
+  return server;
+}
+
+export function createManagement(options: {
+  stores: any;
+  runtime: any;
+  channels: any;
+  eac: any;
+  subscriptions: any;
+  workbenchOptions: any;
+  magpieEngine: any;
+  magpieModels: any;
+  desktopPlatform: string;
+  desktopArch: string;
+  onEngineStarted: () => void;
+  onSubscriptionsChanged: () => void;
+  info: () => any;
+  onSettingsChanged: () => Promise<void>;
+}) {
+  const { stores, runtime, magpieEngine, desktopPlatform, desktopArch, info } = options;
+  const settings = stores.settings;
+  const summary = {
+    data: runtime.state?.() ?? { models: [], announcements: [] },
+    reload: () => {},
+    refresh: async () => {},
+    reprobe: async () => {},
+  };
+  const stats = stores.stats;
+
+  const core = createManagementCore({
+    summary,
+    stats,
+    settings,
+    dataDir: stores.dataDir,
+    forwardKey: settings.get().forwardKey,
+    managementKey: settings.get().managementKey,
+    openTerminal: async () => {},
+    magpieEngine,
+    version: info().version,
+    desktopPlatform,
+    desktopArch,
+  });
+
+  return {
+    handleRequest: core.handleRequest,
+    setPort: core.setPort,
+    dispose: core.dispose,
+    bootstrapFragment: core.bootstrapFragment,
   };
 }

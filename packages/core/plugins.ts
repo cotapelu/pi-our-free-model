@@ -263,7 +263,7 @@ function normalizePages(
     const group =
       typeof record.group === "string" && record.group.trim() !== ""
         ? record.group.trim().slice(0, 40)
-        : "插件";
+        : "Plugin";
     pages.push({
       id,
       title:
@@ -990,9 +990,9 @@ export function builtinDescriptors(): any[] {
     {
       manifest: {
         id: "core-channel-pack",
-        name: "内置账号渠道",
+        name: "Built-in Account Channels",
         description:
-          "随应用发布的十个账号渠道：登录、账号池、每日额度与本地网关。",
+          "Ten account channels shipped with the app: login, account pools, daily quotas, and local gateway.",
         icon: "network",
         provides: ["channels"],
       },
@@ -1004,8 +1004,8 @@ export function builtinDescriptors(): any[] {
     {
       manifest: {
         id: "core-aggregate-providers",
-        name: "聚合渠道目录",
-        description: "用户自带 API Key 的提供商目录与连线格式。",
+        name: "Aggregate Provider Catalog",
+        description: "User-provided API Key provider directory and connection formats.",
         icon: "boxes",
         provides: ["providers"],
       },
@@ -1014,8 +1014,8 @@ export function builtinDescriptors(): any[] {
     {
       manifest: {
         id: "core-workbench-clients",
-        name: "客户端启动器",
-        description: "识别本机的 CLI 与桌面客户端，并为每次启动写入独立配置。",
+        name: "Client Launcher",
+        description: "Detects local CLI and desktop clients, writes independent config per launch.",
         icon: "terminal",
         provides: ["clients"],
       },
@@ -1024,8 +1024,8 @@ export function builtinDescriptors(): any[] {
     {
       manifest: {
         id: "core-library-formats",
-        name: "资源库格式",
-        description: "把资源库条目物化为各客户端的上下文、技能与 MCP 配置。",
+        name: "Library Formats",
+        description: "Materialize library entries into per-client contexts, skills, and MCP configs.",
         icon: "book",
         provides: ["formats"],
       },
@@ -1039,8 +1039,8 @@ export function builtinDescriptors(): any[] {
     {
       manifest: {
         id: "core-model-workspace",
-        name: "模型工作台",
-        description: "内置的本地模型工作台页面与模型目录同步。",
+        name: "Model Workspace",
+        description: "Built-in local model workspace page synced with model catalog.",
         icon: "panels",
         provides: ["ui"],
       },

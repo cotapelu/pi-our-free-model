@@ -13,6 +13,8 @@
  * @module pi-extension/client/api.js
  */
 
+import { i18n } from './i18n'
+
 /** The console's mount prefix; the entry sets it before the first call. */
 export let apiBase = "/api/management";
 export function setApiBase(value: string) {
@@ -20,14 +22,7 @@ export function setApiBase(value: string) {
 }
 
 export async function api(path: string, options: Record<string, any> = {}) {
-  // 8 秒超时兜底：后端路由未注册/挂起时 fetch 不再永久挂起——此前全部 api 调用
-  // （onboarding /announcement、设置页 /announcements /update/status、面板 /summary /stats
-  // /forward/key 等）无任何超时，一个不响应端点即可阻塞 settings.onboarding 协调流程
-  // 并长期占用同源连接池。超时按 AbortError 抛给调用方，走各自 .catch 降级路径。
-  // 慢路由按需放宽（options.timeout，毫秒）：/bench 要等一整段真实生成（本车道
-  // 首帧动辄数十秒），/update/apply 要下载+校验+安装整包，/refresh /reprobe 要
-  // 跑完一整轮探测——8 秒兜底套在它们身上只会“前端报失败、后端继续烧”，
-  // 测速按钮因此几乎必失败而配额照付。
+  // 8s timeout fallback: prevents a hung route from blocking the whole console.
   const { timeout = 8000, ...fetchOptions } = options ?? {};
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
@@ -61,24 +56,19 @@ export function kilo(value: unknown): string {
   return String(n);
 }
 
-/** "3 分钟前" / "3m ago", from the shell's own locale tag. */
-export function ago(ts: unknown, locale?: string): string {
+/** "3 minutes ago" / "3m ago", from i18n locale. */
+export function ago(ts: unknown): string {
   if (!ts) return "—";
   const seconds = Math.max(
     1,
     Math.round((Date.now() - Number(ts || 0)) / 1000),
   );
-  const zh = String(locale ?? "")
-    .toLowerCase()
-    .startsWith("zh");
-  if (seconds < 60) return zh ? `${seconds} 秒前` : `${seconds}s ago`;
+  if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return zh ? `${minutes} 分钟前` : `${minutes}m ago`;
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return zh ? `${hours} 小时前` : `${hours}h ago`;
-  return zh
-    ? `${Math.round(hours / 24)} 天前`
-    : `${Math.round(hours / 24)}d ago`;
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
 }
 
 /** POST helper with the same timeout semantics. */

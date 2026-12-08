@@ -37,17 +37,17 @@ export function createCredentials(dataDir: string): ChannelCredentials {
   if (fs.existsSync(file)) {
     const loaded = JSON.parse(fs.readFileSync(file, "utf8"));
     if (!loaded || typeof loaded !== "object" || Array.isArray(loaded))
-      throw new Error("独立凭据文件格式错误");
+      throw new Error("Standalone credentials file format invalid");
     values = loaded;
   }
   let closed = false;
   const key = (ref: unknown): string => {
     if (typeof ref !== "string" || !/^[A-Za-z0-9_.-]{1,200}$/.test(ref))
-      throw new TypeError("凭据引用无效");
+      throw new TypeError("Invalid credential reference");
     return ref;
   };
   const save = (next: Record<string, string>) => {
-    if (closed) throw new Error("凭据仓库已停止");
+    if (closed) throw new Error("Credential store stopped");
     const temp = `${file}.${process.pid}.${crypto.randomBytes(8).toString("hex")}.tmp`;
     try {
       fs.writeFileSync(temp, JSON.stringify(next, null, 2), {
@@ -72,7 +72,7 @@ export function createCredentials(dataDir: string): ChannelCredentials {
       };
     },
     async set(ref, value) {
-      if (typeof value !== "string") throw new TypeError("凭据必须为字符串");
+      if (typeof value !== "string") throw new TypeError("Credential must be a string");
       save({ ...values, [key(ref)]: value });
     },
     async unset(ref) {

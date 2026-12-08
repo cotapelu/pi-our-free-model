@@ -83,7 +83,7 @@ async function acquireProcessGuard(
     });
   } catch (error: any) {
     if (error.code === "EADDRINUSE") {
-      throw Object.assign(new Error("数据目录已被服务占用"), {
+      throw Object.assign(new Error("Data directory already in use by service"), {
         code: "EEXIST",
         cause: error,
       });

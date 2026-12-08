@@ -3,7 +3,7 @@
  *
  * The copy and the invite code are data (`sponsor.ts`); this is the render half
  * the plugin inlined at build time and the standalone console imports directly.
- * `createSponsorUI(React, image, createPortal, variant)` returns the two
+ * `createSponsorUI(React, image, createPortal, t, variant)` returns the two
  * surfaces — a full page and a once-per-day modal notice — so neither half
  * holds its own copy of the wording or the layout.
  *
@@ -18,6 +18,7 @@ export function createSponsorUI(
   React: any,
   image: string,
   createPortal: any,
+  t: (key: string, options?: any) => string,
   variant = "plugin",
 ) {
   const { createElement: h, useState, useEffect, useRef } = React;
@@ -56,9 +57,9 @@ export function createSponsorUI(
     const copy = async (value, label) => {
       try {
         await navigator.clipboard.writeText(value);
-        setCopied(`${label}已复制`);
+        setCopied(t('sponsor.copied', { label }));
       } catch {
-        setCopied("复制未完成，请选中文字手动复制。");
+        setCopied(t('sponsor.copyFailed'));
       }
       clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(""), 3000);
@@ -74,8 +75,8 @@ export function createSponsorUI(
         h(
           "div",
           null,
-          h("h2", null, "让免费服务，继续陪伴。"),
-          h("p", null, "一封来自 OFM 团队的说明，也是一份坦诚的赞助邀请。"),
+          h("h2", null, t('sponsor.title')),
+          h("p", null, t('sponsor.subtitle')),
         ),
         h(
           "span",
@@ -93,7 +94,7 @@ export function createSponsorUI(
         h(
           "div",
           { className: "ofm-sponsor-contact" },
-          h("p", null, "这里是附上了邀请码的链接："),
+          h("p", null, t('sponsor.linkLabel')),
           h(
             "a",
             {
@@ -108,11 +109,11 @@ export function createSponsorUI(
           h(
             "div",
             { className: "ofm-sponsor-copyrow" },
-            h("span", null, "邀请码 ", h("strong", null, SPONSOR.invite)),
+            h("span", null, t('sponsor.inviteLabel'), h("strong", null, SPONSOR.invite)),
             h(
               "button",
-              { type: "button", onClick: () => copy(SPONSOR.invite, "邀请码") },
-              "复制邀请码",
+              { type: "button", onClick: () => copy(SPONSOR.invite, t('sponsor.inviteLabel')) },
+              t('sponsor.copyInvite'),
             ),
           ),
           h(
@@ -127,8 +128,8 @@ export function createSponsorUI(
         h(
           "div",
           { className: "ofm-sponsor-signoff" },
-          h("span", null, "感谢你的理解与陪伴"),
-          h("strong", null, "OFM 团队"),
+          h("span", null, t('sponsor.thanks')),
+          h("strong", null, t('sponsor.team')),
         ),
       ),
       h(
@@ -137,12 +138,12 @@ export function createSponsorUI(
         h(
           "figcaption",
           null,
-          h("strong", null, "另附：中转站鹈鹕测试"),
-          h("span", null, "发现问题直接电 · 以下为提供的原图"),
+          h("strong", null, t('sponsor.pelican')),
+          h("span", null, t('sponsor.pelicanDesc')),
         ),
         h("img", {
           src: image,
-          alt: "提供的生成示例：三幅图像分别展示骑行鹈鹕和山河场景，下方保留模型名称、生成时间与耗时。",
+          alt: t('sponsor.pelicanDesc'),
           width: 1227,
           height: 367,
           loading: "lazy",
@@ -152,7 +153,7 @@ export function createSponsorUI(
       h(
         "div",
         { className: "ofm-sponsor-end" },
-        h("p", null, "愿意了解，再往前一步。"),
+        h("p", null, t('sponsor.willing')),
         h(
           "a",
           {
@@ -161,10 +162,10 @@ export function createSponsorUI(
             target: "_blank",
             rel: "noopener noreferrer",
           },
-          "前往北辰 API",
+          t('sponsor.visit'),
           icon("arrow"),
         ),
-        h("span", null, "赞助商网站 · 含邀请码"),
+        h("span", null, t('sponsor.siteLabel')),
       ),
     );
   }
@@ -180,7 +181,7 @@ export function createSponsorUI(
         "header",
         { className: "ofm-sponsor-pagehead" },
         h("h1", { id: "ofm-sponsor-page-title" }, SPONSOR.title),
-        h("p", null, "北辰 API × OFM · 你可以在这里随时阅读全文。"),
+        h("p", null, t('sponsor.readMore')),
       ),
       h(SponsorArticle),
     );
@@ -417,7 +418,7 @@ export function createSponsorUI(
             h(
               "p",
               { id: "ofm-sponsor-dialog-description" },
-              "北辰 API × OFM · 每天首次打开时展示一次",
+              t('sponsor.showOnce'),
             ),
           ),
           h(
@@ -427,8 +428,8 @@ export function createSponsorUI(
               className: "ofm-sponsor-close",
               autoFocus: true,
               onClick: dismiss,
-              "aria-label": "收起公告到广告菜单",
-              title: "收起到广告菜单（Esc）",
+              "aria-label": t('sponsor.collapse'),
+              title: t('sponsor.collapse'),
             },
             icon("close"),
           ),
@@ -439,7 +440,7 @@ export function createSponsorUI(
             className: "ofm-sponsor-scroll",
             tabIndex: 0,
             role: "region",
-            "aria-label": "广告全文，可向下滚动",
+            "aria-label": t('sponsor.fullText'),
           },
           opened ? h(SponsorArticle) : null,
         ),
@@ -449,13 +450,13 @@ export function createSponsorUI(
           h(
             "p",
             null,
-            "无需读完，也可以随时收起。",
-            h("span", null, "全文会留在广告菜单中。"),
+            t('sponsor.noRead'),
+            h("span", null, t('sponsor.fullText')),
           ),
           h(
             "button",
             { type: "button", className: "ofm-sponsor-fold", onClick: dismiss },
-            "收起至菜单",
+            t('sponsor.foldToMenu'),
             icon("arrow", 16),
           ),
         ),

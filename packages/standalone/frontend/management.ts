@@ -61,9 +61,9 @@ export async function management<T>(
 export const failureMessage = (error: unknown) =>
   error instanceof Error
     ? error.name === "TimeoutError"
-      ? "请求超时，请重试。"
+      ? "Request timeout, please retry."
       : error.message
-    : "操作失败，请重试。";
+    : "Operation failed, please retry.";
 
 export function useManagementResource<T>(path: string, active: boolean) {
   const [data, setData] = useState<T>();

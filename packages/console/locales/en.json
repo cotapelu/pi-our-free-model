@@ -1,0 +1,487 @@
+{
+  "app": {
+    "title": "Our Free Model · Local Console",
+    "eyebrow": "OUR FREE MODEL / LOCAL CONSOLE",
+    "connecting": "Connecting to local service...",
+    "footer": "OUR FREE MODEL · Running locally · Controlled by you",
+    "testMode": "Test mode: accounts, model responses and quotas are all test data."
+  },
+  "nav": {
+    "tab": {
+      "free": "Free",
+      "eac": "EAC",
+      "channels": "Channels",
+      "aggregate": "Aggregate",
+      "workspace": "Workspace",
+      "extensions": "Extensions",
+      "plugins": "Plugins",
+      "saver": "Token Saver",
+      "routing": "Routing",
+      "ledger": "Ledger",
+      "logs": "Logs",
+      "gateway": "Gateway",
+      "upgrade": "Upgrade",
+      "picks": "Picks",
+      "feedback": "Feedback"
+    },
+    "title": "Our Free Model",
+    "effects": {
+      "enabled": "Enable effects",
+      "hint": "Toggle motion effects"
+    }
+  },
+  "title": "Our Free Model",
+  "settings": {
+    "failed": "Failed",
+    "saved": "Settings saved"
+  },
+  "disclaimer": {
+    "reopen": "View disclaimer"
+  },
+  "heat": {
+    "empty": "No usage data yet",
+    "title": "Activity heatmap",
+    "legend": "Intensity: ",
+    "legendMore": " more"
+  },
+  "state": {
+    "available": "Available",
+    "region-blocked": "Region blocked",
+    "regionBlocked": "Region blocked",
+    "unavailable": "Unavailable",
+    "throttled": "Throttled",
+    "unknown": "Unknown"
+  },
+  "eac": {
+    "locked": "Locked"
+  },
+  "bench": {
+    "running": "Running...",
+    "run": "Run benchmark",
+    "result": "TTFT: {ttft}ms · {tps} tok/s · reasoning: {reasoning}",
+    "notSaved": "Not saved"
+  },
+  "stats": {
+    "total": "Total",
+    "success_rate": "Success rate",
+    "daily_tokens": "Daily tokens",
+    "daily_tokens_cap": "Daily token cap"
+  },
+  "models": {
+    "no_description": "No description"
+  },
+  "sub": {
+    "fiveHour": "5 hour",
+    "weekly": "Weekly",
+    "used": "Used: {n}%",
+    "remaining": "Remaining: {n}%",
+    "unknown": "Unknown",
+    "credits": "credit",
+    "resets": "Resets at"
+  },
+  "chan": {
+    "credits": {
+      "unlimited": "Unlimited"
+    },
+    "login": {
+      "failed": "Login failed: {reason}",
+      "done": "Logged in: {login}",
+      "unknownReason": "Unknown"
+    }
+  },
+  "laneExits": {
+    "status": "Status",
+    "list": "Proxy list",
+    "placeholder": "One proxy per line (http://host:port or socks5://host:port)",
+    "hint": "This proxy is for free lane only. EAC and extension channels use their own outlet.",
+    "maxTries": "Max retries",
+    "maxTriesHint": "Each proxy tries up to N times before moving to the next.",
+    "test": "Test",
+    "testing": "Testing...",
+    "testOk": "Test passed · IP: {ip}",
+    "testFail": "Test failed: {message}",
+    "apply": "Apply",
+    "clear": "Clear all",
+    "cleared": "Cleared {count} proxies",
+    "ok": "OK",
+    "cooling": "Cooling ({seconds}s)",
+    "pool": "Using pool",
+    "never": "Note: Free lane proxies are not persisted across restarts. Reconfigure when needed."
+  },
+  "laneLock": {
+    "title": "Free lane locked",
+    "locked": "Locked due to quota 429 (since ~{since}, retry ~{until})",
+    "quota": "Quota exhausted (since ~{since}, retry ~{until})",
+    "stale": "This notice may be stale — hit release to re-check now.",
+    "hint": "Kilo and extension channels are unaffected. EAC uses its own outlet.",
+    "release": "Release",
+    "releasing": "Releasing...",
+    "released": "Free lane lock released",
+    "failed": "Release failed: {message}"
+  },
+  "star": {
+    "cta": "⭐ Star on GitHub"
+  },
+  "speed": {
+    "none": "Not enough data"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "add": "Add",
+    "refresh": "Refresh",
+    "search": "Search...",
+    "filter": "Filter",
+    "clear": "Clear",
+    "close": "Close",
+    "confirm": "Confirm",
+    "yes": "Yes",
+    "no": "No",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "on": "On",
+    "off": "Off",
+    "required": "Required",
+    "optional": "Optional",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "retry": "Retry",
+    "never": "Never",
+    "unknown": "Unknown",
+    "nevermind": "Don't ask again",
+    "description": "Model data from upstream providers."
+  },
+  "pref": {
+    "enabled": "Enabled",
+    "egress": "Egress",
+    "probedAt": "Probed at"
+  },
+  "pool": {
+    "levelOver": "Overloaded",
+    "levelBusy": "Busy",
+    "levelOk": "Normal",
+    "reasonNoLane": "No EAC lane",
+    "reasonGateway": "Gateway status",
+    "reasonMalformed": "Malformed data",
+    "reasonUnreachable": "Unreachable",
+    "reasonUnknown": "Unknown reason",
+    "unavailable": "Pool unavailable: {reason}",
+    "live": "Running",
+    "active": "Active",
+    "capacity": "Capacity",
+    "reach": "Reach rate"
+  },
+  "pages": {
+    "free": {
+      "title": "Free Lane",
+      "sub": "Manage anonymous free models and Kilo AI",
+      "refresh": "Refresh list",
+      "refreshing": "Refreshing...",
+      "reprobe": "Reprobe",
+      "probing": "Probing...",
+      "anonymous": "Anonymous",
+      "kilo": "Kilo AI",
+      "available": "Available",
+      "regionBlocked": "Region blocked",
+      "unavailable": "Unavailable",
+      "throttled": "Throttled",
+      "unknown": "Unknown",
+      "hideFree": "Hide anonymous & Kilo free",
+      "hideEac": "Hide EAC",
+      "show": "Show",
+      "hide": "Hide",
+      "hidden": "Hidden by preference",
+      "groupHidden": "Turn off group hiding first",
+      "saved": "Display settings saved",
+      "noModels": "No models available",
+      "contextWindow": "Context window",
+      "maxOutput": "Max output",
+      "vision": "Vision",
+      "reasoning": "Reasoning",
+      "tankLabel": "Availability rate",
+      "statHint": "Total {total} models",
+      "tankNote": "{selectable}/{total} models selectable",
+      "tankEmpty": "No models yet",
+      "sources": "{anonymous} anonymous · {kilo} Kilo",
+      "models": "Models",
+      "modelsHint": "Available free models list",
+      "dashboard": "Dashboard",
+      "dashboardHint": "Token usage and latency statistics",
+      "forward": "Forward",
+      "forwardHint": "Configure request forwarding to other hosts",
+      "egress": "Egress",
+      "egressHint": "Configure proxy for free lane",
+      "preferences": "Preferences",
+      "preferencesHint": "Auto refresh, probe interval, data directory",
+      "news": "News",
+      "newsHint": "Announcements and updates from upstream"
+    },
+    "eac": {
+      "title": "EAC — Co-paid Lane",
+      "sub": "Co-paid lane requires GitHub auth and repo star",
+      "notConfigured": "EAC not configured",
+      "configured": "Configured",
+      "login": "GitHub Login",
+      "logout": "Logout",
+      "authorized": "Authorized",
+      "unauthorized": "Not authorized",
+      "starRequired": "Star repo required for EAC",
+      "bench": {
+        "running": "Benchmarking...",
+        "run": "Run benchmark"
+      },
+      "pillOk": "EAC ready",
+      "pillLocked": "GitHub auth required",
+      "starting": "Starting...",
+      "login": "Login",
+      "section": "EAC Configuration",
+      "sectionHint": "GitHub auth status and token pool"
+    },
+    "channels": {
+      "title": "Channel Management",
+      "add": "Add channel",
+      "edit": "Edit channel",
+      "delete": "Delete channel",
+      "name": "Channel name",
+      "provider": "Provider",
+      "models": "Models",
+      "enabled": "Enabled",
+      "credentials": "Credentials",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "aggregate": {
+      "title": "Aggregate Providers",
+      "add": "Add provider",
+      "edit": "Edit provider",
+      "delete": "Delete provider",
+      "name": "Name",
+      "type": "Type",
+      "endpoint": "Endpoint",
+      "apiKey": "API Key",
+      "models": "Models",
+      "enabled": "Enabled",
+      "testConnection": "Test connection",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "extensions": {
+      "title": "Extensions",
+      "installed": "Installed",
+      "discover": "Discover",
+      "builtin": "Built-in",
+      "refresh": "Refresh",
+      "developerMode": "Developer mode",
+      "devPath": "Plugin directory",
+      "devPathHint": "Directory must have ofm-plugin.json and list all files in files",
+      "devAck": "I understand unsigned plugins are not market-reviewed or signature-protected, only install code I trust."
+    },
+    "plugins": {
+      "title": "Plugin Center",
+      "tabs": {
+        "installed": "Installed {{count}}",
+        "discover": "Discover",
+        "builtin": "Built-in {{count}}"
+      },
+      "kinds": {
+        "channel": "Channel plugin",
+        "enhancement": "Enhancement plugin",
+        "page": "Page plugin",
+        "bundle": "Bundle plugin"
+      },
+      "filters": {
+        "all": "All",
+        "channel": "Channel",
+        "enhancement": "Enhancement",
+        "page": "Page"
+      },
+      "actions": {
+        "install": "Install",
+        "installLocal": "Install local",
+        "uninstall": "Uninstall",
+        "toggle": "Enable/Disable",
+        "config": "Config",
+        "secret": "Secret",
+        "selfTest": "Self-test",
+        "refreshRegistry": "Refresh registry",
+        "autoUpdate": "Auto update"
+      },
+      "states": {
+        "ready": "Running",
+        "starting": "Starting",
+        "stopped": "Stopped",
+        "disabled": "Disabled",
+        "pending": "Waiting for deps",
+        "failed": "Failed"
+      },
+      "permissions": {
+        "network": "network domains",
+        "secrets": "secrets",
+        "storage": "Local storage"
+      }
+    },
+    "saver": {
+      "title": "Token Saver",
+      "rtk": "RTK (Read The Kernel)",
+      "caveman": "Caveman",
+      "ponytail": "Ponytail",
+      "off": "Off",
+      "lite": "Lite",
+      "full": "Full",
+      "ultra": "Ultra",
+      "wenyan-lite": "Classical Chinese - Lite",
+      "wenyan": "Classical Chinese",
+      "wenyan-ultra": "Classical Chinese - Ultra",
+      "stats": "Statistics"
+    },
+    "routing": {
+      "title": "Routing",
+      "groups": "Route groups",
+      "createGroup": "Create group",
+      "editGroup": "Edit group",
+      "deleteGroup": "Delete group",
+      "groupName": "Group name",
+      "strategy": "Strategy",
+      "stickyLimit": "Sticky rounds",
+      "models": "Models",
+      "addModel": "Add model",
+      "removeModel": "Remove model",
+      "strategies": {
+        "fallback": "Sequential fallback",
+        "round-robin": "Round robin",
+        "smart": "Smart (earliest reset)",
+        "usage": "Lowest usage",
+        "pace": "Weekly pace"
+      }
+    },
+    "ledger": {
+      "title": "Ledger",
+      "requests": "Requests",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "byModel": "By model",
+      "byProvider": "By provider"
+    },
+    "logs": {
+      "title": "Logs",
+      "level": "Level",
+      "message": "Message",
+      "time": "Time",
+      "clear": "Clear logs"
+    },
+    "gateway": {
+      "title": "Gateway",
+      "keys": "Gateway Keys",
+      "addKey": "Add key",
+      "revokeKey": "Revoke key",
+      "scopes": "Scopes",
+      "models": "Models",
+      "expires": "Expires"
+    },
+    "upgrade": {
+      "title": "Upgrade",
+      "checkUpdate": "Check for updates",
+      "checking": "Checking...",
+      "upToDate": "Already on latest version",
+      "updateAvailable": "Update available: v{{version}}",
+      "download": "Download",
+      "install": "Install",
+      "restartRequired": "Restart required"
+    },
+    "picks": {
+      "title": "Recommended Picks",
+      "repo": "Repository",
+      "stars": "Stars",
+      "description": "Description"
+    },
+    "feedback": {
+      "title": "Feedback",
+      "login": "GitHub Login",
+      "logout": "Logout",
+      "loggedIn": "Logged in: {{login}}",
+      "kind": "Type",
+      "bug": "Bug",
+      "wish": "Wish",
+      "title": "Title",
+      "detail": "Detail",
+      "submit": "Submit feedback",
+      "submitting": "Submitting...",
+      "success": "Submitted! Ticket: {{id}}",
+      "error": "Submit failed",
+      "needLogin": "Please log in with GitHub before submitting feedback",
+      "titleRequired": "Please enter a title",
+      "titleMax": "Title cannot exceed {{max}} characters",
+      "detailRequired": "Please describe the issue or feature request",
+      "detailMax": "Detail cannot exceed {{max}} characters"
+    },
+    "workspace": {
+      "title": "Workspace",
+      "accounts": "Accounts",
+      "tools": "Tools",
+      "section": "Section"
+    },
+    "disclaimer": {
+      "title": "Disclaimer",
+      "subtitle": "About channels not provided by this plugin, and responsibility boundaries you should know",
+      "intro": "This plugin is a personal learning and technical research project for studying model gateways, protocol adaptation and local routing implementations. Provided \"as is\", no commercial service or product warranty.",
+      "notProvided": {
+        "title": "This plugin does not provide these three channels",
+        "body": "This plugin does not include, nor provide WorkBuddy CN (workbuddy, aka CodeBuddy), WorkBuddy Intl (workbuddy-ai), or Huawei Cloud MaaS (huaweicloud, incl. Token Plan). All three are removed from plugin & desktop: channel list, presets, login entries, plugin market & model catalog will not show them, nor can they be enabled via import config or third-party plugins. Not seeing them is not a bug, it's a deliberate choice, and future updates will not re-introduce them."
+      },
+      "thirdParty": {
+        "title": "Using third-party channels is not our responsibility",
+        "body": "If you use the above channels or other third-party services outside this plugin, including configuring addresses yourself, importing credentials, installing third-party software or logging into others' accounts, that is your personal action, unrelated to this project's authors or team. We do not participate, endorse, provide support, nor are we responsible for their availability, compliance or any consequences."
+      },
+      "credentials": {
+        "title": "You are responsible for your accounts and credentials",
+        "body": "This plugin only saves credentials you actively import on your machine, never uploads to any server. Ensure your use of these accounts complies with the provider's terms and local laws; any bans, charges, data risks or other losses are yours to bear."
+      },
+      "noWarranty": {
+        "title": "No warranties",
+        "body": "This project makes no express or implied warranties of correctness, stability, merchantability or fitness for a particular purpose. Any direct or indirect loss from using this plugin is not the responsibility of the authors or team. Assess your own risks and comply with local laws and provider agreements."
+      },
+      "legal": {
+        "title": "Please use legally and compliantly",
+        "body": "This project is for personal learning and technical research only. Do not use it to violate provider terms, bypass auth limits, bulk-abuse quotas or other illegal purposes. Any disputes, claims or legal liability from misuse are yours to bear."
+      },
+      "accept": "I have read and understood",
+      "reopen": "View disclaimer"
+    },
+    "sponsor": {
+      "title": "Let the free service keep accompanying you.",
+      "subtitle": "A note from the OFM team, and a candid sponsorship invite.",
+      "intro": "Dear friends, we're sorry:",
+      "paragraphs": [
+        "To afford servers (super expensive, we're just broke students...), to keep the plugin running, we had to take some ads and commissions. Really sorry, it's all to boost server concurrency and account pool (100% for UX and ops) (suddenly went viral, our tiny server crashed, had to pay for a bigger one), truly no choice. If ads ruin your experience, please understand.",
+        "This plugin aims to give everyone free compute for learning; responses may be slow but we've tried our best. (Def not for farming stars, the viral spike was unexpected) If it's slow, might be concurrent users, please bear with us.",
+        "About ads: ads fund servers and ops, revenue from your middle station usage. (So if you can, please use our invite code ʕ  •ᴥ•ʔ)",
+        "This is our partner's middle station, find group link on homepage for trial, provides quality foreign model compute (definitely quality guaranteed, wouldn't partner otherwise). Want to test foreign SOTA models (pelican test big time), consider using our link. (Please don't skip the invite code, a certain member would do anything for it ( •̥́ ˍ •̀ू ))",
+        "(•‾̑⌣‾‑•)✧˖ If you want paid compute, consider our channel (actually pretty good, price and quality solid). Project stays running, stays free. Running this ad is truly forced... (Trust us, really don't want to milk money, just want to run this well (rented expensive server), (ó﹏ò｡) For ad-haters, really sorry)",
+        "Anyway, thanks for the support (using our middle station or not, starring and using already makes us happy) and company. With this implicit sponsorship, OFM service will only get better. Once more, sincere thanks."
+      ],
+      "inviteLabel": "Invite code",
+      "copyInvite": "Copy invite code",
+      "copied": "Copied",
+      "copyFailed": "Copy incomplete, please select text and copy manually.",
+      "linkLabel": "Here's the link with invite code:",
+      "visit": "Visit Beichen API",
+      "siteLabel": "Sponsor site · with invite code",
+      "readMore": "Beichen API × OFM · Read full text here anytime.",
+      "thanks": "Thanks for your understanding and company",
+      "team": "OFM Team",
+      "pelican": "Also: Pelican relay test",
+      "pelicanDesc": "Provided generation samples: three images showing cycling pelican and landscape scenes, with model name, generation time and duration.",
+      "willing": "Willing to learn, one step further.",
+      "showOnce": "Show once daily on first open",
+      "collapse": "Collapse to ad menu (Esc)",
+      "fullText": "Full text stays in ad menu.",
+      "noRead": "No need to finish reading, can collapse anytime.",
+      "foldToMenu": "Collapse to menu"
+    }
+  }
+}

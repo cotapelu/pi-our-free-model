@@ -67,8 +67,8 @@ export interface RaccoonModelRow {
  * image overrides add the two that the tag scan would otherwise miss.
  */
 export const FALLBACK_MODELS: readonly RaccoonModelRow[] = Object.freeze([
-  { id: "sn-sensenova-6-8-flash", name: "SenseNova-6.8-Flash · 免费", contextWindow: 256_000, maxTokens: 63_999, supportsImage: true },
-  { id: "sn-sensenova-6-8-flash-lite", name: "SenseNova-6.8-Flash-Lite · 免费", contextWindow: 256_000, maxTokens: 63_999, supportsImage: true },
+  { id: "sn-sensenova-6-8-flash", name: "SenseNova-6.8-Flash · Free", contextWindow: 256_000, maxTokens: 63_999, supportsImage: true },
+  { id: "sn-sensenova-6-8-flash-lite", name: "SenseNova-6.8-Flash-Lite · Free", contextWindow: 256_000, maxTokens: 63_999, supportsImage: true },
   { id: "sn-glm-5-3", name: "GLM-5-3 · x0.75", contextWindow: 1_000_000, maxTokens: 100_000, supportsImage: true },
   { id: "sn-kimi-k3", name: "Kimi-K3 · x1", contextWindow: 1_000_000, maxTokens: 100_000, supportsImage: true },
   { id: "sn-glm-5-3-flash", name: "GLM-5-3-Flash · x0.2→x0.1", contextWindow: 1_000_000, maxTokens: 100_000, supportsImage: true },

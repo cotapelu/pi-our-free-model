@@ -72,11 +72,11 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
       throw fail("请输入有效的路由组名称");
     const id = value.id ?? comboId(value.name);
     if (typeof id !== "string" || !/^combo:[a-z0-9][a-z0-9_-]{0,95}$/.test(id))
-      throw fail("路由组 ID 无效");
+      throw fail("无效的路由组 ID");
     if (value.id !== undefined && !previous.some((row) => row.id === value.id))
       throw fail("路由组不存在");
     if (value.id === undefined && previous.some((row) => row.id === id))
-      throw fail("已有同名路由组");
+      throw fail("同名路由组已存在");
     if (
       !Array.isArray(value.models) ||
       value.models.length < 1 ||
@@ -96,7 +96,7 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
       value.stickyLimit < 1 ||
       value.stickyLimit > 100
     )
-      throw fail("轮询粘滞轮数必须为 1 到 100");
+      throw fail("粘滞轮数必须为 1 到 100");
     if (typeof value.enabled !== "boolean") throw fail("enabled 必须为布尔值");
     const known = new Set([
       ...runtime.catalog.map((row: any) => row.id),
@@ -108,7 +108,7 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
         (model: string) => !known.has(model) && !oldMembers.includes(model),
       )
     )
-      throw fail("所选模型或路由组已不存在，请刷新模型清单");
+      throw fail("选中的模型或路由组不再存在，请刷新模型列表");
     return {
       id,
       name: value.name.trim(),
@@ -160,7 +160,7 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
       const rows = normalizeCombos(stores.settings.get().combos);
       if (!rows.some((row) => row.id === id)) throw fail("路由组不存在");
       if (rows.some((row) => row.id !== id && row.models.includes(id)))
-        throw fail("其他路由组仍在引用此组，请先修改引用");
+        throw fail("其他路由组仍引用此组，请先更新引用");
       return write(rows.filter((row) => row.id !== id));
     },
     preview({
@@ -175,7 +175,7 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
         ) ||
         !COMBO_STRATEGIES.includes(strategy as never)
       )
-        throw fail("预览参数无效");
+        throw fail("Invalid preview parameters");
       const state = snapshot();
       const previous = normalizeCombos(stores.settings.get().combos);
       let id = "combo:preview";

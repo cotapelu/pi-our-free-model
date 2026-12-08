@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Maximize2, Minimize2, RefreshCw, Settings2 } from 'lucide-react'
 import { Button } from './components/ui'
 import { management } from './management'
+import { useTranslation } from 'react-i18next'
 import './workspace.css'
 
 /**
@@ -14,6 +15,7 @@ import './workspace.css'
  * engine's own UI.
  */
 export function Workspace({ active }: { active: boolean }) {
+  const { t } = useTranslation()
   const [state, setState] = useState<'starting' | 'ready' | 'error'>('starting')
   const [error, setError] = useState('')
   const [generation, setGeneration] = useState(0)
@@ -87,7 +89,7 @@ export function Workspace({ active }: { active: boolean }) {
     try {
       await management('/engine/refresh', {})
       frame.current?.contentWindow?.postMessage({ type: 'ofm:engine-action', action: 'refresh' }, window.location.origin)
-    } catch { setError('刷新失败，请重试') }
+    } catch { setError(t('common.error')) }
   }
 
   const toolbar = (
@@ -96,15 +98,15 @@ export function Workspace({ active }: { active: boolean }) {
         <h2>模型工作台（magpie）</h2>
         <p>在应用内管理渠道、账号与模型；改动会同步进模型清单。</p>
       </div>
-      <div className="ws-tools" role="group" aria-label="模型工作台操作">
+      <div className="ws-tools" role="group" aria-label={t('workspace.tools')}>
         <Button variant="ghost" size="icon"
-          title={expanded ? '退出全屏' : '全屏'} aria-label={expanded ? '退出全屏' : '全屏'}
+          title={expanded ? t('common.minimize') : t('common.maximize')} aria-label={expanded ? t('common.minimize') : t('common.maximize')}
           onClick={() => setExpanded(value => !value)}>
           {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
         </Button>
         {state === 'ready' && <>
-          <Button variant="ghost" size="icon" title="刷新" aria-label="刷新" onClick={() => void refresh()}><RefreshCw size={17} /></Button>
-          <Button variant="ghost" size="icon" title="工作台设置" aria-label="工作台设置"
+          <Button variant="ghost" size="icon" title={t('common.refresh')} aria-label={t('common.refresh')} onClick={() => void refresh()}><RefreshCw size={17} /></Button>
+          <Button variant="ghost" size="icon" title={t('common.settings')} aria-label={t('common.settings')}
             onClick={() => frame.current?.contentWindow?.postMessage({ type: 'ofm:engine-action', action: 'settings' }, window.location.origin)}>
             <Settings2 size={17} />
           </Button>
@@ -117,13 +119,13 @@ export function Workspace({ active }: { active: boolean }) {
     <div className={`ws-body ${expanded ? 'is-expanded' : ''}`} ref={host}>
       {error && <div className="ws-error" role="alert">{error}</div>}
       {state === 'ready'
-        ? <iframe ref={frame} className="ws-frame" title="模型工作台"
+        ? <iframe ref={frame} className="ws-frame" title={t('workspace.title')}
             src="/api/management/engine/ui/?mode=window&view=providers"
             allow="clipboard-write" referrerPolicy="same-origin"
             onLoad={syncTheme} />
         : <div className="ws-empty" role="status">
-            <span>{state === 'starting' ? '正在启动模型工作台…' : '模型工作台未能启动'}</span>
-            {state === 'error' && <Button onClick={() => { started.current = false; setGeneration(n => n + 1) }}>重试</Button>}
+            <span>{state === 'starting' ? t('workspace.starting') : t('workspace.failed')}</span>
+            {state === 'error' && <Button onClick={() => { started.current = false; setGeneration(n => n + 1) }}>{t('common.retry')}</Button>}
           </div>}
     </div>
   )

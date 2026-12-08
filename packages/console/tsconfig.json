@@ -18,7 +18,17 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["node"]
+    "types": ["node", "react", "react-dom"],
+    "baseUrl": ".",
+    "paths": {
+      "@ofm/core/*": ["../core/*"],
+      "@ofm/gateway/*": ["../gateway/*"],
+      "@ofm/provider/*": ["../provider/*"],
+      "@ofm/standalone/*": ["../standalone/*"],
+      "@ofm/shared/*": ["../shared/*"],
+      "@ofm/desktop/*": ["../desktop/*"],
+      "@ofm/worker/*": ["../worker/*"]
+    }
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["sponsor-ui.ts", "node_modules", "dist"]

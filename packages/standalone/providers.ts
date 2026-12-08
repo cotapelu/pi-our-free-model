@@ -36,7 +36,7 @@ const modelsOf = (value: unknown): string[] => {
         /[\0\r\n]/.test(id),
     )
   ) {
-    throw fail("模型清单必须为不超过 300 项的模型名称数组");
+    throw fail("Model list must be an array of at most 300 model names");
   }
   return [...new Set(value.map((id) => id.trim()))];
 };
@@ -70,12 +70,12 @@ export function publicProviders(section: any) {
 
 export function createProviderManagement({ stores, runtime, persist }: any) {
   const get = (id: unknown) => {
-    if (typeof id !== "string") throw fail("请选择供应商");
+    if (typeof id !== "string") throw fail("Please select a provider");
     // A channel this build does not offer is unknown here, exactly as it is
     // absent from the directory above.
-    if (isDeniedChannel(id, id)) throw fail("此渠道不在本应用的提供范围内");
+    if (isDeniedChannel(id, id)) throw fail("This channel is not within this app's offering scope");
     const provider = getProvider(id);
-    if (!provider) throw fail("未知供应商");
+    if (!provider) throw fail("Unknown provider");
     return provider;
   };
   function write(id: string, value: any) {
@@ -110,14 +110,14 @@ export function createProviderManagement({ stores, runtime, persist }: any) {
     save(patch: any) {
       const provider = get(patch.providerId) as any;
       if (!["apiKey", "none"].includes(provider.auth.kind))
-        throw fail("此渠道请使用订阅账号导入");
+        throw fail("This channel requires subscription account import");
       for (const name of Object.keys(patch))
         if (
           !["providerId", "enabled", "apiKey", "baseUrl", "models"].includes(
             name,
           )
         )
-          throw fail("不支持的供应商设置字段");
+          throw fail("Unsupported provider settings field");
       const previous =
         stores.settings.get().aggregate?.providers?.[provider.id] ?? {};
       const next: any = {
@@ -127,7 +127,7 @@ export function createProviderManagement({ stores, runtime, persist }: any) {
       };
       if (patch.enabled !== undefined) {
         if (typeof patch.enabled !== "boolean")
-          throw fail("enabled 必须为布尔值");
+          throw fail("enabled must be boolean");
         next.enabled = patch.enabled;
       }
       if (patch.apiKey !== undefined) {
@@ -136,19 +136,19 @@ export function createProviderManagement({ stores, runtime, persist }: any) {
           patch.apiKey.length > 8192 ||
           /[\0\r\n]/.test(patch.apiKey)
         )
-          throw fail("API Key 格式无效");
+          throw fail("Invalid API Key format");
         next.apiKey = patch.apiKey.trim();
       }
       if (patch.baseUrl !== undefined) {
         if (typeof patch.baseUrl !== "string" || patch.baseUrl.length > 2048)
-          throw fail("API 地址无效");
+          throw fail("Invalid API URL");
         const raw = patch.baseUrl.trim();
         if (raw) {
           let parsed: URL;
           try {
             parsed = new URL(raw);
           } catch {
-            throw fail("请输入有效的 HTTP 或 HTTPS 地址");
+            throw fail("Please enter a valid HTTP or HTTPS URL");
           }
           if (
             !["http:", "https:"].includes(parsed.protocol) ||
@@ -157,7 +157,7 @@ export function createProviderManagement({ stores, runtime, persist }: any) {
             parsed.hash ||
             parsed.search
           )
-            throw fail("API 地址不能包含凭据、查询参数或片段");
+            throw fail("API URL cannot contain credentials, query parameters, or fragments");
         }
         next.baseUrl = raw.replace(/\/+$/, "");
       }
@@ -202,7 +202,7 @@ export function createProviderManagement({ stores, runtime, persist }: any) {
         { signal },
       );
       if (ids === null)
-        return { models: null, note: "供应商没有可用的模型列表接口" };
+        return { models: null, note: "Provider has no available model list endpoint" };
       const current =
         stores.settings.get().aggregate?.providers?.[providerId as string];
       if (current && current === started && !signal?.aborted)

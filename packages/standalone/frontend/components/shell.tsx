@@ -6,6 +6,7 @@ import brandMark from '../../../../icon.svg?inline'
 import { Badge, Button } from './ui'
 import { useMotionSetting } from '../motion/hooks'
 import { useMotionField } from '../motion/field'
+import { useTranslation } from 'react-i18next'
 import type { Host, Page, PluginPage, Summary } from '../types'
 import { hasDesktopBridge } from '../desktop-update'
 
@@ -17,36 +18,10 @@ interface NavGroup { label: string; items: NavItem[] }
 // retired. Keep the page implementation for a future self-hosted collector,
 // but do not advertise an entry that can only answer 503.
 export const FEEDBACK_ENABLED = false
-const FEEDBACK_NAV: NavItem[] = FEEDBACK_ENABLED
-  ? [{ id: 'feedback', name: '反馈与许愿', icon: MessageSquareWarning }]
-  : []
 
-const CORE_NAVIGATION: NavGroup[] = [
-  { label: '工作空间', items: [
-    { id: 'overview', name: '概览', icon: LayoutDashboard },
-    { id: 'workspace', name: '模型工作台（magpie）', icon: PanelsTopLeft },
-    { id: 'agents', name: '客户端与订阅', icon: Monitor },
-    { id: 'models', name: '模型清单', icon: Boxes },
-    { id: 'usage', name: '用量统计', icon: Activity },
-    { id: 'library', name: '资源库', icon: LibraryBig },
-  ] },
-  { label: '渠道与连接', items: [
-    { id: 'providers', name: '聚合渠道', icon: PanelsTopLeft },
-    { id: 'routing', name: '路由组', icon: Route },
-    { id: 'channels', name: 'EAC router', icon: Network },
-    { id: 'eac', name: 'EAC 协付渠道', icon: Handshake },
-    { id: 'connection', name: 'API 接入', icon: Cable },
-  ] },
-  { label: '管理', items: [
-    { id: 'plugins', name: '插件中心', icon: Puzzle },
-    { id: 'settings', name: '服务设置', icon: Settings2 },
-    { id: 'updates', name: '应用更新', icon: RotateCw },
-  ] },
-  { label: '项目支持', items: [
-    ...FEEDBACK_NAV,
-    { id: 'sponsor', name: '来自赞助商的广告', icon: Coffee },
-  ] },
-]
+export function pageIcon(name: string): NavIcon {
+  return PAGE_ICONS[name] ?? Puzzle
+}
 
 const PAGE_ICONS: Record<string, NavIcon> = {
   puzzle: Puzzle,
@@ -63,8 +38,6 @@ const PAGE_ICONS: Record<string, NavIcon> = {
   route: Route,
 }
 
-export const pageIcon = (name: string): NavIcon => PAGE_ICONS[name] ?? Puzzle
-
 /**
  * The sidebar is the only list of pages — nothing may restate it.
  *
@@ -72,11 +45,6 @@ export const pageIcon = (name: string): NavIcon => PAGE_ICONS[name] ?? Puzzle
  * and `pageIdsFor` appends the plugin pages the console learned from
  * `/summary`. A page that is not in either list is silently unreachable, so
  * both the shell and the host must read the same source.
- *
- * 此前 `app.tsx` 自己又写了一份同样的数组，两份一漂移就出了「模型工作台」
- * 点了没反应 —— 侧边栏有这一项、白名单里没有，`navigate('workspace')` 直接被
- * `includes` 短路（#678）。从侧边栏**推导**而不是重述，是让两份永远不可能再
- * 漂移的唯一办法。
  */
 export const navigationPages: Page[] = CORE_NAVIGATION.flatMap(group => group.items.map(item => item.id))
 
@@ -86,7 +54,7 @@ export function pageIdsFor(pluginPages: PluginPage[] = []): Page[] {
 
 type Origin = { x: number; y: number }
 
-function useTheme() {
+function useTheme(t: (key: string) => string) {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
   const apply = (next: 'light' | 'dark') => {
     document.documentElement.dataset.theme = next
@@ -118,10 +86,10 @@ function useTheme() {
   return { theme, toggle }
 }
 
-export function ThemeToggle() {
-  const { theme, toggle } = useTheme()
-  const label = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'
-  return <Button variant="ghost" className="theme-toggle" aria-label={label} title={theme === 'dark' ? '浅色' : '深色'}
+export function ThemeToggle({ t }: { t: (key: string) => string }) {
+  const { theme, toggle } = useTheme(t)
+  const label = theme === 'dark' ? t('sidebar.toggleLight') : t('sidebar.toggleDark')
+  return <Button variant="ghost" className="theme-toggle" aria-label={label} title={theme === 'dark' ? t('sidebar.light') : t('sidebar.dark')}
     onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); toggle({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }) }}>
     <span className="theme-toggle-track" data-theme={theme}>
       <span className="theme-toggle-icon theme-toggle-sun" aria-hidden="true"><Sun size={13} /></span>
@@ -134,21 +102,20 @@ export function ThemeToggle() {
  * 动效开关。写 `data-motion` 到 <html>，motion.css 里的闸门立刻生效；
  * 偏好存 localStorage['ofm-motion']，与 theme.mjs 的主题键同一命名空间。
  */
-function MotionToggle() {
+export function MotionToggle({ t }: { t: (key: string) => string }) {
   const [on, setOn] = useMotionSetting()
-  return <Button variant="ghost" aria-label={on ? '关闭界面动效' : '开启动效'} title={on ? '动效：开' : '动效：关'}
+  return <Button variant="ghost" aria-label={on ? t('sidebar.motionOff') : t('sidebar.motionOn')} title={on ? t('sidebar.motionOnLabel') : t('sidebar.motionOffLabel')}
     onClick={() => setOn(!on)}>
     <Waves size={15} style={{ opacity: on ? 1 : .4 }} />
   </Button>
 }
 
-export const pageNames: Record<string, string> = Object.fromEntries(CORE_NAVIGATION.flatMap(group => group.items.map(item => [item.id, item.name])))
-
-export function pageLabel(page: Page, pluginPages: PluginPage[] = []): string {
-  return pluginPages.find(entry => entry.id === page)?.title ?? pageNames[page] ?? '插件页面'
+export function pageLabel(page: Page, pluginPages: PluginPage[] = [], t: (key: string) => string): string {
+  return pluginPages.find(entry => entry.id === page)?.title ?? pageNames[page] ?? t('sidebar.pluginPage')
 }
 
 export function Sidebar({ page, summary, host, onDisclaimer, pluginPages = [] }: { page: Page; summary?: Summary; host: Host; onDisclaimer(): void; pluginPages?: PluginPage[] }) {
+  const { t } = useTranslation()
   // 装饰层挂到 document.body（见 motion/field.tsx 里的理由：外壳的
   // backdrop-filter 与 overflow 会成为 fixed 后代的裁剪容器）。
   useMotionField()
@@ -176,34 +143,84 @@ export function Sidebar({ page, summary, host, onDisclaimer, pluginPages = [] }:
     window.addEventListener('resize', scroll)
     return () => { window.clearTimeout(timer); window.removeEventListener('resize', scroll) }
   }, [page])
+
   const groups: NavGroup[] = pluginPages.length === 0 ? CORE_NAVIGATION : [...CORE_NAVIGATION, {
-    label: '插件',
+    label: t('sidebar.plugins'),
     items: pluginPages.map(entry => ({ id: entry.id, name: entry.title, icon: pageIcon(entry.icon) })),
   }]
+
   return <>
     <a className="console-brand" href="/" aria-label="Our Free Model 首页">
       <img className="console-mark" src={brandMark} alt="" width={32} height={34} />
-      <span>Our Free Model<small>本地模型工作台</small></span>
+      <span>Our Free Model<small>{t('sidebar.localWorkbench')}</small></span>
     </a>
     <div className="workspace-switch"><span className="workspace-avatar"><ShieldCheck size={15} /></span>
-      <span>个人工作空间<small>独立本地服务</small></span><Badge>本机</Badge>
+      <span>{t('sidebar.personalWorkspace')}<small>{t('sidebar.standaloneService')}</small></span><Badge>{t('sidebar.local')}</Badge>
     </div>
-    <nav className="console-nav" aria-label="管理导航" ref={navRef}>{groups.map(group => <div className="nav-group" key={group.label}>
-      <span className="nav-group-label">{group.label}</span>
+    <nav className="console-nav" aria-label={t('sidebar.navLabel')} ref={navRef}>{groups.map(group => <div className="nav-group" key={group.label}>
+      <span className="nav-group-label">{t(`sidebar.${group.label}`)}</span>
       {group.items.filter(item => item.id !== 'updates' || hasDesktopBridge()).map(item => <button key={item.id} id={item.id === 'sponsor' ? 'ofm-sponsor-menu-desktop' : undefined} className={`console-nav-item ${item.id === 'sponsor' ? 'ofm-sponsor-nav' : ''} ${page === item.id ? 'selected' : ''}`}
         aria-current={page === item.id ? 'page' : undefined} onClick={() => host.navigate(item.id)}>
         <span className="console-nav-indicator" aria-hidden="true" />
-        <item.icon size={16} strokeWidth={1.7} /><span>{item.name}</span>
+        <item.icon size={16} strokeWidth={1.7} /><span>{t(`sidebar.${item.id}`)}</span>
         {item.id === 'models' && <span className="count-badge">{summary?.catalog.length ?? '—'}</span>}
       </button>)}
     </div>)}</nav>
-    <div className="sidebar-support"><ShieldCheck size={15} /><div><strong>独立本地存储</strong><p>本机运行 / 仅监听回环地址</p></div></div>
-    <div className="console-sidebar-footer"><div title="本地服务在线"><span className="status-dot" /><span className="console-sidebar-state">在线</span><small>v{summary?.version ?? '—'}</small></div>
-      <MotionToggle /><ThemeToggle /><Button variant="ghost" aria-label="退出管理" title="退出管理" onClick={() => { void host.logout().catch(host.error) }}><LogOut size={15} /></Button></div>
-    <button type="button" className="sidebar-disclaimer" onClick={onDisclaimer}>使用须知与免责声明</button>
+    <div className="sidebar-support"><ShieldCheck size={15} /><div><strong>{t('sidebar.localStorage')}</strong><p>{t('sidebar.loopbackOnly')}</p></div></div>
+    <div className="console-sidebar-footer"><div title={t('sidebar.serviceOnline')}>
+      <span className="status-dot" />
+      <span className="console-sidebar-state">{t('sidebar.online')}</span>
+      <small>v{summary?.version ?? '—'}</small>
+    </div>
+      <MotionToggle t={t} /><ThemeToggle t={t} /><Button variant="ghost" aria-label={t('sidebar.logout')} title={t('sidebar.logout')} onClick={() => { void host.logout().catch(host.error) }}><LogOut size={15} /></Button></div>
+    <button type="button" className="sidebar-disclaimer" onClick={onDisclaimer}>{t('sidebar.disclaimer')}</button>
   </>
 }
+
 export function Topbar({ page, summary, pluginPages = [] }: { page: Page; summary?: Summary; pluginPages?: PluginPage[] }) {
-  return <><div className="console-breadcrumb"><span>工作空间</span><ChevronRight size={13} /><strong key={page} className="console-breadcrumb-current">{pageLabel(page, pluginPages)}</strong></div>
-    <div className="console-topbar-status"><span className="status-dot" /><span>{summary?.settings.enabled === false ? '推理已暂停' : '本地服务'}</span><span className="topbar-divider" /><span>LOCAL</span></div></>
+  const { t } = useTranslation()
+  return <>
+    <div className="console-breadcrumb"><span>{t('sidebar.workspace')}</span><ChevronRight size={13} /><strong key={page} className="console-breadcrumb-current">{pageLabel(page, pluginPages, t)}</strong></div>
+    <div className="console-topbar-status"><span className="status-dot" /><span>{summary?.settings.enabled === false ? t('topbar.paused') : t('topbar.localService')}</span><span className="topbar-divider" /><span>LOCAL</span></div>
+  </>
 }
+
+// Core navigation configuration - labels will be translated via t()
+const CORE_NAVIGATION: NavGroup[] = [
+  { label: 'sidebar.workspace', items: [
+    { id: 'overview', name: 'sidebar.overview', icon: LayoutDashboard },
+    { id: 'workspace', name: 'sidebar.workspace', icon: PanelsTopLeft },
+    { id: 'agents', name: 'sidebar.agents', icon: Monitor },
+    { id: 'models', name: 'sidebar.models', icon: Boxes },
+    { id: 'usage', name: 'sidebar.usage', icon: Activity },
+    { id: 'library', name: 'sidebar.library', icon: LibraryBig },
+  ] },
+  { label: 'sidebar.channels', items: [
+    { id: 'providers', name: 'sidebar.providers', icon: PanelsTopLeft },
+    { id: 'routing', name: 'sidebar.routing', icon: Route },
+    { id: 'channels', name: 'sidebar.channelsEac', icon: Network },
+    { id: 'eac', name: 'sidebar.eac', icon: Handshake },
+    { id: 'connection', name: 'sidebar.connection', icon: Cable },
+  ] },
+  { label: 'sidebar.management', items: [
+    { id: 'plugins', name: 'sidebar.plugins', icon: Puzzle },
+    { id: 'settings', name: 'sidebar.settings', icon: Settings2 },
+    { id: 'updates', name: 'sidebar.updates', icon: RotateCw },
+  ] },
+  { label: 'sidebar.sponsor', items: [
+    { id: 'sponsor', name: 'sidebar.sponsor', icon: Coffee },
+  ] },
+]
+
+export const pageNames: Record<string, string> = Object.fromEntries(CORE_NAVIGATION.flatMap(group => group.items.map(item => [item.id, item.name])))
+
+type NavIcon = ComponentType<{ size?: number | string; strokeWidth?: number | string; className?: string }>
+interface NavItem { id: Page; name: string; icon: NavIcon }
+interface NavGroup { label: string; items: NavItem[] }
+
+// The replacement gateway has no feedback collector and the old host is being
+// retired. Keep the page implementation for a future self-hosted collector,
+// but do not advertise an entry that can only answer 503.
+export const FEEDBACK_ENABLED = false
+
+type Origin = { x: number; y: number }

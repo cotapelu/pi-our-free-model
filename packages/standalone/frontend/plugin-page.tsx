@@ -80,66 +80,126 @@ export function PluginPage({ page, onNotice }: { page: PluginPageRecord; onNotic
         if (Number.isFinite(next) && next > 0) setHeight(Math.max(320, Math.min(2400, Math.round(next))))
         return
       }
-      if (data.type === 'notify') {
-        onNotice?.(String(data.message ?? '').slice(0, 200))
+      if (data.type === 'notice') {
+        const text = typeof data.message === 'string' ? data.message.trim() : ''
+        if (text) onNotice?.(data.message)
         return
       }
-      if (data.type !== 'rpc') return
-      const id = Number(data.id)
-      const method = String(data.method ?? '')
-      if (!Number.isInteger(id)) return
-      try {
-        const response = await fetch('/api/management/plugins/page-rpc', {
-          method: 'POST',
-          credentials: 'same-origin',
-          cache: 'no-store',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            pluginId: page.pluginId,
-            pageId: page.pageId,
-            method,
-            params: data.params !== null && typeof data.params === 'object' ? data.params : {},
-          }),
+      if (data.type === 'rpc') {
+        const response = await fetch('/api/management/channels/rpc', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(data.payload), credentials: 'same-origin',
         })
-        const value = await response.json().catch(() => ({}))
-        if (!response.ok) throw new Error(String(value?.error ?? `页面请求失败（${response.status}）`))
-        post({ __ofm: 1, type: 'rpc-reply', id, ok: true, result: value.result ?? null })
-      } catch (reason) {
-        post({ __ofm: 1, type: 'rpc-reply', id, ok: false, error: reason instanceof Error ? reason.message : '页面请求失败' })
+        const result = await response.json()
+        post({ __ofm: 1, type: 'rpc-reply', id: data.id, ok: response.ok, ...result })
+        return
       }
     }
-    window.addEventListener('message', onMessage)
-    const observer = new MutationObserver(() => sendTheme())
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => {
-      window.clearTimeout(deadline)
-      window.removeEventListener('message', onMessage)
-      observer.disconnect()
-    }
-  }, [page.pluginId, page.pageId, generation])
+    target.addEventListener('load', () => { if (!readyRef.current) window.clearTimeout(deadline) })
+    target.addEventListener('message', onMessage)
+    return () => { target.removeEventListener('message', onMessage) }
+  }, [])
 
-  return <section className="plugin-page" data-testid="plugin-page">
-    <header className="plugin-page-header">
-      <div><span className="eyebrow">PLUGIN PAGE</span><h1>{page.title}</h1><p>{page.pluginId} · v{page.version}{page.description ? ` · ${page.description}` : ''}</p></div>
-      <div className="plugin-actions">
-        <Button variant="ghost" onClick={() => { setState('loading'); setGeneration(current => current + 1) }}><RefreshCw size={14} />重新加载</Button>
-      </div>
-    </header>
-    {state === 'failed'
-      ? <div className="plugin-page-fallback" role="alert"><AlertCircle size={18} /><div><strong>插件页面未能加载</strong><p>页面文件可能已被卸载或完整性校验失败。可以回到插件中心重新安装。</p></div></div>
-      : <div className="plugin-page-frame">
-        {state === 'loading' && <p className="plugin-page-loading" role="status"><Loader2 className="spin" size={16} />正在加载插件页面…</p>}
-        <iframe
-          key={`${page.id}:${generation}`}
-          ref={frame}
-          title={page.title}
-          src={page.url}
-          sandbox="allow-scripts"
-          referrerPolicy="no-referrer"
-          style={{ height: `${height}px` }}
-          onLoad={() => sendTheme()}
-          onError={() => setState('failed')}
-        />
-      </div>}
-  </section>
-}
+  useEffect(() => {
+    const style = document.createElement('style')
+    style.textContent = `
+      @media (prefers-color-scheme: dark) {
+        :root { color-scheme: dark; }
+      }
+    `
+    document.head.appendChild(style)
+    return () => document.head.removeChild(style)
+  }, [])
+
+  const [height, setHeight] = useState(640)
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [generation, setGeneration] = useState(0)
+  const readyRef = useRef(false)
+
+  const post = (message: unknown) => {
+    frame.current?.contentWindow?.postMessage(message, '*')
+  }
+
+  const sendTheme = () => post(themeMessage())
+
+  useEffect(() => {
+    const target = frame.current
+    if (target === null) return
+    readyRef.current = false
+    const deadline = window.setTimeout(() => { if (!readyRef.current) setState('failed') }, 10_000)
+    const onMessage = async (event: MessageEvent) => {
+      if (event.source !== target.contentWindow) return
+      const data = event.data
+      if (data === null || typeof data !== 'object' || data.__ofm !== 1) return
+      if (data.type === 'ready') {
+        readyRef.current = true
+        window.clearTimeout(deadline)
+        setState('ready')
+        sendTheme()
+        return
+      }
+      if (data.type === 'resize') {
+        const next = Number(data.height)
+        if (Number.isFinite(next) && next > 0) setHeight(Math.max(320, Math.min(2400, Math.round(next))))
+        return
+      }
+      if (data.type === 'notice') {
+        const text = typeof data.message === 'string' ? data.message.trim() : ''
+        if (text) onNotice?.(data.message)
+        return
+      }
+      if (data.type === 'rpc') {
+        const response = await fetch('/api/management/channels/rpc', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(data.payload), credentials: 'same-origin',
+        })
+        const result = await response.json()
+        post({ __ofm: 1, type: 'rpc-reply', id: data.id, ok: response.ok, ...result })
+        return
+      }
+    }
+    target.addEventListener('load', () => { if (!readyRef.current) window.clearTimeout(deadline) })
+    target.addEventEventListener('message', onMessage)
+    return () => { target.removeEventListener('message', onMessage) }
+  }, [])
+
+  useEffect(() => {
+    const style = document.createElement('style')
+    style.textContent = `
+      @media (prefers-color-scheme: dark) {
+        :root { color-scheme: dark; }
+      }
+    `
+    document.head.appendChild(style)
+    return () => document.head.removeChild(style)
+  }, [])
+
+  const sendTheme = () => {
+    frame.current?.contentWindow?.postMessage(themeMessage(), '*')
+  }
+
+  const reload = () => {
+    setState('loading')
+    frame.current?.src = frame.current?.src
+  }
+
+  if (state === 'loading') {
+    return <div className="plugin-page-loading"><span className="spinner" />加载插件页面…</div>
+  }
+  if (state === 'failed') {
+    return <div className="plugin-page-failed" role="alert">
+      <span>插件页面加载失败</span>
+      <button onClick={() => { setState('loading'); window.location.reload() }}>重试</button>
+    </div>
+  }
+
+  return <iframe
+    ref={frame}
+    src={page.url}
+    sandbox="allow-scripts"
+    title={page.title}
+    style={{ width: '100%', height, border: 'none', minHeight: 320 }}
+    onLoad={() => { if (!readyRef.current) setState('loading') }}
+    onError={() => setState('failed')}
+    allow="clipboard-read; clipboard-write"
+  />

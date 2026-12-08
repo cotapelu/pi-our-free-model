@@ -55,13 +55,13 @@ function officialURL(value: string, asset = false): string {
     url.password ||
     !allowedHosts.has(url.hostname)
   )
-    throw fail("更新地址不属于官方发布源");
+    throw fail("更新地址不是官方发布源");
   if (
     asset &&
     (url.hostname !== "github.com" ||
       !url.pathname.startsWith(`/${REPO}/releases/download/`))
   )
-    throw fail("安装包地址不属于本项目");
+    throw fail("Installer URL does not belong to this project");
   return url.href;
 }
 interface DesktopRelease {
@@ -128,7 +128,7 @@ export function installerChecksum(text: string, name: string): string {
     .map((line) => /^([a-f\d]{64})[ \t]+\*?([^\r\n]+)$/i.exec(line))
     .filter((row): row is RegExpExecArray => row !== null && row[2] === name)
     .map((row) => row[1].toLowerCase());
-  if (values.length !== 1) throw fail("官方校验文件中缺少唯一的安装包 SHA-256");
+  if (values.length !== 1) throw fail("官方校验文件缺少唯一的安装程序 SHA-256");
   return values[0];
 }
 
@@ -174,11 +174,11 @@ export function createDesktopUpdater({
         snapshot = {
           ...snapshot,
           phase: "error",
-          error: "上次更新安装未完成，请重新检查更新。",
+          error: "Last update install incomplete, please re-check for updates.",
         };
     }
   } catch {
-    /* 没有安装记录或记录不完整时，仍允许检查更新。 */
+    /* No install record or incomplete record, still allow update check. */
   }
   let candidate: DesktopRelease | null = null;
   let active: Promise<void> | null = null;
@@ -204,7 +204,7 @@ export function createDesktopUpdater({
       if ([301, 302, 303, 307, 308].includes(response.status)) {
         const next = response.headers.get("location");
         await response.body?.cancel().catch(() => {});
-        if (!next) throw fail("更新源返回了无效跳转");
+        if (!next) throw fail("Update source returned invalid redirect");
         url = officialURL(new URL(next, url).href);
         continue;
       }
@@ -212,13 +212,13 @@ export function createDesktopUpdater({
         await response.body?.cancel().catch(() => {});
         throw fail(
           response.status === 403 || response.status === 429
-            ? "官方更新源暂时限流，请稍后检查"
-            : `更新源请求失败（HTTP ${response.status}）`,
+            ? "Official update source rate limited, please try again later"
+            : `Update source request failed (HTTP ${response.status})`,
         );
       }
       return response;
     }
-    throw fail("更新源跳转次数过多");
+    throw fail("更新源重定向次数超限");
   };
   const text = async (url: string, limit: number): Promise<string> => {
     const response = await request(url);
@@ -227,7 +227,7 @@ export function createDesktopUpdater({
     try {
       for await (const chunk of response.body as any) {
         bytes += chunk.length;
-        if (bytes > limit) throw fail("更新信息超过大小限制");
+        if (bytes > limit) throw fail("Update info exceeds size limit");
         chunks.push(chunk);
       }
       return Buffer.concat(chunks).toString("utf8");
@@ -237,9 +237,9 @@ export function createDesktopUpdater({
     }
   };
   const begin = (phase: string, run: () => Promise<void>) => {
-    if (closed) throw fail("更新管理已关闭", 503);
-    if (!supported) throw fail("当前仅支持 Windows x64 桌面客户端更新");
-    if (active) throw fail("已有更新操作正在进行", 409);
+    if (closed) throw fail("Update management closed", 503);
+    if (!supported) throw fail("Only Windows x64 desktop client updates supported");
+    if (active) throw fail("Update already in progress", 409);
     controller = new AbortController();
     snapshot = { ...snapshot, phase, error: "" };
     active = Promise.resolve()
@@ -250,16 +250,16 @@ export function createDesktopUpdater({
           phase: "error",
           error:
             error?.name === "AbortError"
-              ? "更新操作已停止"
+              ? "Update operation stopped"
               : error?.name === "TimeoutError"
-                ? "更新源响应超时，请稍后重试"
+                ? "Update source timeout, please try again later"
                 : error instanceof SyntaxError
-                  ? "官方更新信息格式无效，请稍后重试"
+                  ? "Official update info format invalid, please try again later"
                   : error?.code
-                    ? "无法写入更新缓存，请检查磁盘空间与目录权限"
+                    ? "Cannot write update cache, check disk space and permissions"
                     : error?.message === "fetch failed"
                       ? "无法连接官方更新源，请稍后重试"
-                      : String(error?.message ?? "更新失败"),
+                      : String(error?.message ?? "Update failed"),
         };
       })
       .finally(() => {
@@ -304,7 +304,7 @@ export function createDesktopUpdater({
               2 * 1024 * 1024,
             ),
           );
-          if (!Array.isArray(rows)) throw fail("官方发布列表格式无效");
+          if (!Array.isArray(rows)) throw fail("Official release list format invalid");
           releases.push(...rows);
           if (rows.length < 20) break;
         }
@@ -330,7 +330,7 @@ export function createDesktopUpdater({
     },
     download() {
       if (!candidate || !newerVersion(candidate.version, version))
-        throw fail("请先检查并找到可更新的桌面版本");
+        throw fail("Please check for and find an available desktop update first");
       const selected = candidate;
       return begin("downloading", async () => {
         await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -352,20 +352,20 @@ export function createDesktopUpdater({
             const declared = response.headers.get("content-length");
             if (declared !== null && Number(declared) !== selected.size) {
               await response.body?.cancel().catch(() => {});
-              throw fail("安装包大小与官方发布记录不一致");
+              throw fail("安装程序大小与官方发布记录不符");
             }
             let size = 0;
             const digest = crypto.createHash("sha256");
             for await (const chunk of response.body as any) {
               size += chunk.length;
               if (size > selected.size || size > MAX_INSTALLER)
-                throw fail("安装包超过预期大小");
+                throw fail("安装程序超过预期大小");
               await handle.writeFile(chunk);
               digest.update(chunk);
               snapshot = { ...snapshot, received: size };
             }
             if (size !== selected.size || digest.digest("hex") !== checksum)
-              throw fail("安装包 SHA-256 校验失败，当前应用未被修改");
+              throw fail("安装程序 SHA-256 校验失败，当前应用未修改");
             await handle.sync();
             await handle.close();
             handle = null;

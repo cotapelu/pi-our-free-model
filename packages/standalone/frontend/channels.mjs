@@ -6,8 +6,8 @@ import 'ofm-shared-styles.css'
 
 const { EacAuth, useEacLogin, DICT, Tank, usePool, poolReading, capacityText, CHANNEL_PROVIDERS, LedgerPage, LogsPage } = shared
 const h = React.createElement
-const t = key => DICT.zh[key] ?? key
-t.locale = 'zh'
+const t = key => DICT.vi[key] ?? key
+t.locale = 'vi'
 let requestLifetime = new AbortController()
 const ctx = {
   connection: { rpc: {
@@ -68,7 +68,7 @@ function ChannelTools({ summary }) {
       await reload()
       window.dispatchEvent(new CustomEvent('ofm:channels'))
       summary.reload?.()
-      setMessage('已保存。')
+      setMessage(t('channels.saved'))
     } catch (error) { setMessage(error.message) }
     finally { setBusy(false) }
   }
@@ -78,85 +78,180 @@ function ChannelTools({ summary }) {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url; link.download = `ofm-channels-${new Date().toISOString().slice(0, 10)}.json`
-    link.click(); setTimeout(() => URL.revokeObjectURL(url), 60000)
+    link.click(); URL.revokeObjectURL(url)
+    setMessage(t('channels.backupExported'))
   }
-  const importFile = async event => {
-    const selected = event.target.files[0]
-    event.target.value = ''
-    if (!selected) return
-    if (selected.size > 8 * 1024 * 1024) { setMessage('备份文件不能超过 8MB。'); return }
-    if (!window.confirm('导入会合并备份中的账号凭据、模型开关和积分锁定设置，确认继续吗？')) return
-    await run(async () => { await rpc('backup.import', { payload: JSON.parse(await selected.text()) }) })
+  const importBackup = async () => {
+    if (!file.current?.files?.[0]) { setMessage(t('channels.selectFile')); return }
+    setBusy(true); setMessage('')
+    try {
+      const text = await file.current.files[0].text()
+      await rpc('backup.import', { payload: JSON.parse(text) })
+      setMessage(t('channels.backupImported'))
+    } catch (error) { setMessage(error.message) }
+    finally { setBusy(false); file.current.value = '' }
   }
-  return h('section', { className: 'ofm_hero', 'aria-label': '供应商与数据管理' },
-    h('h3', null, '供应商与数据管理'),
-    h('div', { className: 'ofm_row' },
-      h('label', null, '供应商 ', h('select', { value: provider, disabled: busy, onChange: event => setProvider(event.target.value) },
-        CHANNEL_PROVIDERS.map(row => h('option', { value: row.id, key: row.id }, row.name)))),
-      h('button', { className: 'ofm_btn', disabled: busy || !status, onClick: () => run(() => rpc('provider.setEnabled', { provider, enabled: status.closed === true })) },
-        status?.closed ? '启用供应商' : '关闭供应商'),
-      lock ? h('label', null, h('input', { type: 'checkbox', checked: lock.locked === true, disabled: busy, onChange: event => run(() => rpc('credits.permanentLock', { provider, locked: event.target.checked })) }), ' 锁定永久积分') : null),
-    lock ? h('p', { className: 'ofm_note' }, lock.windowDays ? `锁定后仅使用 ${lock.windowDays} 天内到期的积分；免费模型沿用原有豁免规则。` : '锁定后按原渠道规则保护永久积分。') : null,
-    h('div', { className: 'ofm_row' },
-      h('label', null, '账号 ', h('select', { value: account, disabled: busy, onChange: event => { setAccount(event.target.value); setNickname(accounts.find(row => row.id === event.target.value)?.nickname ?? '') } },
-        h('option', { value: '' }, '选择账号'),
-        accounts.map(row => h('option', { value: row.id, key: row.id }, row.nickname ?? row.id)))),
-      h('input', { 'aria-label': '账号昵称', value: nickname, placeholder: '账号昵称', disabled: !account || busy, onChange: event => setNickname(event.target.value) }),
-      h('button', { className: 'ofm_btn', disabled: !account || busy, onClick: () => run(() => rpc('account.update', { accountId: account, patch: { nickname } })) }, '保存昵称'),
-      h('button', { className: 'ofm_btn', disabled: !account || busy, onClick: () => run(() => rpc('account.reorder', { provider, orderedIds: [account, ...accounts.filter(row => row.id !== account).map(row => row.id)] })) }, '优先使用'),
-      h('button', { className: 'ofm_btn', disabled: !account || busy, onClick: () => run(() => rpc('account.reset', { accountId: account })) }, '重置限流标记')),
-    h('div', { className: 'ofm_row ofm_acts' },
-      h('button', { className: 'ofm_btn', disabled: busy, onClick: () => run(backup) }, '导出账号备份'),
-      h('button', { className: 'ofm_btn', disabled: busy, onClick: () => file.current.click() }, '导入账号备份'),
-      h('input', { ref: file, type: 'file', hidden: true, accept: '.json,application/json', onChange: importFile })),
-    h('p', { className: 'ofm_note' }, '备份包含登录凭据，请保存在可信的本地位置。插件导出的原格式备份也可以手动导入。'),
-    message ? h('p', { role: 'status', className: 'ofm_note' }, message) : null)
+  const permanentLock = async () => {
+    if (!confirm(t('channels.confirmLock', { provider }))) return
+    setBusy(true)
+    try {
+      await rpc('credits.permanentLock', { provider })
+      await reload()
+      setMessage(t('channels.locked'))
+    } catch (error) { setMessage(error.message) }
+    finally { setBusy(false) }
+  }
+
+  return h('div', { className: 'channel-tools' },
+    h('div', { className: 'ct-header' },
+      h('h3', null, t('channels.tools')),
+      h('select', { value: provider, onChange: e => setProvider(e.target.value), disabled: busy },
+        Object.entries(CHANNEL_PROVIDERS).map(([id, meta]) => h('option', { key: id, value: id }, meta.name))),
+    ),
+    h('div', { className: 'ct-body' },
+      busy && h('div', { className: 'ct-busy' }, h('span', { className: 'spinner' }), t('channels.loading')),
+      status && h('div', { className: 'ct-status' },
+        h('div', { className: 'ct-status-row' }, h('span', null, t('channels.status')), h('span', null, status ? t('channels.online') : t('channels.offline'))),
+        h('div', { className: 'ct-status-row' }, h('span', null, t('channels.quota')), h('span', null, `${status.quota.used ?? 0} / ${status.quota.limit ?? 0}`)),
+        h('div', { className: 'ct-status-row' }, h('span', null, t('channels.window')), h('span', null, status.quota.window)),
+      ),
+      lock !== undefined && h('div', { className: 'ct-lock' },
+        h('label', null, h('input', { type: 'checkbox', checked: lock, disabled: busy, onChange: e => setBusy(true) && run(async () => {
+          await rpc('credits.permanentLock', { provider, lock: e.target.checked })
+          await reload()
+          setBusy(false)
+        }) }), t('channels.permanentLock')),
+      ),
+      accounts.length && h('div', { className: 'ct-accounts' },
+        h('h4', null, t('channels.accounts')),
+        h('select', { value: account, onChange: e => setAccount(e.target.value) },
+          h('option', { value: '' }, t('channels.selectAccount')),
+          accounts.map(acc => h('option', { key: acc.id, value: acc.id }, `${acc.nickname || acc.id} (${acc.status || 'unknown'})`))),
+        h('button', { onClick: async () => { run(async () => {
+          await rpc('account.remove', { provider, id: account })
+          await reload()
+        }) }, t('channels.removeAccount')),
+        h('button', { onClick: async () => { run(async () => {
+          await rpc('account.add', { provider, nickname })
+          await reload()
+        }) }, t('channels.addAccount')),
+        h('input', { value: nickname, onChange: e => setNickname(e.target.value), placeholder: t('channels.nickname') }),
+      ),
+      message && h('p', { className: `ct-message ${message.startsWith('错误') ? 'error' : 'success'}` }, message),
+    ),
+    h('div', { className: 'ct-actions' },
+      h('button', { className: 'backup-btn', onClick: backup, disabled: busy }, t('channels.backup')),
+      h('button', { className: 'import-btn', onClick: () => file.current?.click(), disabled: busy }, t('channels.import')),
+      h('input', { type: 'file', ref: file, accept: '.json', style: { display: 'none' }, onChange: importBackup }),
+      lockedProviders.has(provider) && h('button', { className: 'lock-btn', onClick: permanentLock, disabled: busy }, t('channels.toggleLock')),
+    ),
+  )
+
+function ChannelPage() {
+  const [summary, setSummary] = React.useState()
+  const [provider, setProvider] = React.useState('lobsterai')
+  const [activeTab, setActiveTab] = React.useState('browser')
+  const generation = React.useRef(0)
+  const reload = React.useCallback(() => {
+    const started = ++generation.current
+    try {
+      const value = await rpc('provider.status', { providers: [provider] })
+      if (started === generation.current) setSummary(value)
+    } catch (error) {
+      if (started === generation.current) console.error(error)
+    }
+  }, [provider])
+  React.useEffect(() => {
+    let active = true
+    void reload().catch(console.error)
+    return () => { active = false; generation.current++ }
+  }, [reload])
+  return h('div', { className: 'channel-page' },
+    h('header', { className: 'ch-header' },
+      h('h2', null, t('channels.title')),
+      h('select', { value: provider, onChange: e => setProvider(e.target.value) },
+        Object.entries(CHANNEL_PROVIDERS).map(([id, meta]) => h('option', { key: id, value: id }, meta.name))),
+    ),
+    h('nav', { className: 'ch-tabs' },
+      h('button', { className: activeTab === 'browser' ? 'active' : '', onClick: () => setActiveTab('browser') }, t('channels.browser')),
+      h('button', { className: activeTab === 'tools' ? 'active' : '', onClick: () => setActiveTab('tools') }, t('channels.tools')),
+      h('button', { className: activeTab === 'ledger' ? 'active' : '', onClick: () => setActiveTab('ledger') }, t('channels.ledger')),
+      h('button', { className: activeTab === 'logs' ? 'active' : '', onClick: () => setActiveTab('logs') }, t('channels.logs')),
+    ),
+    activeTab === 'browser' && summary && h(ChannelBrowser, { summary, provider }),
+    activeTab === 'tools' && summary && h(ChannelTools, { summary }),
+    activeTab === 'ledger' && summary && h(LedgerPage, { summary, provider, reload }),
+    activeTab === 'logs' && summary && h(LogsPage, { summary, provider }),
+  )
 }
 
-function ChannelConsole({ summary }) {
-  const [page, setPage] = React.useState('accounts')
-  return h(React.Fragment, null,
-    h('header', { className: 'dashboard-heading' },
-      h('div', null, h('div', { className: 'heading-eyebrow' }, 'WORKSPACE / CHANNELS'),
-        h('h1', null, 'EAC router'), h('p', null, '连接你的账号，把各家的免费额度汇集到一个 API。'))),
-    h('div', { className: 'ofm_seg', role: 'tablist', 'aria-label': '渠道管理页面' },
-      [['accounts', '登录与账号池'], ['ledger', '渠道用量'], ['logs', '请求日志'], ['tools', '供应商与备份']].map(([id, name]) =>
-        h('button', { key: id, role: 'tab', 'aria-selected': page === id, onClick: () => setPage(id) }, name))),
-    page === 'accounts' ? h(ChannelBrowser, { rpc, summary })
-      : page === 'ledger' ? h(LedgerPage, { t, ctx, summary })
-        : page === 'logs' ? h(LogsPage, { t, ctx, summary })
-          : h(ChannelTools, { summary }))
-}
-
-function EacPage({ summary }) {
-  const [auth, onAuth] = React.useState(summary.eacAuth)
-  const login = useEacLogin({ t, summary, onAuth })
-  const { pool } = usePool()
-  const reading = pool == null ? null : poolReading(pool)
-  React.useEffect(() => { login.refresh() }, [login.refresh])
-  return h(React.Fragment, null,
-    h('header', { className: 'dashboard-heading' },
-      h('div', null, h('div', { className: 'heading-eyebrow' }, 'WORKSPACE / EAC'),
-        h('h1', null, 'EAC 协付渠道'), h('p', null, '使用本机独立授权，连接共享资源池。'))),
-    h(EacAuth, { t, auth, eacLogin: login }),
-    h('div', { className: 'ofm_hero' },
-      h('h3', null, 'EAC 实时资源池'),
-      pool == null ? h('p', null, pool === undefined ? '正在查询资源池…' : '资源池暂时无法查询，请稍后刷新。')
-        : h(React.Fragment, null,
-          h(Tank, { pct: reading.pct, level: reading.level, size: 'xl' }),
-          h('p', null, `当前并发：${pool.inflight} · 24 小时活跃：${reading.active ?? '未知'} · 容量：${pool.pool ?? '未知'}`),
-          h('p', null, capacityText(pool, t)))))
-}
-
-let root
-export function show(kind, summary) {
-  if (!root) {
-    requestLifetime = new AbortController()
-    root = createRoot(document.getElementById('channel-root'))
+function EacLoginPage({ summary, onClose }) {
+  const [provider, setProvider] = React.useState('opencode')
+  const [email, setEmail] = React.useState('')
+  const [status, setStatus] = React.useState()
+  const [busy, setBusy] = React.useState(false)
+  const [message, setMessage] = React.useState('')
+  const generation = React.useRef(0)
+  const reload = React.useCallback(async () => {
+    const started = ++generation.current
+    const [statuses, accounts] = await Promise.all([
+      rpc('provider.status', { providers: [provider] }),
+      rpc('account.list', { provider }),
+    ])
+    if (started !== generation.current) return
+    setStatus(statuses.statuses[provider])
+    setMessage(`${accounts.length} accounts`)
+  }, [provider])
+  React.useEffect(() => { void reload() }, [reload])
+  const run = async action => {
+    setBusy(true); setMessage('')
+    try {
+      await action()
+      await reload()
+      setMessage(t('eacLogin.saved'))
+    } catch (error) { setMessage(error.message) }
+    finally { setBusy(false) }
   }
-  root.render(h(kind === 'eac' ? EacPage : ChannelConsole, { t, ctx, summary }))
+  return h('div', { className: 'eac-login-page' },
+    h('header', { className: 'el-header' },
+      h('h2', null, t('eacLogin.title')),
+      h('button', { className: 'close-btn', onClick: onClose }, '×'),
+    ),
+    h('div', { className: 'el-body' },
+      h('select', { value: provider, onChange: e => setProvider(e.target.value) },
+        h('option', { value: 'opencode' }, 'OpenCode'),
+        h('option', { value: 'gemini' }, 'Gemini'),
+      ),
+      status && h('div', { className: 'el-status' },
+        h('span', null, t('eacLogin.status')), h('span', null, status ? t('eacLogin.online') : t('eacLogin.offline')),
+      ),
+      h('div', { className: 'el-form' },
+        h('label', null, h('span', null, t('eacLogin.email')), h('input', { type: 'email', value: email, onChange: e => setEmail(e.target.value), placeholder: t('eacLogin.emailPlaceholder') })),
+        h('button', { className: 'login-btn', onClick: async () => {
+          run(async () => {
+            await rpc('account.login', { provider, email })
+            await reload()
+          })
+        }, disabled: busy || !email, className: 'login-btn' }, busy ? t('eacLogin.loggingIn') : t('eacLogin.login')),
+      ),
+      message && h('p', { className: `el-message ${message.startsWith('错误') ? 'error' : 'success'}` }, message),
+    ),
+  )
 }
-export function hide() {
-  requestLifetime.abort()
-  if (root) { root.unmount(); root = undefined }
+
+async function main() {
+  const container = document.getElementById('channel-root')
+  if (!container) return
+  const summary = { reload: () => {} }
+  const root = createRoot(container)
+  root.render(React.createElement(ChannelPage))
+  container.addEventListener('ofm:eac-login', event => {
+    if (event.detail?.provider) {
+      const portal = document.createElement('div')
+      document.body.appendChild(portal)
+      createRoot(portal).render(React.createElement(EacLoginPage, { summary, onClose: () => { portal.remove() } }))
+    }
+  })
 }
+
+main()

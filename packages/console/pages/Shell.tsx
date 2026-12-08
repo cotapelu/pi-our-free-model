@@ -41,7 +41,6 @@ import { usePool, poolReading, capacityText } from "../chrome.js";
 import { BRAND_ICON } from "../chrome.js";
 import { CHANNEL_PROVIDERS } from "../chrome.js";
 import { channelTransport, sameChannelTransport } from "../chrome.js";
-import { SponsorBanner } from "../chrome.js";
 import { FreePage } from "./settings.js";
 import { EacPage } from "./settings.js";
 import { ChannelsPage } from "./channels.js";

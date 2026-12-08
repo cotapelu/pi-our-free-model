@@ -46,16 +46,16 @@ export class Service {
  */
 export class LlmAdapter {
   listProviders(): any {
-    throw new Error("渠道未实现供应商目录");
+    throw new Error("Channel has not implemented provider catalog");
   }
   listModels(): any {
-    throw new Error("渠道未实现模型目录");
+    throw new Error("Channel has not implemented model catalog");
   }
   resolveModel(): any {
-    throw new Error("渠道未实现模型解析");
+    throw new Error("Channel has not implemented model resolution");
   }
   stream(): any {
-    throw new Error("渠道未实现流式调用");
+    throw new Error("Channel has not implemented streaming");
   }
   async prepareCall(
     provider: string,

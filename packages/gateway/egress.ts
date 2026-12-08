@@ -575,7 +575,7 @@ export async function egressFetch(
         // This sentence is the user's only answer until they install Bun, so it
         // carries the fix inline, bilingually, without an "upstream failed" wrap.
         const error = new Error(
-          "OpenCode 免费车道推理需要本机 Bun：请安装 Bun（https://bun.sh 或 npm i -g bun）后重试，或把 Bun 可执行文件路径写入 OUR_FREE_MODEL_BUN 环境变量。/ Install Bun or set OUR_FREE_MODEL_BUN to its executable path (OUR_FREE_MODEL_FREE_TRANSPORT=node restores the legacy transport).",
+          "OpenCode free lane inference requires local Bun: install Bun (https://bun.sh or npm i -g bun) and retry, or set OUR_FREE_MODEL_BUN to the Bun executable path (OUR_FREE_MODEL_FREE_TRANSPORT=node restores legacy transport).",
         );
         (error as any).laneConfig = true;
         throw error;

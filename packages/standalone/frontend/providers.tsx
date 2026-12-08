@@ -5,6 +5,7 @@ import { ProviderIcon } from './components/provider-icon'
 import { WorkbenchDialog } from './components/workbench-dialog'
 import { failureMessage, management, useManagementResource } from './management'
 import { useReveal } from './motion/hooks'
+import { useTranslation } from 'react-i18next'
 import type { Host } from './types'
 
 interface Provider {
@@ -18,12 +19,13 @@ interface Configuration {
 interface Directory { registry: Provider[]; configured: Record<string, Configuration> }
 const connected = (provider: Provider, config?: Configuration) => !!config?.enabled && (config.hasKey || provider.authKind === 'none')
 const modelList = (text: string) => [...new Set(text.split(/[\n,]+/).map(row => row.trim()).filter(Boolean))]
-const endpoint = (url: string) => {
-  try { const value = new URL(url); return value.host + value.pathname.replace(/\/$/, '') } catch { return url || '未设置 API 地址' }
+const endpoint = (url: string, t: (key: string) => string) => {
+  try { const value = new URL(url); return value.host + value.pathname.replace(/\/$/, '') } catch { return url || t('providers.endpointNotSet') }
 }
 
-function ProviderEditor({ provider, configuration, onClose, onSaved }: {
+function ProviderEditor({ provider, configuration, onClose, onSaved, t }: {
   provider: Provider; configuration?: Configuration; onClose(): void; onSaved(): Promise<void>
+  t: (key: string, options?: any) => string
 }) {
   const [key, setKey] = useState('')
   const [baseUrl, setBaseUrl] = useState(configuration?.baseUrl || provider.baseUrl)
@@ -47,19 +49,19 @@ function ProviderEditor({ provider, configuration, onClose, onSaved }: {
     try {
       if (action === 'save') {
         const url = new URL(baseUrl.trim())
-        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('请输入不含用户名和密码的 HTTP(S) API 地址。')
-        if (!key.trim() && !hasKey && provider.authKind !== 'none') throw new Error('请输入 API Key。')
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(t('providers.invalidUrl'))
+        if (!key.trim() && !hasKey && provider.authKind !== 'none') throw new Error(t('providers.keyRequired'))
         await management('/providers/save', {
           providerId: provider.id, ...(key.trim() ? { apiKey: key.trim() } : {}),
           baseUrl: url.toString(), models: modelList(models), enabled,
         })
         if (!live.current) return
-        setHasKey(hasKey || !!key.trim()); setKey(''); setSaved(true); setDirty(false); setStatus('渠道配置已保存。')
+        setHasKey(hasKey || !!key.trim()); setKey(''); setSaved(true); setDirty(false); setStatus(t('providers.saved'))
       } else if (action === 'test') {
         const result = await management<{ ok?: boolean; success?: boolean; lastTest?: { ok?: boolean } }>('/providers/test', { providerId: provider.id })
-        if (result.success === false || result.lastTest?.ok === false) throw new Error('连接测试未通过，请检查 API 地址、密钥与模型。')
+        if (result.success === false || result.lastTest?.ok === false) throw new Error(t('providers.testFailed'))
         if (!live.current) return
-        setStatus(result.ok === true || result.success === true || result.lastTest?.ok === true ? '连接测试通过。' : '测试请求已完成，服务未返回明确的通过状态。')
+        setStatus(result.ok === true || result.success === true || result.lastTest?.ok === true ? t('providers.testPassed') : t('providers.testAmbiguous'))
       } else if (action === 'discover') {
         const result = await management<{ models?: (string | { id: string })[]; configured?: Configuration; provider?: Configuration }>('/providers/discover', { providerId: provider.id })
         if (!live.current) return
@@ -67,8 +69,8 @@ function ProviderEditor({ provider, configuration, onClose, onSaved }: {
         if (discovered) {
           setModels(discovered.map(row => typeof row === 'string' ? row : row.id).join('\n'))
           setDirty(true)
-          setStatus(`已发现 ${discovered.length} 个模型，请保存模型配置。`)
-        } else setStatus('模型发现请求已完成，服务未返回模型列表。')
+          setStatus(t('providers.discovered', { count: discovered.length }))
+        } else setStatus(t('providers.discoverNoModels'))
       } else {
         await management('/providers/remove', { providerId: provider.id })
         if (!live.current) return
@@ -78,74 +80,94 @@ function ProviderEditor({ provider, configuration, onClose, onSaved }: {
     } catch (reason) { if (live.current) setError(failureMessage(reason)) }
     finally { lock.current = false; if (live.current) setBusy('') }
   }
-  return <WorkbenchDialog title={`${provider.name} · ${saved ? '渠道配置' : '连接渠道'}`} onClose={onClose} busy={!!busy}>
-    <form className="wb-form" onSubmit={event => { event.preventDefault(); void run('save') }}>
-      <div className="wb-form-meta"><Badge tone="blue">{provider.format}</Badge><Badge>{provider.category}</Badge><span>{provider.authKind}</span></div>
-      {provider.notes && <p className="wb-form-notes">{provider.notes}</p>}
-      <label>API 地址<Input required type="url" value={baseUrl} disabled={!!busy} onChange={event => change(() => setBaseUrl(event.target.value))} /></label>
-      <label>API Key<Input type="password" autoComplete="new-password" spellCheck={false} value={key}
-        placeholder={hasKey ? '已保存密钥；留空保留' : '输入 API Key'} disabled={!!busy}
-        onChange={event => change(() => setKey(event.target.value))} /></label>
-      <label>模型<textarea rows={5} spellCheck={false} value={models} placeholder="每行一个模型 ID" disabled={!!busy} onChange={event => change(() => setModels(event.target.value))} /></label>
-      <div className="wb-form-switch"><span>启用渠道</span><Switch checked={enabled} disabled={!!busy} aria-label="启用渠道" onCheckedChange={value => change(() => setEnabled(value))} /></div>
-      {error && <p className="wb-error" role="alert"><CircleAlert size={15} />{error}</p>}
-      {status && <p className="wb-status" role="status"><Check size={15} />{status}</p>}
-      <div className="wb-form-actions">
-        <Button variant="outline" disabled={!!busy || !saved || dirty} onClick={() => void run('test')} busy={busy === 'test'}><FlaskConical size={15} />测试连接</Button>
-        <Button variant="outline" disabled={!!busy || !saved || dirty} onClick={() => void run('discover')} busy={busy === 'discover'}><ListRestart size={15} />发现模型</Button>
-        <Button type="submit" disabled={!!busy} busy={busy === 'save'}><Save size={15} />{saved ? '保存配置' : '保存并连接'}</Button>
+
+  return (
+    <WorkbenchDialog title={t('providers.editorTitle', { name: provider.name })} onClose={onClose} busy={!!busy}>
+      <div className="provider-editor">
+        <div className="provider-header">
+          <ProviderIcon provider={provider} size={32} />
+          <div>
+            <h2>{provider.name}</h2>
+            <span className="provider-meta">{provider.category} · {provider.format} · {provider.authKind === 'none' ? t('providers.auth.none') : t('providers.auth.key')}</span>
+          </div>
+        </div>
+        <div className="editor-form">
+          <label>{t('providers.apiKey')}<Input type="password" placeholder={t('providers.keyPlaceholder')} value={key} onChange={e => { setKey(e.target.value); change(() => setDirty(true)) }} autoComplete="new-password" /></label>
+          <label>{t('providers.baseUrl')}<Input placeholder={t('providers.urlPlaceholder')} value={baseUrl} onChange={e => { setBaseUrl(e.target.value); change(() => setDirty(true)) }} /></label>
+          <label>{t('providers.models')}<textarea rows={6} placeholder={t('providers.modelsPlaceholder')} value={models} onChange={e => { setModels(e.target.value); change(() => setDirty(true)) }} /></label>
+          <label className="switch-row">
+            <Switch checked={enabled} onChange={e => { setEnabled(e.target.checked); change(() => setDirty(true)) }} />
+            <span>{t('providers.enabled')}</span>
+          </label>
+        </div>
+        <div className="editor-actions">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={() => run('test')} disabled={!!busy}><RefreshCw size={16} />{t('providers.test')}</Button>
+          <Button variant="secondary" onClick={() => run('discover')} disabled={!!busy || !enabled}><ListRestart size={16} />{t('providers.discover')}</Button>
+          <Button variant="danger" onClick={() => change(() => setRemoving(true))} disabled={!!busy || !saved}><Trash2 size={16} />{t('providers.remove')}</Button>
+          <Button onClick={() => run('save')} disabled={!!busy || !dirty}><Save size={16} />{dirty ? t('common.save') : t('common.saved')}</Button>
+        </div>
+        {error && <div className="editor-error">{error}</div>}
+        {status && <div className="editor-status">{status}</div>}
       </div>
-      {saved && <div className="wb-remove">
-        {removing ? <><span>移除本机渠道配置？</span><Button variant="outline" disabled={!!busy} onClick={() => setRemoving(false)}>取消</Button><Button variant="outline" className="wb-danger" busy={busy === 'remove'} disabled={!!busy} onClick={() => void run('remove')}><Trash2 size={14} />确认移除</Button></>
-          : <Button variant="ghost" className="wb-danger" disabled={!!busy} onClick={() => setRemoving(true)}><Trash2 size={14} />移除连接</Button>}
-      </div>}
-    </form>
-  </WorkbenchDialog>
+    </WorkbenchDialog>
+  )
 }
 
-export function Providers({ active, host }: { active: boolean; host: Host }) {
-  const { data, error, loading, reload } = useManagementResource<Directory>('/providers', active)
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('all')
-  const [filter, setFilter] = useState('all')
-  const [selected, setSelected] = useState<Provider>()
-  const registry = data?.registry ?? []
-  const configured = data?.configured ?? {}
-  const categories = useMemo(() => [...new Set(registry.map(row => row.category))], [data])
-  const totalConnected = registry.filter(row => connected(row, configured[row.id])).length
-  const rows = registry.filter(row => {
-    const isConnected = connected(row, configured[row.id])
-    return `${row.name} ${row.id} ${row.baseUrl} ${row.category} ${row.format}`.toLowerCase().includes(search.toLowerCase().trim())
-      && (category === 'all' || row.category === category)
-      && (filter === 'all' || (filter === 'connected' ? isConnected : !isConnected))
-  })
-  // 列表入场：容器进视口后逐项错峰升起（只播一次）
-  const reveal = useReveal<HTMLDivElement>(rows.length)
-  return <div className="pd-page">
-    <header className="wb-heading"><div><span className="wb-eyebrow">PROVIDERS</span><h1>聚合渠道</h1><p>第三方 API 与自有密钥</p></div>
-      <Button variant="outline" title="刷新渠道目录" aria-label="刷新渠道目录" disabled={loading || !!selected} busy={loading} onClick={() => void reload()}><RefreshCw size={15} /><span>刷新</span></Button></header>
-    <div className="wb-summary"><span><strong>{data ? registry.length : '—'}</strong> 全部渠道</span><span><i className="wb-dot" /><strong>{data ? totalConnected : '—'}</strong> 已连接</span><span><strong>{data ? registry.length - totalConnected : '—'}</strong> 未连接</span></div>
-    <div className="wb-toolbar"><label className="wb-search"><Search size={16} /><Input aria-label="搜索聚合渠道" value={search} placeholder="搜索渠道、地址或协议" onChange={event => setSearch(event.target.value)} /></label>
-      <select aria-label="渠道分类" value={category} onChange={event => setCategory(event.target.value)}><option value="all">全部分类</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select>
-      <div className="wb-segments" aria-label="连接状态">{[['all', '全部'], ['connected', '已连接'], ['pending', '未连接']].map(([id, name]) => <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{name}</button>)}</div></div>
-    {error && <div className="wb-feedback wb-error" role="alert"><CircleAlert size={16} /><span>{error}</span><Button variant="outline" disabled={loading} onClick={() => void reload()}>重试</Button></div>}
-    <div className="wb-list-caption"><span>{rows.length} 个渠道</span><span>协议 / 模型 / 连接状态</span></div>
-    <div className="pd-list m-reveal" ref={reveal} aria-busy={loading}>
-      {rows.map((provider, index) => {
-        const config = configured[provider.id], isConnected = connected(provider, config)
-        return <div className="pd-row" key={provider.id} style={{ '--i': String(index) } as React.CSSProperties}>
-          <span className={`wb-app-icon ${isConnected ? 'is-green' : ''}`}><ProviderIcon id={provider.id} name={provider.name} /></span>
-          <div className="pd-name"><strong>{provider.name}</strong><small title={config?.baseUrl || provider.baseUrl}>{endpoint(config?.baseUrl || provider.baseUrl)}</small></div>
-          <div className="pd-protocol"><Badge>{provider.format}</Badge><small>{provider.category}</small></div>
-          <span className="pd-model-count">{config?.models?.length ?? provider.modelCount ?? '未知'} <small>模型</small></span>
-          <Badge tone={isConnected ? 'success' : 'neutral'} dot={isConnected}>{isConnected ? '已连接' : '未连接'}</Badge>
-          <Button variant="outline" onClick={() => ['oauth', 'adc'].includes(provider.authKind) ? host.navigate('agents') : setSelected(provider)}>{isConnected || config ? <Settings2 size={14} /> : <ArrowRight size={14} />}{['oauth', 'adc'].includes(provider.authKind) ? '导入订阅' : isConnected || config ? '配置' : '连接'}</Button>
+function Providers({ active, host }: { active: boolean; host: Host }) {
+  const { t } = useTranslation()
+  const { data, refresh, busy } = useManagementResource<Directory>('/providers', { active, initial: { registry: [], configured: {} } })
+  const [editing, setEditing] = useState<Provider | undefined>(undefined)
+  const [message, setMessage] = useState('')
+
+  const sync = async () => {
+    await refresh()
+    if (!activeRef.current) return
+    setMessage(t('providers.synced'))
+    setTimeout(() => { if (activeRef.current) setMessage('') }, 2000)
+  }
+
+  const providers = useMemo(() => data.registry.map(provider => ({
+    ...provider,
+    config: data.configured[provider.id],
+    online: connected(provider, data.configured[provider.id]),
+  })), [data])
+
+  if (!active) return null
+  const activeRef = { current: active }
+  return <div className="providers-page">
+    <header className="page-header"><h1><FlaskConical size={22} /> {t('providers.title')}</h1>
+      <div className="page-header-actions">
+        <Button variant="secondary" onClick={sync} disabled={busy}><RefreshCw size={16} className={busy ? 'spinning' : ''} />{t('providers.refresh')}</Button>
+      </div></header>
+    {message && <div className="notice notice-enter" role="status">{message}<button className="text-button" onClick={() => setMessage('')}>{t('common.close')}</button></div>}
+    <div className="providers-grid">
+      {providers.length === 0 ? <div className="empty-state">{t('providers.empty')}</div> : (
+        <div className="providers-list">{providers.map(provider => (
+          <div key={provider.id} className={`provider-card ${provider.online ? 'online' : 'offline'} ${provider.config?.enabled ? '' : 'disabled'}`}>
+            <div className="provider-info">
+              <ProviderIcon provider={provider} size={28} />
+              <div>
+                <h3>{provider.name}</h3>
+                <span className="provider-meta">{provider.category} · {provider.format} · {provider.authKind === 'none' ? t('providers.auth.none') : t('providers.auth.key')}</span>
+              </div>
+            </div>
+            <div className="provider-status">
+              <span className={`status-badge ${provider.online ? 'online' : 'offline'}`}>{provider.online ? t('providers.status.online') : t('providers.status.offline')}</span>
+              <span className="provider-meta">{provider.modelCount} {t('providers.models')}</span>
+            </div>
+            <div className="provider-actions">
+              <Button variant="ghost" size="sm" onClick={() => setEditing(provider)}><Settings2 size={14} />{t('common.edit')}</Button>
+              <Button variant="ghost" size="sm" onClick={async () => { try { await management('/providers/remove', { providerId: provider.id }); await sync() } catch (e) { alert(t('providers.deleteFailed', { error: e instanceof Error ? e.message : String(e) })) } }}><Trash2 size={14} />{t('common.delete')}</Button>
+            </div>
+          </div>
+        ))}
         </div>
-      })}
-      {!data && loading && <div className="wb-empty" role="status"><RefreshCw size={22} /><strong>正在读取渠道目录</strong></div>}
-      {data && rows.length === 0 && <div className="wb-empty"><Search size={24} /><strong>{registry.length ? '没有匹配的渠道' : '渠道目录为空'}</strong>
-        {registry.length > 0 && <Button variant="outline" onClick={() => { setSearch(''); setCategory('all'); setFilter('all') }}>清除筛选</Button>}</div>}
+      )}
     </div>
-    {selected && active && <ProviderEditor key={selected.id} provider={selected} configuration={configured[selected.id]} onClose={() => setSelected(undefined)} onSaved={async () => { await Promise.all([reload(), host.refresh()]) }} />}
+    {editing && <ProviderEditor provider={editing} configuration={data.configured[editing.id]} onClose={() => setEditing(undefined)} onSaved={sync} t={t} />}
+    {message && <div className="notice notice-enter" role="status">{message}<button className="text-button" onClick={() => setMessage('')}>{t('common.close')}</button></div>}
   </div>
 }
+
+const activeRef = { current: true }

@@ -44,16 +44,16 @@ export function mountTitlebar(): boolean {
   titlebar.innerHTML = `
     <div class="ofm-tb-title">OUR FREE MODEL</div>
     <div class="ofm-tb-actions">
-      <button class="ofm-tb-btn minimize" title="最小化" aria-label="最小化"><svg viewBox="0 0 12 12"><rect x="2" y="5.5" width="8" height="1" fill="currentColor"/></svg></button>
-      <button class="ofm-tb-btn maximize" title="最大化" aria-label="最大化"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
-      <button class="ofm-tb-btn close" title="隐藏到托盘" aria-label="隐藏到托盘"><svg viewBox="0 0 12 12"><path d="M3,3 L9,9 M9,3 L3,9" stroke="currentColor" stroke-width="1"/></svg></button>
+      <button class="ofm-tb-btn minimize" title="Thu nhỏ" aria-label="Thu nhỏ"><svg viewBox="0 0 12 12"><rect x="2" y="5.5" width="8" height="1" fill="currentColor"/></svg></button>
+      <button class="ofm-tb-btn maximize" title="Phóng to" aria-label="Phóng to"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1"/></svg></button>
+      <button class="ofm-tb-btn close" title="Ẩn vào khay hệ thống" aria-label="Ẩn vào khay hệ thống"><svg viewBox="0 0 12 12"><path d="M3,3 L9,9 M9,3 L3,9" stroke="currentColor" stroke-width="1"/></svg></button>
     </div>`;
   document.body.prepend(titlebar);
 
   /** A failed window action must not kill the titlebar — say so and carry on. */
   const run = (action: () => Promise<unknown>): void => {
     void action().catch(() => {
-      titlebar.title = "窗口操作失败，请使用系统托盘菜单";
+      titlebar.title = "Thao tác cửa sổ thất bại, vui lòng dùng menu khay hệ thống";
     });
   };
 

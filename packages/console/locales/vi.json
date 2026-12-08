@@ -1,0 +1,485 @@
+{
+  "app": {
+    "title": "Our Free Model · Bảng điều khiển cục bộ",
+    "eyebrow": "OUR FREE MODEL / LOCAL CONSOLE",
+    "connecting": "Đang kết nối dịch vụ cục bộ...",
+    "footer": "OUR FREE MODEL · Chạy cục bộ · Do bạn kiểm soát",
+    "testMode": "Chế độ test cục bộ: tài khoản, phản hồi mô hình và hạn mức đều là dữ liệu test."
+  },
+  "nav": {
+    "tab": {
+      "free": "Miễn phí",
+      "eac": "EAC",
+      "channels": "Kênh",
+      "aggregate": "Tổng hợp",
+      "workspace": "Không gian làm việc",
+      "extensions": "Phần mở rộng",
+      "plugins": "Plugin",
+      "saver": "Tiết kiệm token",
+      "routing": "Định tuyến",
+      "ledger": "Sổ cái",
+      "logs": "Nhật ký",
+      "gateway": "Cổng",
+      "upgrade": "Nâng cấp",
+      "picks": "Lựa chọn",
+      "feedback": "Phản hồi"
+    },
+    "title": "Our Free Model",
+    "effects": {
+      "enabled": "Bật hiệu ứng",
+      "hint": "Bật/tắt hiệu ứng chuyển động"
+    }
+  },
+  "title": "Our Free Model",
+  "settings": {
+    "failed": "Thất bại",
+    "saved": "Đã lưu cài đặt"
+  },
+  "disclaimer": {
+    "reopen": "Xem lại miễn trừ"
+  },
+  "heat": {
+    "empty": "Chưa có dữ liệu sử dụng",
+    "title": "Bản đồ nhiệt hoạt động",
+    "legend": "Mức độ: ",
+    "legendMore": " nhiều hơn"
+  },
+  "state": {
+    "available": "Có sẵn",
+    "region-blocked": "Bị chặn theo khu vực",
+    "regionBlocked": "Bị chặn khu vực",
+    "unavailable": "Không khả dụng",
+    "throttled": "Bị giới hạn",
+    "unknown": "Chưa biết"
+  },
+  "eac": {
+    "locked": "Đã khóa"
+  },
+  "bench": {
+    "running": "Đang chạy...",
+    "run": "Chạy test",
+    "result": "TTFT: {ttft}ms · {tps} tok/s · reasoning: {reasoning}",
+    "notSaved": "Không lưu"
+  },
+  "stats": {
+    "total": "Tổng số",
+    "success_rate": "Tỷ lệ thành công",
+    "daily_tokens": "Token/ngày",
+    "daily_tokens_cap": "Giới hạn token/ngày"
+  },
+  "models": {
+    "no_description": "Không có mô tả"
+  },
+  "sub": {
+    "fiveHour": "5 giờ",
+    "weekly": "Hàng tuần",
+    "used": "Đã dùng: {n}%",
+    "remaining": "Còn lại: {n}%",
+    "unknown": "Không xác định",
+    "credits": "credit",
+    "resets": "Đặt lại lúc"
+  },
+  "chan": {
+    "credits": {
+      "unlimited": "Không giới hạn"
+    },
+    "login": {
+      "failed": "Đăng nhập thất bại: {reason}",
+      "done": "Đã đăng nhập: {login}",
+      "unknownReason": "Không xác định"
+    }
+  },
+  "laneExits": {
+    "status": "Trạng thái",
+    "list": "Danh sách proxy",
+    "placeholder": "Một proxy mỗi dòng (http://host:port hoặc socks5://host:port)",
+    "hint": "Proxy này chỉ dùng cho free lane. EAC và kênh extension dùng outlet riêng.",
+    "maxTries": "Số lần thử lại tối đa",
+    "maxTriesHint": "Mỗi proxy thử tối đa N lần trước khi chuyển sang proxy tiếp theo.",
+    "test": "Test",
+    "testing": "Đang test...",
+    "testOk": "Test thành công · IP: {ip}",
+    "testFail": "Test thất bại: {message}",
+    "apply": "Áp dụng",
+    "clear": "Xóa hết",
+    "cleared": "Đã xóa {count} proxy",
+    "ok": "Hoạt động",
+    "cooling": "Đang làm mát ({seconds}s)",
+    "pool": "Đang dùng pool",
+    "never": "Lưu ý: Proxy free lane không được lưu sau khi khởi động lại. Cấu hình lại khi cần."
+  },
+  "laneLock": {
+    "title": "Free lane đã bị khóa",
+    "locked": "Khóa do quota 429 (khoảng {since}, thử lại khoảng {until})",
+    "quota": "Hết hạn mức (khoảng {since}, thử lại khoảng {until})",
+    "stale": "Cảnh báo này có thể đã cũ — hãy ấn nút giải phóng để kiểm tra lại ngay.",
+    "hint": "Kilo và kênh extension không bị ảnh hưởng. EAC dùng outlet riêng.",
+    "release": "Giải phóng",
+    "releasing": "Đang giải phóng...",
+    "released": "Đã giải phóng khóa free lane",
+    "failed": "Giải phóng thất bại: {message}"
+  },
+  "star": {
+    "cta": "⭐ Star trên GitHub"
+  },
+  "speed": {
+    "none": "Chưa đủ dữ liệu"
+  },
+  "common": {
+    "loading": "Đang tải...",
+    "error": "Lỗi",
+    "success": "Thành công",
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "delete": "Xóa",
+    "edit": "Sửa",
+    "add": "Thêm",
+    "refresh": "Làm mới",
+    "search": "Tìm kiếm...",
+    "filter": "Lọc",
+    "clear": "Xóa",
+    "close": "Đóng",
+    "confirm": "Xác nhận",
+    "yes": "Có",
+    "no": "Không",
+    "enabled": "Đã bật",
+    "disabled": "Đã tắt",
+    "on": "Bật",
+    "off": "Tắt",
+    "required": "Bắt buộc",
+    "optional": "Tùy chọn",
+    "copied": "Đã sao chép",
+    "copyFailed": "Sao chép thất bại",
+    "retry": "Thử lại",
+    "never": "Không bao giờ",
+    "unknown": "Không xác định",
+    "nevermind": "Không hỏi lại",
+    "description": "Dữ liệu mô hình từ các nhà cung cấp upstream."
+  },
+  "pref": {
+    "enabled": "Đã bật",
+    "egress": "Egress",
+    "probedAt": "Đã thăm dò lúc"
+  },
+  "pool": {
+    "levelOver": "Quá tải",
+    "levelBusy": "Bận",
+    "levelOk": "Bình thường",
+    "reasonNoLane": "Không có lane EAC",
+    "reasonGateway": "Trạng thái gateway",
+    "reasonMalformed": "Dữ liệu không hợp lệ",
+    "reasonUnreachable": "Không thể kết nối",
+    "reasonUnknown": "Lý do không xác định",
+    "unavailable": "Pool không khả dụng: {reason}",
+    "live": "Đang chạy",
+    "active": "Đang hoạt động",
+    "capacity": "Dung lượng",
+    "reach": "Tỷ lệ đạt"
+  },
+  "pages": {
+    "free": {
+      "title": "Free Lane",
+      "sub": "Quản lý mô hình miễn phí ẩn danh và Kilo AI",
+      "refresh": "Làm mới danh sách",
+      "refreshing": "Đang làm mới...",
+      "reprobe": "Thăm dò lại",
+      "probing": "Đang thăm dò...",
+      "anonymous": "Ẩn danh",
+      "kilo": "Kilo AI",
+      "available": "Có sẵn",
+      "regionBlocked": "Bị chặn khu vực",
+      "unavailable": "Không khả dụng",
+      "throttled": "Bị giới hạn",
+      "unknown": "Chưa biết",
+      "hideFree": "Ẩn ẩn danh & Kilo miễn phí",
+      "hideEac": "Ẩn EAC",
+      "show": "Hiện",
+      "hide": "Ẩn",
+      "hidden": "Đã ẩn theo tùy chọn",
+      "groupHidden": "Tắt ẩn nhóm trước",
+      "saved": "Cài đặt hiển thị đã lưu",
+      "noModels": "Không có mô hình nào",
+      "contextWindow": "Cửa sổ ngữ cảnh",
+      "maxOutput": "Đầu ra tối đa",
+      "vision": "Thị giác",
+      "reasoning": "Suy luận",
+      "tankLabel": "Tỷ lệ có sẵn",
+      "statHint": "Tổng {total} mô hình",
+      "tankNote": "{selectable}/{total} mô hình có thể chọn",
+      "tankEmpty": "Chưa có mô hình nào",
+      "sources": "{anonymous} ẩn danh · {kilo} Kilo",
+      "models": "Mô hình",
+      "modelsHint": "Danh sách mô hình miễn phí khả dụng",
+      "dashboard": "Bảng điều khiển",
+      "dashboardHint": "Thống kê sử dụng token và độ trễ",
+      "forward": "Chuyển tiếp",
+      "forwardHint": "Cấu hình chuyển tiếp yêu cầu đến các host khác",
+      "egress": "Outlet",
+      "egressHint": "Cấu hình proxy cho free lane",
+      "preferences": "Tùy chọn",
+      "preferencesHint": "Tự động làm mới, khoảng thăm dò, thư mục dữ liệu",
+      "news": "Tin tức",
+      "newsHint": "Thông báo và cập nhật từ upstream"
+    },
+    "eac": {
+      "title": "EAC — Đồng chi trả",
+      "sub": "Lane co-paid yêu cầu ủy quyền GitHub và star repo",
+      "notConfigured": "Chưa cấu hình EAC",
+      "configured": "Đã cấu hình",
+      "login": "Đăng nhập",
+      "logout": "Đăng xuất",
+      "authorized": "Đã ủy quyền",
+      "unauthorized": "Chưa ủy quyền",
+      "starRequired": "Cần star repo để dùng EAC",
+      "bench": {
+        "running": "Đang benchmark...",
+        "run": "Chạy benchmark"
+      },
+      "pillOk": "EAC đã sẵn sàng",
+      "pillLocked": "Cần ủy quyền GitHub",
+      "starting": "Đang bắt đầu...",
+      "section": "Cấu hình EAC",
+      "sectionHint": "Trạng thái ủy quyền GitHub và pool token"
+    },
+    "channels": {
+      "title": "Quản lý kênh",
+      "add": "Thêm kênh",
+      "edit": "Sửa kênh",
+      "delete": "Xóa kênh",
+      "name": "Tên kênh",
+      "provider": "Nhà cung cấp",
+      "models": "Mô hình",
+      "enabled": "Đã bật",
+      "credentials": "Thông tin đăng nhập",
+      "save": "Lưu",
+      "cancel": "Hủy"
+    },
+    "aggregate": {
+      "title": "Tổng hợp nhà cung cấp",
+      "add": "Thêm nhà cung cấp",
+      "edit": "Sửa nhà cung cấp",
+      "delete": "Xóa nhà cung cấp",
+      "name": "Tên",
+      "type": "Loại",
+      "endpoint": "Endpoint",
+      "apiKey": "API Key",
+      "models": "Mô hình",
+      "enabled": "Đã bật",
+      "testConnection": "Test kết nối",
+      "save": "Lưu",
+      "cancel": "Hủy"
+    },
+    "extensions": {
+      "title": "Phần mở rộng",
+      "installed": "Đã cài đặt",
+      "discover": "Khám phá",
+      "builtin": "Tích hợp sẵn",
+      "refresh": "Làm mới",
+      "developerMode": "Chế độ nhà phát triển",
+      "devPath": "Thư mục plugin",
+      "devPathHint": "Thư mục phải có ofm-plugin.json và liệt kê tất cả file trong files",
+      "devAck": "Tôi hiểu plugin chưa ký không được thị trường kiểm duyệt và bảo vệ chữ ký, chỉ cài code tôi tin tưởng."
+    },
+    "plugins": {
+      "title": "Trung tâm Plugin",
+      "tabs": {
+        "installed": "Đã cài đặt {{count}}",
+        "discover": "Khám phá",
+        "builtin": "Tích hợp sẵn {{count}}"
+      },
+      "kinds": {
+        "channel": "Plugin kênh",
+        "enhancement": "Plugin tăng cường",
+        "page": "Plugin trang",
+        "bundle": "Plugin tổ hợp"
+      },
+      "filters": {
+        "all": "Tất cả",
+        "channel": "Kênh",
+        "enhancement": "Tăng cường",
+        "page": "Trang"
+      },
+      "actions": {
+        "install": "Cài đặt",
+        "installLocal": "Cài đặt cục bộ",
+        "uninstall": "Gỡ cài đặt",
+        "toggle": "Bật/Tắt",
+        "config": "Cấu hình",
+        "secret": "Mật khẩu",
+        "selfTest": "Tự kiểm tra",
+        "refreshRegistry": "Làm mới thị trường",
+        "autoUpdate": "Tự động cập nhật"
+      },
+      "states": {
+        "ready": "Đang chạy",
+        "starting": "Đang khởi động",
+        "stopped": "Đã dừng",
+        "disabled": "Đã tắt",
+        "pending": "Đang chờ phụ thuộc",
+        "failed": "Thất bại"
+      },
+      "permissions": {
+        "network": "miền mạng",
+        "secrets": "mật khẩu",
+        "storage": "Lưu trữ cục bộ"
+      }
+    },
+    "saver": {
+      "title": "Tiết kiệm Token",
+      "rtk": "RTK (Read The Kernel)",
+      "caveman": "Caveman",
+      "ponytail": "Ponytail",
+      "off": "Tắt",
+      "lite": "Nhẹ",
+      "full": "Đầy đủ",
+      "ultra": "Cực đại",
+      "wenyan-lite": "Văn ngôn - Nhẹ",
+      "wenyan": "Văn ngôn",
+      "wenyan-ultra": "Văn ngôn - Cực đại",
+      "stats": "Thống kê"
+    },
+    "routing": {
+      "title": "Định tuyến",
+      "groups": "Nhóm định tuyến",
+      "createGroup": "Tạo nhóm",
+      "editGroup": "Sửa nhóm",
+      "deleteGroup": "Xóa nhóm",
+      "groupName": "Tên nhóm",
+      "strategy": "Chiến lược",
+      "stickyLimit": "Giới hạn vòng lặp",
+      "models": "Mô hình",
+      "addModel": "Thêm mô hình",
+      "removeModel": "Xóa mô hình",
+      "strategies": {
+        "fallback": "Quay lại theo thứ tự",
+        "round-robin": "Xoay vòng",
+        "smart": "Thông minh (reset sớm nhất)",
+        "usage": "Lượng dùng thấp nhất",
+        "pace": "Tốc độ hàng tuần"
+      }
+    },
+    "ledger": {
+      "title": "Sổ cái",
+      "requests": "Yêu cầu",
+      "tokens": "Token",
+      "cost": "Chi phí",
+      "byModel": "Theo mô hình",
+      "byProvider": "Theo nhà cung cấp"
+    },
+    "logs": {
+      "title": "Nhật ký",
+      "level": "Mức độ",
+      "message": "Thông điệp",
+      "time": "Thời gian",
+      "clear": "Xóa nhật ký"
+    },
+    "gateway": {
+      "title": "Cổng Gateway",
+      "keys": "Khóa Gateway",
+      "addKey": "Thêm khóa",
+      "revokeKey": "Thu hồi khóa",
+      "scopes": "Quyền hạn",
+      "models": "Mô hình",
+      "expires": "Hết hạn"
+    },
+    "upgrade": {
+      "title": "Nâng cấp",
+      "checkUpdate": "Kiểm tra cập nhật",
+      "checking": "Đang kiểm tra...",
+      "upToDate": "Đang dùng phiên bản mới nhất",
+      "updateAvailable": "Có cập nhật: v{{version}}",
+      "download": "Tải xuống",
+      "install": "Cài đặt",
+      "restartRequired": "Cần khởi động lại"
+    },
+    "picks": {
+      "title": "Lựa chọn khuyến nghị",
+      "repo": "Repository",
+      "stars": "Sao",
+      "description": "Mô tả"
+    },
+    "feedback": {
+      "title": "Tiêu đề",
+      "login": "Đăng nhập GitHub",
+      "logout": "Đăng xuất",
+      "loggedIn": "Đã đăng nhập: {{login}}",
+      "kind": "Loại",
+      "bug": "Lỗi",
+      "wish": "Đề xuất",
+      "detail": "Chi tiết",
+      "submit": "Gửi phản hồi",
+      "submitting": "Đang gửi...",
+      "success": "Đã gửi! Số đơn: {{id}}",
+      "error": "Gửi thất bại",
+      "needLogin": "Vui lòng đăng nhập GitHub trước khi gửi phản hồi",
+      "titleRequired": "Vui lòng điền tiêu đề",
+      "titleMax": "Tiêu đề không được vượt quá {{max}} ký tự",
+      "detailRequired": "Vui lòng mô tả vấn đề hoặc tính năng mong muốn",
+      "detailMax": "Mô tả không được vượt quá {{max}} ký tự"
+    },
+    "workspace": {
+      "title": "Không gian làm việc",
+      "accounts": "Tài khoản",
+      "tools": "Công cụ",
+      "section": "Phần"
+    },
+    "disclaimer": {
+      "title": "Miễn trừ trách nhiệm",
+      "subtitle": "Về các kênh không được cung cấp bởi plugin này, và ranh giới trách nhiệm bạn cần biết",
+      "intro": "Plugin này là một dự án học tập và nghiên cứu kỹ thuật cá nhân, dùng để học cách thực hiện gateway mô hình, thích ứng giao thức và định tuyến cục bộ. Được cung cấp \"nguyên trạng\", không thể hiện thành bất kỳ dịch vụ thương mại hoặc cam kết sản phẩm nào.",
+      "notProvided": {
+        "title": "Plugin này không cung cấp ba kênh sau",
+        "body": "Plugin này không bao gồm, cũng không cung cấp WorkBuddy phiên bản trong nước (workbuddy, còn gọi là CodeBuddy), WorkBuddy phiên bản quốc tế (workbuddy-ai) và Huawei Cloud MaaS (huaweicloud, bao gồm Token Plan). Ba cái này đều bị loại bỏ ở cả plugin lẫn desktop: danh sách kênh, preset,'entrée đăng nhập, marketplace plugin và catalog mô hình đều không hiển thị chúng, cũng không thể bật chúng qua import config hay cài plugin thứ ba. Không thấy chúng trong catalog không phải là lỗi, đây là lựa chọn rõ ràng của dự án, các bản cập nhật sau sẽ không đưa chúng trở lại."
+      },
+      "thirdParty": {
+        "title": "Sử dụng kênh thứ ba không liên quan đến chúng tôi",
+        "body": "Nếu bạn dùng các kênh trên hoặc dịch vụ thứ ba khác bên ngoài plugin này, bao gồm tự cấu hình địa chỉ, import credentials, cài phần mềm thứ ba hoặc đăng nhập tài khoản người khác, tất cả đều là hành vi cá nhân của bạn, không liên quan đến tác giả và đội ngũ dự án. Chúng tôi không tham gia, không bảo chứng, không hỗ trợ, cũng không chịu trách nhiệm về tính khả dụng, tuân thủ pháp luật hay bất kỳ hậu quả nào."
+      },
+      "credentials": {
+        "title": "Tài khoản và credentials do bạn tự chịu trách nhiệm",
+        "body": "Plugin này chỉ lưu credentials bạn chủ động import trên máy của bạn, không upload lên server nào. Hãy đảm bảo cách bạn dùng các tài khoản này tuân thủ điều khoản của nhà cung cấp dịch vụ và pháp luật tại địa phương; mọi việc bị ban, trừ phí, rủi ro dữ liệu hay thiệt hại khác do đó phát sinh, người dùng tự chịu."
+      },
+      "noWarranty": {
+        "title": "Không cung cấp bất kỳ bảo đảm nào",
+        "body": "Dự án này không đưa ra bất kỳ bảo đảm rõ ràng hay ngầm định nào về tính đúng đắn, ổn định, tính thương mại hoặc phù hợp cho mục đích đặc biệt. Mọi thiệt hại trực tiếp hoặc gián tiếp do dùng plugin này gây ra, tác giả và đội ngũ đều không chịu trách nhiệm. Hãy tự đánh giá rủi ro, và ưu tiên tuân thủ pháp luật tại địa phương và thỏa thuận của nhà cung cấp dịch vụ."
+      },
+      "legal": {
+        "title": "Vui lòng sử dụng hợp pháp và tuân thủ",
+        "body": "Dự án này chỉ dùng cho học tập và nghiên cứu kỹ thuật cá nhân. Đừng dùng nó để vi phạm điều khoản nhà cung cấp, vượt quá giới hạn авторизации, lạm dụng quota hàng loạt hoặc mục đích bất hợp pháp khác. Mọi tranh chấp, khiếu nại hoặc trách nhiệm pháp lý do dùng sai cách gây ra, đều do người dùng tự chịu."
+      },
+      "accept": "Tôi đã đọc và hiểu",
+      "reopen": "Xem lại miễn trừ"
+    },
+    "sponsor": {
+      "title": "Để dịch vụ miễn phí tiếp tục đồng hành.",
+      "subtitle": "Một thư từ đội ngũ OFM, cũng là một lời mời tài trợ thẳng thắn.",
+      "intro": "Rất tiếc, các bạn thân mến:",
+      "paragraphs": [
+        "To afford servers (super expensive, we're just broke students...), to keep the plugin running, we had to take some ads and commissions. Really sorry, it's all to boost server concurrency and account pool (100% for UX and ops) (suddenly went viral, our tiny server crashed, had to pay for a bigger one), truly no choice. If ads ruin your experience, please understand.",
+        "This plugin aims to give everyone free compute for learning; responses may be slow but we've tried our best. (Def not for farming stars, the viral spike was unexpected) If it's slow, might be concurrent users, please bear with us.",
+        "About ads: ads fund servers and ops, revenue from your middle station usage. (So if you can, please use our invite code ʕ  •ᴥ•ʔ)",
+        "This is our partner's middle station, find group link on homepage for trial, provides quality foreign model compute (definitely quality guaranteed, wouldn't partner otherwise). Want to test foreign SOTA models (pelican test big time), consider using our link. (Please don't skip the invite code, a certain member would do anything for it ( •̥́ ˍ •̀ू ))",
+        "(•‾̑⌣‾‑•)✧˖ If you want paid compute, consider our channel (actually pretty good, price and quality solid). Project stays running, stays free. Running this ad is truly forced... (Trust us, really don't want to milk money, just want to run this well (rented expensive server), (ó﹏ò｡) For ad-haters, really sorry)",
+        "Anyway, thanks for the support (using our middle station or not, starring and using already makes us happy) and company. With this implicit sponsorship, OFM service will only get better. Once more, sincere thanks."
+      ],
+      "inviteLabel": "Mã mời",
+      "copyInvite": "Sao chép mã mời",
+      "copied": "Đã sao chép",
+      "copyFailed": "Sao chép chưa xong, hãy bôi đen văn bản và sao chép thủ công.",
+      "linkLabel": "Đây là link kèm mã mời:",
+      "visit": "Đến Beichen API",
+      "siteLabel": "Trang tài trợ · kèm mã mời",
+      "readMore": "Beichen API × OFM · Bạn có thể đọc toàn văn ở đây bất kỳ lúc nào.",
+      "thanks": "Cảm ơn sự thông cảm và đồng hành của bạn",
+      "team": "Đội ngũ OFM",
+      "pelican": "Đính kèm: Test pelican middle station",
+      "pelicanDesc": "Ví dụ sinh ảnh cung cấp: ba hình ảnh lần lượt thể hiện pelican cycling and landscape scenes, giữ lại model name, generation time and duration.",
+      "willing": "Sẵn sàng hiểu, tiến thêm một bước.",
+      "showOnce": "Mỗi ngày mở lần đầu hiển thị một lần",
+      "collapse": "Thu gọn vào menu quảng cáo (Esc)",
+      "fullText": "Toàn văn sẽ ở lại trong menu quảng cáo。",
+      "noRead": "Không cần đọc hết, có thể thu gọn bất kỳ lúc nào。",
+      "foldToMenu": "Thu gọn vào menu"
+    }
+  }
+}

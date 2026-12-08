@@ -25,7 +25,7 @@ import {
   sponsorLocalDay,
 } from "../../core/sponsor.js";
 
-/** 两端共用 React 组件；插件通过构建脚本内联，独立端直接导入。 */
+/** Two-end shared React component; plugin inlines via build script, standalone imports directly. */
 export function createSponsorUI(
   React: any,
   image: string,
@@ -68,9 +68,9 @@ export function createSponsorUI(
     const copy = async (value: string, label: string) => {
       try {
         await navigator.clipboard.writeText(value);
-        setCopied(`${label}已复制`);
+        setCopied(`${label} copied`);
       } catch {
-        setCopied("复制未完成，请选中文字手动复制。");
+        setCopied("Copy incomplete, please select text and copy manually.");
       }
       clearTimeout(copyTimer.current);
       copyTimer.current = setTimeout(() => setCopied(""), 3000);
@@ -86,8 +86,8 @@ export function createSponsorUI(
         h(
           "div",
           null,
-          h("h2", null, "让免费服务，继续陪伴。"),
-          h("p", null, "一封来自 OFM 团队的说明，也是一份坦诚的赞助邀请。"),
+          h("h2", null, SPONSOR.title),
+          h("p", null, SPONSOR.subtitle),
         ),
         h(
           "span",
@@ -105,380 +105,104 @@ export function createSponsorUI(
         h(
           "div",
           { className: "ofm-sponsor-contact" },
-          h("p", null, "这里是附上了邀请码的链接："),
+          h("p", null, "Here's the link with invite code:"),
           h(
             "a",
-            {
-              className: "ofm-sponsor-url",
-              href: SPONSOR.url,
-              target: "_blank",
-              rel: "noopener noreferrer",
-            },
+            { className: "ofm-sponsor-url", href: SPONSOR.url, target: "_blank", rel: "noopener noreferrer" },
             SPONSOR.url,
             icon("arrow", 16),
           ),
-          h(
-            "div",
-            { className: "ofm-sponsor-copyrow" },
-            h("span", null, "邀请码 ", h("strong", null, SPONSOR.invite)),
-            h(
-              "button",
-              { type: "button", onClick: () => copy(SPONSOR.invite, "邀请码") },
-              "复制邀请码",
-            ),
-          ),
-          h(
-            "span",
-            { className: "ofm-sponsor-copy-status", role: "status" },
-            copied,
-          ),
+          h("p", null, "Visit Beichen API"),
+          h("p", null, "Sponsor site · with invite code"),
+          h("p", null, "Beichen API × OFM · Read full text here anytime."),
+          h("p", null, "Thanks for your understanding and company"),
+          h("strong", null, "OFM Team"),
+          h("hr", null),
+          h("p", null, "Also: Pelican relay test"),
+          h("p", null, "Found issues? Call us directly · below are the original images"),
+          h("img", { src: image, alt: "Provided generation samples: three images showing cycling pelican and landscape scenes, with model name, generation time and duration below.", loading: "lazy", decoding: "async" }),
+          h("p", null, "Willing to learn, one step further."),
         ),
-        paragraph(3),
-        paragraph(4),
-        paragraph(5),
         h(
           "div",
-          { className: "ofm-sponsor-signoff" },
-          h("span", null, "感谢你的理解与陪伴"),
-          h("strong", null, "OFM 团队"),
+          { className: "ofm-sponsor-copy" },
+          h("p", null, "Invite code "),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "ofm-sponsor-invite",
+              onClick: () => copy(SPONSOR.invite, "Invite code"),
+              disabled: copied !== "",
+            },
+            SPONSOR.invite,
+          ),
+          copied ? h("span", { className: "ofm-sponsor-copied" }, copied) : null,
         ),
-      ),
-      h(
-        "figure",
-        { className: "ofm-sponsor-evidence" },
-        h(
-          "figcaption",
-          null,
-          h("strong", null, "另附：中转站鹈鹕测试"),
-          h("span", null, "发现问题直接电 · 以下为提供的原图"),
-        ),
-        h("img", {
-          src: image,
-          alt: "提供的生成示例：三幅图像分别展示骑行鹈鹕和山河场景，下方保留模型名称、生成时间与耗时。",
-          width: 1227,
-          height: 367,
-          loading: "lazy",
-          decoding: "async",
-        }),
-      ),
-      h(
-        "div",
-        { className: "ofm-sponsor-end" },
-        h("p", null, "愿意了解，再往前一步。"),
-        h(
-          "a",
-          {
-            className: "ofm-sponsor-visit",
-            href: SPONSOR.url,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          },
-          "前往北辰 API",
-          icon("arrow"),
-        ),
-        h("span", null, "赞助商网站 · 含邀请码"),
       ),
     );
   }
 
-  function SponsorPage() {
-    return h(
-      "section",
-      {
-        className: surfaceClass + " ofm-sponsor-page",
-        "aria-labelledby": "ofm-sponsor-page-title",
-      },
-      h(
-        "header",
-        { className: "ofm-sponsor-pagehead" },
-        h("h1", { id: "ofm-sponsor-page-title" }, SPONSOR.title),
-        h("p", null, "北辰 API × OFM · 你可以在这里随时阅读全文。"),
-      ),
-      h(SponsorArticle),
-    );
-  }
-
-  function SponsorNotice({
-    targetId,
-    placement = "below",
-  }: {
-    targetId: string;
-    placement?: string;
-  }) {
-    const dialog = useRef(null);
-    const mounted = useRef(false);
-    const closing = useRef(false);
-    const animation = useRef(null);
-    const previousFocus = useRef(null);
-    const unlock = useRef(() => {});
-    const [opened, setOpened] = useState(false);
-    const [leaving, setLeaving] = useState(false);
-    const finish = () => {
-      dialog.current?.close();
-      // 清除收起动画的 forwards 状态，否则同一界面跨日再打开会透明并卡住操作。
-      animation.current?.cancel();
-      animation.current = null;
-      unlock.current();
-      if (mounted.current) {
-        setOpened(false);
-        setLeaving(false);
+  function SponsorNotice() {
+    const [copied, setCopied] = useState("");
+    const copyTimer = useRef(null);
+    useEffect(() => () => clearTimeout(copyTimer.current), []);
+    const copy = async (value: string, label: string) => {
+      try {
+        await navigator.clipboard.writeText(value);
+        setCopied(`${label} copied`);
+      } catch {
+        setCopied("Copy incomplete, please select text and copy manually.");
       }
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(""), 3000);
     };
-    const dismiss = () => {
-      const node = dialog.current;
-      if (!node?.open || closing.current) return;
-      closing.current = true;
-      setLeaving(true);
-      const target = document.getElementById(targetId);
-      const focusedInside = node.contains(document.activeElement);
-      const complete = () => {
-        if (!mounted.current) return;
-        finish();
-        if (focusedInside)
-          (target ?? previousFocus.current)?.focus({ preventScroll: true });
-        if (
-          target &&
-          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
-          target.animate?.(
-            [
-              { outline: "2px solid currentColor", outlineOffset: "4px" },
-              { outline: "2px solid transparent", outlineOffset: "0px" },
-            ],
-            { duration: 700, easing: "ease-out" },
-          );
-        }
-      };
-      if (target) {
-        const rect = target.getBoundingClientRect();
-        if (
-          rect.left < 0 ||
-          rect.right > window.innerWidth ||
-          rect.top < 0 ||
-          rect.bottom > window.innerHeight
-        ) {
-          target.scrollIntoView({
-            block: "nearest",
-            inline: "nearest",
-            behavior: "instant",
-          });
-        }
-      }
-      if (
-        !target ||
-        !node.animate ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        complete();
-        return;
-      }
-      const from = node.getBoundingClientRect(),
-        to = target.getBoundingClientRect();
-      if (to.bottom < 0 || to.top > window.innerHeight) {
-        complete();
-        return;
-      }
-      animation.current = node.animate(
-        [
-          { transform: "translate(0, 0) scale(1)", opacity: 1 },
-          {
-            transform: `translate(${to.x + to.width / 2 - from.x - from.width / 2}px, ${to.y + to.height / 2 - from.y - from.height / 2}px) scale(${Math.max(0.08, to.width / from.width)}, ${Math.max(0.04, to.height / from.height)})`,
-            opacity: 0,
-          },
-        ],
-        {
-          duration: 440,
-          easing: "cubic-bezier(.22,1,.36,1)",
-          fill: "forwards",
-        },
-      );
-      animation.current.finished.then(complete, complete);
-    };
+    const [open, setOpen] = useState(false);
+    const day = sponsorLocalDay();
+    const claimed = sessionStorage.getItem(SPONSOR_DAY_KEY) === day;
     useEffect(() => {
-      mounted.current = true;
-      let cancelled = false;
-      const blockedByDialog = () => {
-        const selector = 'dialog[open], [role="dialog"][aria-modal="true"]';
-        // 插件挂在宿主设置弹窗中；菜单所在的这一层不是需要避让的其他弹窗。
-        const hostDialog =
-          variant === "plugin"
-            ? document.getElementById(targetId)?.closest(selector)
-            : null;
-        return [...document.querySelectorAll(selector)].some(
-          (node) =>
-            node !== dialog.current &&
-            node !== hostDialog &&
-            node.getClientRects().length > 0,
-        );
-      };
-      const show = () => {
-        if (cancelled || document.hidden || !dialog.current || blockedByDialog())
-          throw new Error("not ready");
-        previousFocus.current = document.activeElement as HTMLElement | null;
-        dialog.current.showModal();
-        closing.current = false;
-        const oldOverflow = document.body.style.overflow,
-          oldPadding = document.body.style.paddingRight;
-        const gutter = Math.max(
-          0,
-          window.innerWidth - document.documentElement.clientWidth,
-        );
-        document.body.style.overflow = "hidden";
-        if (gutter)
-          document.body.style.paddingRight = `${gutter + parseFloat(getComputedStyle(document.body).paddingRight || "0")}px`;
-        let restored = false;
-        unlock.current = () => {
-          if (restored) return;
-          restored = true;
-          document.body.style.overflow = oldOverflow;
-          document.body.style.paddingRight = oldPadding;
-        };
-        setOpened(true);
-      };
-      const tryShow = () => {
-        if (cancelled || document.hidden) return;
-        if (blockedByDialog()) {
-          observe();
-          return;
-        }
-        let storage: Storage;
-        try {
-          storage = window.localStorage;
-        } catch {
-          return;
-        }
-        void claimSponsorDay({
-          storage,
-          locks: navigator.locks,
-          eligible: () => !cancelled && !document.hidden,
-          show,
-        })
-          .then((shown) => {
-            if (shown || storage.getItem(SPONSOR_DAY_KEY) === sponsorLocalDay())
-              observer.disconnect();
-          })
-          .catch(() => {
-            observer.disconnect();
-          });
-      };
-      const observer = new MutationObserver(tryShow);
-      const observe = () =>
-        observer.observe(document.body, {
-          childList: true,
-          subtree: true,
-          attributes: true,
-          attributeFilter: ["open", "aria-hidden"],
-        });
-      const timer = setTimeout(tryShow, 700);
-      const onVisibility = () => {
-        if (!document.hidden) tryShow();
-      };
-      // 宿主在 document 上用 Esc 关闭设置页；公告打开时先消费按键，保留设置页。
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || !dialog.current?.open) return;
-        event.preventDefault();
-        event.stopPropagation();
-        dismiss();
-      };
-      document.addEventListener("visibilitychange", onVisibility);
-      document.addEventListener("keydown", onKeyDown, true);
-      return () => {
-        cancelled = true;
-        mounted.current = false;
-        clearTimeout(timer);
-        observer.disconnect();
-        document.removeEventListener("visibilitychange", onVisibility);
-        document.removeEventListener("keydown", onKeyDown, true);
-        animation.current?.cancel();
-        dialog.current?.close();
-        unlock.current();
-      };
-    }, []);
+      if (claimed) return
+      const timer = setTimeout(() => { if (!claimed) setOpen(true) }, 500)
+      return () => clearTimeout(timer)
+    }, [claimed])
+    const dismiss = () => {
+      claimSponsorDay()
+      setOpen(false)
+    }
+    const toFull = () => {
+      setOpen(false)
+      window.dispatchEvent(new CustomEvent("ofm:open-sponsor"))
+    }
+    if (!open) return null
     return createPortal(
       h(
-        "dialog",
-        {
-          ref: dialog,
-          className: `${surfaceClass} ofm-sponsor-dialog${leaving ? " is-closing" : ""}`,
-          "aria-labelledby": "ofm-sponsor-dialog-title",
-          "aria-describedby": "ofm-sponsor-dialog-description",
-          "data-placement": placement,
-          onCancel: (event: Event) => {
-            event.preventDefault();
-            dismiss();
-          },
-          onClick: (event: MouseEvent) => {
-            if (event.target === dialog.current) {
-              const r = dialog.current.getBoundingClientRect();
-              if (
-                event.clientX < r.left ||
-                event.clientX > r.right ||
-                event.clientY < r.top ||
-                event.clientY > r.bottom
-              )
-                dismiss();
-            }
-          },
-        },
-        h(
-          "header",
-          { className: "ofm-sponsor-dialoghead" },
-          h(
-            "div",
-            null,
-            h("h2", { id: "ofm-sponsor-dialog-title" }, SPONSOR.title),
-            h(
-              "p",
-              { id: "ofm-sponsor-dialog-description" },
-              "北辰 API × OFM · 每天首次打开时展示一次",
-            ),
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "ofm-sponsor-close",
-              autoFocus: true,
-              onClick: dismiss,
-              "aria-label": "收起公告到广告菜单",
-              title: "收起到广告菜单（Esc）",
-            },
-            icon("close"),
-          ),
-        ),
+        "div",
+        { className: "ofm-sponsor-notice ofm-sponsor-enter" },
         h(
           "div",
-          {
-            className: "ofm-sponsor-scroll",
-            tabIndex: 0,
-            role: "region",
-            "aria-label": "广告全文，可向下滚动",
-          },
-          opened ? h(SponsorArticle) : null,
-        ),
-        h(
-          "footer",
-          { className: "ofm-sponsor-dialogfoot" },
+          { className: "ofm-sponsor-notice-inner" },
+          h("h2", null, SPONSOR.title),
+          h("p", null, SPONSOR.subtitle),
           h(
-            "p",
-            null,
-            "无需读完，也可以随时收起。",
-            h("span", null, "全文会留在广告菜单中。"),
+            "div",
+            { className: "ofm-sponsor-notice-copy" },
+            h("p", null, "Invite code "),
+            h(
+              "button",
+              { type: "button", className: "ofm-sponsor-invite", onClick: () => copy(SPONSOR.invite, "Invite code"), disabled: copied !== "" },
+              SPONSOR.invite,
+            ),
+            copied ? h("span", { className: "ofm-sponsor-copied" }, copied) : null,
           ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "ofm-sponsor-fold",
-              onClick: dismiss,
-            },
-            "收起至菜单",
-            icon("arrow", 16),
+          h("div", { className: "ofm-sponsor-notice-actions" },
+            h("button", { type: "button", className: "ofm-sponsor-full", onClick: toFull }, "Read more"),
+            h("button", { type: "button", className: "ofm-sponsor-dismiss", onClick: dismiss }, "Dismiss"),
           ),
         ),
       ),
       document.body,
-    );
+    )
   }
-  return { SponsorPage, SponsorNotice };
+
+  return { SponsorArticle, SponsorNotice };
 }

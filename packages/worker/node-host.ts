@@ -485,8 +485,8 @@ export function createGatewayServer(
             });
             const message =
               verdict.reason === "unstarred"
-                ? `GitHub 授权无效：请先 star ${auth.stats().repo}，再在插件设置页重新登录（${verdict.detail ?? "star removed"}）`
-                : "需要 GitHub 授权：请在插件设置页用 GitHub 登录，并 star 仓库后使用 EAC 模型";
+                ? `GitHub authorization invalid: please star ${auth.stats().repo} first, then re-login in plugin settings (${verdict.detail ?? "star removed"})`
+                : "GitHub authorization required: log in with GitHub in plugin settings and star the repo to use EAC models";
             return json(res, 401, {
               error: {
                 message,

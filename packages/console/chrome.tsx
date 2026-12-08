@@ -14,8 +14,8 @@ import { ago } from '../shared/utils.js'
 /** EAC authorization component */
 export function EacAuth(props: { t: any, eacAuth: any, setEacAuth: any, eacLogin: any, busy: boolean, setBusy: any }) {
   return h('div', { className: 'ofm_eac_auth' },
-    h('p', { className: 'ofm_eac_status' }, eacAuth?.authorized ? '已授权' : '未授权'),
-    h('button', { kind: 'primary', disabled: busy, onClick: () => eacLogin() }, eacAuth?.authorized ? '退出' : '授权')
+    h('p', { className: 'ofm_eac_status' }, eacAuth?.authorized ? props.t('pages.eac.authorized') : props.t('pages.eac.unauthorized')),
+    h('button', { kind: 'primary', disabled: busy, onClick: () => eacLogin() }, eacAuth?.authorized ? props.t('pages.eac.logout') : props.t('pages.eac.login'))
   )
 }
 
@@ -123,7 +123,7 @@ export function PanelError(props: { title: string; message: string; onRetry: () 
     h('div', { style: { flex: 1, minWidth: 0 } },
       h('b', null, props.title),
       h('div', null, props.message)),
-    h(Button, { kind: 'ghost', onClick: props.onRetry }, 'Retry'))
+    h(Button, { kind: 'ghost', onClick: props.onRetry }, props.t('common.retry')))
 }
 
 /** Panel data loader with one-shot fetch and manual reload. */
@@ -311,6 +311,7 @@ export function ModelCard(props: { model: any, t: any, onBack: any, busy?: boole
       h('div', { className: 'ofm_stat' }, h('div', { className: 'ofm_stat_value' }, successRate + '%'), h('div', { className: 'ofm_stat_label' }, t('stats.success_rate'))),
       h('div', { className: 'ofm_stat' }, h('div', { className: 'ofm_stat_value' }, dailyTokensFormatted), h('div', { className: 'ofm_stat_label' }, t('stats.daily_tokens'))),
     h('div', { className: 'ofm_stat' }, h('div', { className: 'ofm_stat_value' }, kilo(model.daily_tokens ?? 0)), h('div', { className: 'ofm_stat_label' }, t('stats.daily_tokens_cap'))),
+  ),
   h('div', { className: 'ofm_card_body' },
     h('div', { className: 'ofm_model_desc' }, model.description ?? t('models.no_description')),
     h('div', { className: 'ofm_model_tags' },

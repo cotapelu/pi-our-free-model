@@ -101,7 +101,7 @@ const ctx: any = {
     async resolveModel(provider: string, model: string, signal?: AbortSignal) {
       const adapter = adapters.get(provider);
       if (!adapter)
-        throw Object.assign(new Error("渠道不存在"), { statusCode: 404 });
+        throw Object.assign(new Error("Channel not found"), { statusCode: 404 });
       return adapter.resolveModel(provider, model, signal);
     },
     async resolveModelInfo(
@@ -114,7 +114,7 @@ const ctx: any = {
     async *stream(options: any) {
       const adapter = adapters.get(options.provider);
       if (!adapter)
-        throw Object.assign(new Error("渠道不存在"), { statusCode: 404 });
+        throw Object.assign(new Error("Channel not found"), { statusCode: 404 });
       const call = await adapter.prepareCall(
         options.provider,
         options.model,
@@ -175,7 +175,7 @@ async function models() {
 
 async function rpc(call: any, signal?: AbortSignal) {
   const route = routes.get(RPC_PATH);
-  if (!route) throw new Error("渠道管理接口未注册");
+  if (!route) throw new Error("Channel management interface not registered");
   const response = await route.fetch(
     new Request(`http://localhost${RPC_PATH}`, {
       method: "POST",
@@ -227,7 +227,7 @@ async function complete(request: any, id: string, signal: AbortSignal) {
   if (
     !(await ctx.llm.listModels(provider)).some((row: any) => row.id === model)
   )
-    throw Object.assign(new Error("模型不存在或已停用"), { statusCode: 404 });
+    throw Object.assign(new Error("Model not found or disabled"), { statusCode: 404 });
   const body = {
     ...(request.responsesBody ?? request.openAi ?? harnessBody(request)),
     model: request.model,
@@ -240,7 +240,7 @@ async function complete(request: any, id: string, signal: AbortSignal) {
     model,
     (notice: any) =>
       logger.info(
-        `${request.model}：思考档位 ${notice.requested} ${notice.applied ? `映射为 ${notice.applied}` : "使用模型默认"}`,
+        `${request.model}: reasoning effort ${notice.requested} ${notice.applied ? `mapped to ${notice.applied}` : "using model default"}`,
       ),
   );
   const requested = request.responses
@@ -263,7 +263,7 @@ async function complete(request: any, id: string, signal: AbortSignal) {
   );
   options.sessionId = `standalone:${String(body.user ?? body.conversation ?? "shared")}`;
   for await (const chunk of ctx.llm.stream(markGatewayChannel(options))) {
-    if (signal.aborted) throw new Error("请求已取消");
+    if (signal.aborted) throw new Error("Request cancelled");
     send({ type: "chunk", id, chunk });
   }
 }
@@ -291,7 +291,7 @@ parentPort?.on("message", async (message: any) => {
   const controller = new AbortController();
   controllers.set(id, controller);
   try {
-    if (closed) throw new Error("渠道已停止");
+    if (closed) throw new Error("Channel stopped");
     if (type === "models") send({ type: "result", id, value: await models() });
     else if (type === "rpc")
       send({
@@ -302,7 +302,7 @@ parentPort?.on("message", async (message: any) => {
     else if (type === "complete") {
       await complete(message.request, id, controller.signal);
       send({ type: "result", id });
-    } else throw new Error("未知渠道操作");
+    } else throw new Error("Unknown channel operation");
   } catch (error: any) {
     send({
       type: "error",

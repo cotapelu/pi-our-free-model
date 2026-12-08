@@ -535,7 +535,7 @@ export function freeLaneGateRefusal(gate: any): {
   return {
     message:
       `our free model is holding this lane shut locally: a ${gate.state === "locked" ? "client-gate refusal" : "quota 429"}${since ? ` recorded at ${since}` : ""}` +
-      ` opened a cooldown on this exit${gate.message ? ` (${gate.message})` : ""} — ${lifted}; use "解除车道锁定" on the settings page to retry now, or switch the lane's exit proxy. Kilo and extension channels are unaffected`,
+      ` opened a cooldown on this exit${gate.message ? ` (${gate.message})` : ""} — ${lifted}; use "Release lane lock" on the settings page to retry now, or switch the lane's exit proxy. Kilo and extension channels are unaffected`,
     code: "QUOTA",
     ...(Number.isFinite(gate.retryAt)
       ? { providerRetryAfterMs: Math.max(1000, gate.retryAt - Date.now()) }

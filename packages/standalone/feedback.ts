@@ -46,21 +46,21 @@ function baseOf(settings: () => any): string {
   if (value === "")
     throw fail(
       503,
-      "反馈服务已关闭；如需自建收集器，请在设置中填写 feedbackUrl",
+      "Feedback service closed; set feedbackUrl in settings for self-hosted collector",
     );
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
-    throw fail(400, "反馈服务器地址无效");
+    throw fail(400, "Invalid feedback server URL");
   }
   const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname);
   if (parsed.protocol !== "https:" && !(loopback && parsed.protocol === "http:"))
-    throw fail(400, "反馈服务器必须是 https 地址（本机调试可用 http）");
+    throw fail(400, "Feedback server must be https (http allowed for local debugging)");
   if (parsed.username || parsed.password)
-    throw fail(400, "反馈服务器地址不能包含凭据");
+    throw fail(400, "Feedback server URL cannot contain credentials");
   if (parsed.search || parsed.hash)
-    throw fail(400, "反馈服务器地址不能带查询串或片段");
+    throw fail(400, "Feedback server URL cannot have query string or fragment");
   // 去掉结尾斜杠，拼接时统一补 `/api/...`；路径本身保留。
   return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
 }
@@ -113,7 +113,7 @@ async function call(
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
-    throw fail(502, "反馈服务器暂时无法连接，请稍后重试");
+    throw fail(502, "Feedback server temporarily unreachable, please try again later");
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -183,7 +183,7 @@ export function createFeedback({
         typeof body.session !== "string" ||
         typeof body.userCode !== "string"
       )
-        throw fail(502, "反馈服务器返回了无法识别的登录响应");
+        throw fail(502, "Feedback server returned unrecognized login response");
       return {
         session: body.session,
         userCode: body.userCode,
@@ -194,7 +194,7 @@ export function createFeedback({
     /** 轮询授权结果；成功后把令牌落到本机设置。 */
     async poll(patch: { session?: unknown }) {
       if (typeof patch?.session !== "string" || patch.session.length > 200)
-        throw fail(400, "登录会话无效");
+        throw fail(400, "Invalid login session");
       const base = baseOf(settings);
       const body = await call(`${base}/api/auth/poll`, {
         method: "POST",
@@ -203,7 +203,7 @@ export function createFeedback({
       });
       if (body.status === "ok") {
         if (typeof body.token !== "string" || body.token === "")
-          throw fail(502, "反馈服务器未返回登录令牌");
+          throw fail(502, "Feedback server did not return login token");
         persist({
           feedbackAuth: {
             token: body.token,
@@ -217,7 +217,7 @@ export function createFeedback({
       if (body.status === "expired") return { status: "expired" };
       if (body.status === "denied")
         return { status: "denied", error: String(body.error ?? "") };
-      throw fail(502, "反馈服务器返回了无法识别的登录状态");
+      throw fail(502, "Feedback server returned unrecognized login status");
     },
     /** 退出：只清本机令牌。服务端令牌自然过期，不做远端撤销。 */
     signOut(): FeedbackIdentity {
@@ -227,18 +227,18 @@ export function createFeedback({
     /** 提交一条反馈。没有登录一律拒绝 —— 无法回访的问题单没有价值。 */
     async submit(patch: any): Promise<FeedbackResult> {
       const auth = token();
-      if (!auth) throw fail(401, "请先用 GitHub 登录再提交反馈");
+      if (!auth) throw fail(401, "Please log in with GitHub before submitting feedback");
       const kind = typeof patch?.kind === "string" ? patch.kind : "";
       const title = typeof patch?.title === "string" ? patch.title.trim() : "";
       const detail =
         typeof patch?.detail === "string" ? patch.detail.trim() : "";
-      if (!KINDS.has(kind)) throw fail(400, "请选择反馈类型");
-      if (!title) throw fail(400, "请填写标题");
+      if (!KINDS.has(kind)) throw fail(400, "Please select feedback type");
+      if (!title) throw fail(400, "Please enter a title");
       if (title.length > MAX_TITLE)
-        throw fail(400, `标题不能超过 ${MAX_TITLE} 字`);
-      if (!detail) throw fail(400, "请描述你遇到的问题或想要的功能");
+        throw fail(400, `Title cannot exceed ${MAX_TITLE} characters`);
+      if (!detail) throw fail(400, "Please describe the issue or feature you want");
       if (detail.length > MAX_DETAIL)
-        throw fail(400, `描述不能超过 ${MAX_DETAIL} 字`);
+        throw fail(400, `Detail cannot exceed ${MAX_DETAIL} characters`);
       const base = baseOf(settings);
       let body: Record<string, any>;
       try {
@@ -263,14 +263,14 @@ export function createFeedback({
         // 一个永远失败的提交按钮。
         if (error?.upstreamStatus === 401) {
           persist({ feedbackAuth: null });
-          throw fail(401, "反馈登录已失效，请重新用 GitHub 登录。");
+          throw fail(401, "Feedback login expired, please log in with GitHub again.");
         }
         throw error;
       }
       // 没有单号就等于没落盘：代理回的 200 HTML 错误页也会走到这里，那时若照样
       // 回一个空单号，页面会显示"已提交，单号 "并清空正文，用户既丢了文字也没有凭证。
       if (typeof body.id !== "string" || body.id === "")
-        throw fail(502, "反馈服务器没有返回单号，请稍后重试");
+        throw fail(502, "Feedback server did not return ticket number, please try again later");
       return { id: body.id };
     },
   };

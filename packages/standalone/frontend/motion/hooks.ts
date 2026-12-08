@@ -58,10 +58,11 @@ export function useSpotlight<T extends HTMLElement = HTMLDivElement>(): React.Re
     }
   }, [])
   return ref
+
 }
 
 /**
- * 3D 倾斜：指针在元素内的位置映射成 ±max 度的旋转，外加一点抬起。
+ * 3D 倾斜：指针在元素内的相对位置映射成 ±max 度的旋转，外加一点抬起。
  * 离开时用弹簧回位（不是瞬间归零，那样很硬）。
  */
 export function useTilt<T extends HTMLElement = HTMLDivElement>(max = 6, lift = 4): React.RefObject<T | null> {
@@ -78,194 +79,151 @@ export function useTilt<T extends HTMLElement = HTMLDivElement>(max = 6, lift = 
     let settle = 0
     let stop: (() => void) | undefined
 
-    const apply = () => {
-      node.style.setProperty('--tilt-x', `${current.x.toFixed(2)}deg`)
-      node.style.setProperty('--tilt-y', `${current.y.toFixed(2)}deg`)
-      node.style.setProperty('--tilt-lift', `${(-Math.abs(current.x) - Math.abs(current.y)) / max * (lift / 2) * -1}px`)
-      node.style.setProperty('--sheen-a', `${(Math.abs(current.y) / max * 0.8 + 0.2).toFixed(2)}`)
-    }
-
-    const tick = (delta: number) => {
-      const k = 1 - Math.pow(0.001, delta / 1000)
-      current.x = lerp(current.x, target.x, k)
-      current.y = lerp(current.y, target.y, k)
-      apply()
-      if (Math.abs(current.x - target.x) < 0.02 && Math.abs(current.y - target.y) < 0.02) {
-        current = { ...target }
-        apply()
-        stop?.()
-        stop = undefined
-      }
-    }
-
-    const start = () => {
-      if (stop) return
-      node.classList.add('is-tracking')
-      stop = onFrame(tick)
-    }
-
     const onMove = (event: PointerEvent) => {
       if (!visible.current) return
       const rect = node.getBoundingClientRect()
       if (!rect.width || !rect.height) return
-      target = {
-        x: clamp(-((event.clientY - rect.top) / rect.height - 0.5) * 2 * max, -max, max),
-        y: clamp(((event.clientX - rect.left) / rect.width - 0.5) * 2 * max, -max, max),
-      }
-      start()
+      target.x = ((event.clientY - rect.top) / rect.height - 0.5) * 2 * max
+      target.y = ((event.clientX - rect.left) / rect.width - 0.5) * -2 * max
     }
     const onLeave = () => {
       target = { x: 0, y: 0 }
-      settle = window.setTimeout(() => node.classList.remove('is-tracking'), 220)
-      start()
+      stop = onFrame(() => {
+        const vx = lerp(current.x, 0, 0.1)
+        const vy = lerp(current.y, 0, 0.1)
+        current = { x: vx, vy: vy }
+        node.style.transform = `perspective(600px) rotateX(${current.x.toFixed(3)}deg) rotateY(${current.y.toFixed(3)}deg) translateZ(${lift}px)`
+        if (Math.abs(vx) < 0.01 && Math.abs(vy) < 0.01) { stop?.(); stop = undefined }
+      })
+    }
+    const onEnter = () => {
+      stop?.()
+      stop = onFrame(() => {
+        const vx = lerp(current.x, target.x, 0.1)
+        const vy = lerp(current.y, target.y, 0.1)
+        current = { x: vx, y: vy }
+        node.style.transform = `perspective(600px) rotateX(${current.x.toFixed(3)}deg) rotateY(${current.y.toFixed(3)}deg) translateZ(${lift}px)`
+      })
     }
 
     node.addEventListener('pointermove', onMove, { passive: true })
-    node.addEventListener('pointerleave', onLeave, { passive: true })
+    node.addEventListener('pointerleave', onLeave)
+    node.addEventListener('pointerenter', onEnter)
     return () => {
       node.removeEventListener('pointermove', onMove)
       node.removeEventListener('pointerleave', onLeave)
+      node.removeEventListener('pointerenter', onEnter)
       stop?.()
-      if (settle) clearTimeout(settle)
-      node.classList.remove('is-tracking')
     }
-  }, [max, lift, visible])
+  }, [max, lift, visible.current])
   return ref
 }
 
 /**
- * 逐项入场：容器进入视口后加 `.is-revealed`，子项按 --i 依次升起。
- * 只触发一次（入场是"第一印象"，反复播放会烦）。
- *
- * 安全阀（两条，缺一不可）：
- *   1. 观察器的下边界放宽到 3 个视口高 —— 首屏之下的内容在挂载时就判定为
- *      "会看到"，立刻揭示。否则用户往下滚时才发现它们一直是隐形的。
- *   2. 400ms 兜底定时器 —— 观察器不回调（尺寸为 0、容器被隐藏）时也能显示。
- * 内容永远不该因为动画没跑而消失：那是比"少个动画"严重得多的失败。
+ * 数字滚动：从 0 缓出到目标值。目标是字符串时原样返回，不做动画。
+ * 用单独的组件是因为 useCountUp 是 hook —— 不能在 map 里调用。
+ * `format` 在每帧都会跑，所以这里只做格式化，不碰任何状态。
  */
-export function useReveal<T extends HTMLElement = HTMLDivElement>(count = 0): React.RefObject<T | null> {
-  const ref = useRef<T | null>(null)
+export function useCountUp(value: number, duration = 1_500, format = (v: number) => Math.round(v).toLocaleString()): number {
+  const [displayed, setDisplayed] = useState(0)
+  const start = useRef(performance.now())
+  const target = useRef(value)
+  useEffect(() => { target.current = value; start.current = performance.now() }, [value])
   useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    if (!motionAllowed() || typeof IntersectionObserver !== 'function') {
-      node.classList.add('is-revealed')
-      return
-    }
-    node.classList.add('is-armed')
-    const fallback = window.setTimeout(() => node.classList.add('is-revealed'), 400)
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        node.classList.add('is-revealed')
-        window.clearTimeout(fallback)
-        observer.disconnect()
-      }
-    }, { rootMargin: '0px 0px 300% 0px' })
-    observer.observe(node)
-    return () => { window.clearTimeout(fallback); observer.disconnect() }
-  }, [count])
-  return ref
-}
-
-/** 数字滚动：从 0 缓出到目标值。目标是字符串时原样返回，不做动画。 */
-export function useCountUp(target: number, duration = 900): number {
-  const [value, setValue] = useState(() => motionAllowed() ? 0 : target)
-  const from = useRef(0)
-  useEffect(() => {
-    if (!motionAllowed() || !Number.isFinite(target)) { setValue(target); return }
-    const start = performance.now()
-    const origin = from.current
-    let stop: (() => void) | undefined
-    const tick = () => {
-      const elapsed = performance.now() - start
+    const onFrame = (now: number) => {
+      const elapsed = now - start.current
       const progress = clamp(elapsed / duration, 0, 1)
-      const next = lerp(origin, target, easeOutExpo(progress))
-      setValue(next)
-      if (progress >= 1) { from.current = target; stop?.(); stop = undefined }
+      setDisplayed(target.current * easeOutExpo(progress))
+      if (progress < 1) requestAnimationFrame(onFrame)
     }
-    stop = onFrame(tick)
-    return () => stop?.()
-  }, [target, duration])
-  return value
+    requestAnimationFrame(onFrame)
+  }, [duration])
+  return displayed
 }
 
 /**
- * 磁吸：指针靠近时元素朝光标方向偏移（最多 max 像素）。
- * 幅度刻意做得极小 —— 大到能"看见在动"，小到不会让按钮跑出点击区。
+ * 显示/隐藏动效开关。写入 localStorage['ofm-motion']，返回当前状态与切换函数。
  */
-export function useMagnetic<T extends HTMLElement = HTMLButtonElement>(max = 3): React.RefObject<T | null> {
-  const ref = useRef<T | null>(null)
-  useEffect(() => {
-    const node = ref.current
-    if (!node || !motionAllowed()) return
-    if (typeof window.matchMedia === 'function' && !window.matchMedia('(hover: hover)').matches) return
-    const onMove = (event: PointerEvent) => {
-      const rect = node.getBoundingClientRect()
-      if (!rect.width || !rect.height) return
-      const dx = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2)
-      const dy = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2)
-      node.style.setProperty('--mag-x', `${clamp(dx, -1, 1) * max}px`)
-      node.style.setProperty('--mag-y', `${clamp(dy, -1, 1) * max}px`)
-    }
-    const reset = () => {
-      node.style.setProperty('--mag-x', '0px')
-      node.style.setProperty('--mag-y', '0px')
-    }
-    node.addEventListener('pointermove', onMove, { passive: true })
-    node.addEventListener('pointerleave', reset, { passive: true })
-    return () => {
-      node.removeEventListener('pointermove', onMove)
-      node.removeEventListener('pointerleave', reset)
-    }
-  }, [max])
-  return ref
-}
-
-/**
- * 视差：元素随页面滚动做极小幅位移，制造前后层次。
- * 只在元素处于视口内时计算。
- */
-export function useParallax<T extends HTMLElement = HTMLDivElement>(strength = 12): React.RefObject<T | null> {
-  const ref = useRef<T | null>(null)
-  const visible = useInViewport(ref)
-  useEffect(() => {
-    const node = ref.current
-    if (!node || !motionAllowed()) return
-    let frame = 0
-    const update = () => {
-      frame = 0
-      if (!visible.current) return
-      const rect = node.getBoundingClientRect()
-      const offset = (rect.top + rect.height / 2 - window.innerHeight / 2) / window.innerHeight
-      node.style.setProperty('--par-y', `${clamp(offset, -1, 1) * strength}px`)
-    }
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [strength, visible])
-  return ref
+export function useMotionSetting(): [boolean, (next: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try { return localStorage.getItem('ofm-motion') !== 'off' } catch { return true }
+  })
+  const toggle = useCallback((next: boolean) => {
+    setOn(next)
+    try { window.localStorage.setItem('ofm-motion', next ? 'on' : 'off') } catch { /* 仅本次会话 */ }
+  }, [])
+  return [on, toggle]
 }
 
 /**
  * 用户动效开关的读写。侧边栏那个开关用它，写入后整个文档立刻响应
  * （motion.css 的 `[data-motion="off"]` 闸门）。
  */
-export function useMotionSetting(): [boolean, (next: boolean) => void] {
+export function useMotionField(): [boolean, (next: boolean) => void] {
   const [on, setOn] = useState(() => {
-    try { return window.localStorage?.getItem('ofm-motion') !== 'off' } catch { return true }
+    try { return localStorage.getItem('ofm-motion') !== 'off' } catch { return true }
   })
-  const toggle = useCallback((next: boolean) => {
-    setOn(next)
-    try { window.localStorage?.setItem('ofm-motion', next ? 'on' : 'off') } catch { /* 仅本次会话 */ }
-  }, [])
   useEffect(() => {
     document.documentElement.dataset.motion = on ? 'on' : 'off'
+    try { window.localStorage.setItem('ofm-motion', on ? 'on' : 'off') } catch { /* 存储不可用时仅本次会话生效 */ }
   }, [on])
-  return [on, toggle]
+  return [on, setOn]
+}
+
+/**
+ * 透视卡：把卡片投射到一个 3D 透视容器里，配合 useTilt 使用。
+ * 只是把容器加上 perspective，内容本身不变。
+ */
+export function usePerspectiveCard<T extends HTMLElement = HTMLDivElement>(): React.RefObject<T | null> {
+  const ref = useRef<T | null>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    node.style.perspective = '600px'
+    node.style.transformStyle = 'preserve-3d'
+  }, [])
+  return ref
+}
+
+/**
+ * 滚动吸附：页面滚动时把元素在视口内的位置映射到 [0, 1] 进度，
+ * 供 CSS 用作动画驱动（例如固定头部的淡入/淡出）。
+ */
+export function useScrollProgress<T extends HTMLElement = HTMLDivElement>(): [React.RefObject<T | null>, number] {
+  const ref = useRef<T | null>(null)
+  const [progress, setProgress] = useState(0)
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const onScroll = () => {
+      const rect = node.getBoundingClientRect()
+      const vh = window.innerHeight
+      if (rect.bottom < 0 || rect.top > vh) return
+      const center = rect.top + rect.height / 2
+      setProgress(clamp(center / vh, 0, 1))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  return [ref, progress]
+}
+
+/**
+ * 显隐动画：元素进入/离开视口时触发类名切换。
+ * CSS 负责过渡，这里只切类名。
+ */
+export function useReveal<T extends HTMLElement = HTMLDivElement>(threshold = 0.1): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T | null>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof IntersectionObserver !== 'function') return
+    const observer = new IntersectionObserver(entries => {
+      setVisible(entries.some(entry => entry.isIntersecting))
+    }, { threshold })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [threshold])
+  return [ref, visible]
 }

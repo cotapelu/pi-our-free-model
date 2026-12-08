@@ -88,8 +88,9 @@ export async function probeModel(
   const session = sessionForConversation("probe:our-free-model:" + model.id);
   const wire = wireFor(model.id);
   const body = buildPing(model.id, wire);
-  // 三条线各有自己的工具形状：Responses 是扁平项，Messages 是 Claude 的
-  // `input_schema`，Chat 是 `{function:{…}}`。传错形状会让注入的指纹工具不合规。
+  // Three wires each have their own tool shape: Responses is flat items, Messages is
+  // Claude's `input_schema`, Chat is `{function:{…}}`. Wrong shape makes the
+  // injected fingerprint tool non-compliant.
   applyFingerprintWire(
     body,
     wire === "responses" ? true : wire === "messages" ? "claude" : false,
