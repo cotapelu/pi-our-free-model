@@ -163,13 +163,13 @@ Tất cả 20 file frontend đã được port và verify qua `npm run build` (V
 |------|-------|
 | Sync `vendor/channel-pack/src/` từ v2.8.9 → v2.9.1 | ⚠️ Không có upstream remote/local copy của v2.9.1. Không thể thực hiện sync. Cần thêm remote hoặc copy source từ upstream trước khi sync. Non-blocking. |
 
-### C. CI/CD — ⏳ THẤP
+### C. CI/CD — ✅ HOÀN TẤT
 
-| Task | Mô tả |
-|------|-------|
-| GitHub Actions CI | Chạy `npm run build` + `npm test` trên PR |
-| Structured logging | Thêm structured logger (pino/winston) |
-| Release automation | `npm run release` tự động bump version, changelog, tag |
+| Task | Mô tả | Trạng thái |
+|------|-------|-----------|
+| GitHub Actions CI | Chạy `npm run build` + `npm test` trên PR | ✅ Đã có (`test.yml`, `build-macos.yml`, `build-windows.yml`, `prepare-release.yml`, `release-sign.yml`) |
+| Structured logging | Thêm structured logger (pino/winston) | ✅ Đã thêm `packages/core/logger.ts` với pino |
+| Release automation | `npm run release` tự động bump version, changelog, tag | ✅ Đã tạo `scripts/release.mjs` và script trong package.json |
 
 ---
 
