@@ -106,7 +106,7 @@ export class BlockSink {
   }
 
   toolKey(call: any): string {
-    if (call.index !== undefined && call.index !== null) {
+    if (call.index !== undefined) {
       this.lastToolKey = `c${call.index}`;
       return this.lastToolKey;
     }
@@ -161,7 +161,7 @@ export class BlockSink {
   }
 
   text(key: string, delta: string | undefined): void {
-    if (delta === undefined || delta === null || delta === "") return;
+    if (delta == null || delta === "") return;
     const scrubbed = this.dsml.push(delta);
     if (scrubbed === "") return;
     this.sawText = true;
@@ -177,7 +177,7 @@ export class BlockSink {
   }
 
   reasoning(key: string, delta: string | undefined): void {
-    if (delta === undefined || delta === null || delta === "") return;
+    if (delta == null || delta === "") return;
     this.sawReasoning = true;
     const text = String(delta);
     const remaining = this.checkpointLimit - this.reasoningText.length;

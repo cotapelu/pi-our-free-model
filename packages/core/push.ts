@@ -19,6 +19,8 @@
  * @module pi-extension/push.js
  */
 
+import type { ServerResponse, IncomingMessage } from "node:http";
+
 /** Default heartbeat: below the 30 s an idle-proxy timeout is usually set to. */
 export const HEARTBEAT_MS = 25_000;
 
@@ -29,24 +31,41 @@ export interface PushHub {
    * Adopt one request as a live event stream. The route handler has already
    * passed the trust fence; this takes ownership of the response.
    */
-  attach(req: any, res: any, hello?: unknown): void;
+  attach(req: IncomingMessage, res: ServerResponse, hello?: unknown): void;
   /** Send one event to one client. */
-  sendTo(res: any, event: string, data: unknown): void;
+  sendTo(res: ServerResponse, event: string, data: unknown): void;
   /** Broadcast one event to every attached surface. */
   emit(event: string, data: unknown): void;
   /** Close every stream; from a dispose, so a hot reload never leaves one open. */
   dispose(): void;
 }
 
+type DebugLogger = (message: string) => void;
+
+type Logger =
+  | { debug?: (message: string) => void }
+  | ((message: string) => void)
+  | undefined;
+
+function debugOf(logger: Logger): DebugLogger | undefined {
+  if (typeof logger === "function") return logger;
+  if (logger) {
+    const debug = logger.debug;
+    if (typeof debug === "function") return debug;
+  }
+  return undefined;
+}
+
 export function createPushHub({
   logger = console,
   heartbeatMs = HEARTBEAT_MS,
 }: {
-  logger?: any;
+  logger?: Logger;
   heartbeatMs?: number;
 } = {}): PushHub {
+  const debug = debugOf(logger);
   /** Every open response. A `Set` on purpose: attach/drop order is irrelevant. */
-  const clients = new Set<any>();
+  const clients = new Set<ServerResponse>();
   let heartbeat: NodeJS.Timeout | undefined;
 
   function startHeartbeat(): void {
@@ -79,7 +98,7 @@ export function createPushHub({
   }
 
   /** Whether this response is still worth writing to. */
-  const live = (res: any): boolean =>
+  const live = (res: ServerResponse): boolean =>
     res.writableEnded !== true && res.destroyed !== true;
 
   return {
@@ -87,7 +106,7 @@ export function createPushHub({
       return clients.size;
     },
 
-    attach(req: any, res: any, hello?: unknown): void {
+    attach(req: IncomingMessage, res: ServerResponse, hello?: unknown): void {
       res.writeHead(200, {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-cache, no-transform",
@@ -103,10 +122,12 @@ export function createPushHub({
       if (!live(res)) return;
       try {
         res.write(": connected\n\n");
-      } catch (error: any) {
+      } catch (error) {
         clients.delete(res);
-        logger.debug?.(
-          `our-free-model push: dropped client on attach (${error?.message ?? error})`,
+        debug?.(
+          `our-free-model push: dropped client on attach (${
+            error instanceof Error ? error.message : String(error)
+          })`,
         );
         return;
       }
@@ -123,19 +144,21 @@ export function createPushHub({
       res.on("close", drop);
     },
 
-    sendTo(res: any, event: string, data: unknown): void {
+    sendTo(res: ServerResponse, event: string, data: unknown): void {
       if (!live(res)) {
         clients.delete(res);
         return;
       }
       try {
         res.write(`event: ${event}\ndata: ${JSON.stringify(data ?? {})}\n\n`);
-      } catch (error: any) {
+      } catch (error) {
         // A socket that throws on write is gone; drop it rather than let every
         // later emit keep hitting the same dead peer.
         clients.delete(res);
-        logger.debug?.(
-          `our-free-model push: dropped client (${error?.message ?? error})`,
+        debug?.(
+          `our-free-model push: dropped client (${
+            error instanceof Error ? error.message : String(error)
+          })`,
         );
       }
     },

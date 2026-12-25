@@ -51,6 +51,15 @@ export { flattenText };
 const DEFAULT_FIRST_TOKEN_MS = 120_000;
 const DEFAULT_CHUNK_MS = 120_000;
 
+/** A credential row stored for one account. */
+export interface StoredCredential {
+  access_token?: string;
+  refresh_token?: string;
+  client_id?: string;
+  expires_at?: string;
+  [key: string]: unknown;
+}
+
 /** The dependencies {@link createMinimaxAdapter} needs. */
 export interface MinimaxAdapterDeps {
   fetch: typeof fetch;
@@ -63,7 +72,7 @@ export interface MinimaxAdapterDeps {
     getAvailableAccount(
       provider: string,
       model: string,
-    ): Promise<{ entry: Record<string, any>; credential: any } | null | undefined>;
+    ): Promise<{ entry: Record<string, unknown>; credential: unknown } | null | undefined>;
   };
   readImage?: (attachment: unknown) => Promise<{ data: Uint8Array; mediaType: string } | undefined>;
   now?: () => number;
@@ -73,9 +82,9 @@ export interface MinimaxAdapterDeps {
 /** One turn's input. */
 export interface MinimaxStreamInput {
   model: string;
-  messages: readonly any[];
+  messages: readonly Record<string, unknown>[];
   signal?: AbortSignal;
-  tools?: readonly any[];
+  tools?: readonly Record<string, unknown>[];
   reasoningEffort?: string;
   maxTokens?: number;
   temperature?: number;
@@ -87,9 +96,43 @@ export interface MinimaxStreamInput {
 /** The adapter this module builds. */
 export interface MinimaxAdapter {
   provider: string;
-  stream(input: MinimaxStreamInput): AsyncGenerator<Record<string, any>>;
-  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, any>>>;
+  stream(input: MinimaxStreamInput): AsyncGenerator<Record<string, unknown>>;
+  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, unknown>>>;
   refresh(spec: { accountId?: string }): Promise<void>;
+}
+
+/** An Anthropic SSE event frame. */
+interface AnthropicEvent {
+  type?: string;
+  index?: number;
+  message?: { usage?: Record<string, unknown> };
+  content_block?: { type?: string; id?: string; name?: string };
+  delta?: {
+    type?: string;
+    text?: string;
+    thinking?: string;
+    partial_json?: string;
+    stop_reason?: string;
+  };
+  error?: { message?: string };
+  usage?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+/** A tool-use block accumulated during streaming. */
+interface ToolUseBlock {
+  id?: string;
+  name?: string;
+  args: string;
+}
+
+/** A usage record. */
+interface UsageRecord {
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_write_input_tokens?: number;
+  [key: string]: unknown;
 }
 
 /**
@@ -115,11 +158,11 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
    */
   async function resolve(
     model: string,
-  ): Promise<{ entry: Record<string, any> | undefined; credential: any }> {
+  ): Promise<{ entry: Record<string, unknown> | undefined; credential: StoredCredential }> {
     if (accountPool !== undefined) {
       const available = await accountPool.getAvailableAccount(PROVIDER_ID, model);
       if (available !== null && available !== undefined) {
-        return { entry: available.entry, credential: available.credential };
+        return { entry: available.entry, credential: available.credential as StoredCredential };
       }
     }
     const stored = await credentials.resolve(credentialRef(DEFAULT_CREDENTIAL_REF));
@@ -130,12 +173,12 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
       );
     }
     try {
-      return { entry: undefined, credential: JSON.parse(stored.value) };
+      return { entry: undefined, credential: JSON.parse(stored.value) as StoredCredential };
     } catch (error) {
       throw new AccountError(
         `${PROVIDER_ID}: the stored credential is not valid JSON`,
         ACCOUNT_ERROR_CODES.MISSING_CREDENTIAL,
-        { cause: error },
+        { cause: error as Error },
       );
     }
   }
@@ -159,7 +202,7 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
         `${PROVIDER_ID}: no credential to refresh`,
         ACCOUNT_ERROR_CODES.AUTH,
       );
-    const parsed = JSON.parse(stored.value);
+    const parsed = JSON.parse(stored.value) as StoredCredential;
     if (typeof parsed.refresh_token !== "string" || parsed.refresh_token.length === 0) {
       throw new AccountError(
         `${PROVIDER_ID}: the credential carries no refresh token`,
@@ -182,8 +225,8 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
         { status: response.status },
       );
     }
-    const body: any = await response.json().catch(() => ({}));
-    if (typeof body?.access_token !== "string") {
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if (typeof body.access_token !== "string") {
       throw new AccountError(
         `${PROVIDER_ID}: refresh returned no access token`,
         ACCOUNT_ERROR_CODES.AUTH,
@@ -207,7 +250,7 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
    *
    * @param input - the turn's model, messages and options
    */
-  async function* stream(input: MinimaxStreamInput): AsyncGenerator<Record<string, any>> {
+  async function* stream(input: MinimaxStreamInput): AsyncGenerator<Record<string, unknown>> {
     const { model, signal } = input;
     const entry = FALLBACK_MODELS.find((row) => row.id === model);
     const imageRefs = collectImageRefs(input.messages);
@@ -238,7 +281,7 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
     }
 
     const normalized = normalizeMessages(input.messages);
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
       model,
       stream: true,
       messages: toAnthropicMessages(normalized.turns, { resolveImage: (id) => inlined.get(id) }),
@@ -271,18 +314,18 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
         body: JSON.stringify(body),
         signal,
       });
-    } catch (error: any) {
+    } catch (error) {
       if (signal?.aborted === true) {
         throw new AccountError(
           `${PROVIDER_ID}: request aborted`,
           ACCOUNT_ERROR_CODES.ABORTED,
-          { cause: error },
+          { cause: error as Error },
         );
       }
       throw new AccountError(
-        `${PROVIDER_ID}: transport failure: ${error?.message ?? error}`,
+        `${PROVIDER_ID}: transport failure: ${(error as Error)?.message ?? error}`,
         ACCOUNT_ERROR_CODES.TRANSPORT,
-        { cause: error },
+        { cause: error as Error },
       );
     }
 
@@ -319,14 +362,14 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
   async function* consume(
     response: Response,
     context: MinimaxConsumeContext,
-  ): AsyncGenerator<Record<string, any>> {
+  ): AsyncGenerator<Record<string, unknown>> {
     const { signal } = context;
-    const blocks = new Map<number, { id?: string; name?: string; args: string }>();
+    const blocks = new Map<number, ToolUseBlock>();
     let stopReason: string | undefined;
     let sawContent = false;
     let sawToolUse = false;
     let firstFrame = true;
-    let usage: Record<string, any> = {};
+    let usage: UsageRecord = {};
     let usageEmitted = false;
     let terminated = false;
 
@@ -335,14 +378,14 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
       idleTimeoutMs: firstFrame ? context.firstTokenMs : context.chunkMs,
     })) {
       firstFrame = false;
-      let payload: any;
+      let payload: AnthropicEvent;
       try {
-        payload = JSON.parse(frame.data);
+        payload = JSON.parse(frame.data) as AnthropicEvent;
       } catch {
         continue;
       }
 
-      if (payload?.type === "error") {
+      if (payload.type === "error") {
         const message =
           typeof payload.error?.message === "string" ? payload.error.message : "upstream error";
         throw new AccountError(
@@ -352,22 +395,22 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
         );
       }
 
-      if (payload?.type === "message_start") {
+      if (payload.type === "message_start") {
         const startUsage = payload.message?.usage;
         if (startUsage !== undefined) usage = { ...usage, ...startUsage };
         continue;
       }
 
-      if (payload?.type === "content_block_start") {
+      if (payload.type === "content_block_start") {
         const block = payload.content_block;
         if (block?.type === "tool_use") {
-          blocks.set(payload.index, { id: block.id, name: block.name, args: "" });
+          blocks.set(payload.index ?? 0, { id: block.id, name: block.name, args: "" });
           sawToolUse = true;
         }
         continue;
       }
 
-      if (payload?.type === "content_block_delta") {
+      if (payload.type === "content_block_delta") {
         const piece = payload.delta;
         if (
           piece?.type === "text_delta" &&
@@ -387,12 +430,12 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
           piece?.type === "input_json_delta" &&
           typeof piece.partial_json === "string"
         ) {
-          const current = blocks.get(payload.index);
+          const current = blocks.get(payload.index ?? 0);
           if (current !== undefined) {
             current.args += piece.partial_json;
             yield {
               type: CHUNK.TOOL_DELTA,
-              index: payload.index,
+              index: payload.index ?? 0,
               argumentsDelta: piece.partial_json,
             };
           }
@@ -400,14 +443,14 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
         continue;
       }
 
-      if (payload?.type === "message_delta") {
+      if (payload.type === "message_delta") {
         if (typeof payload.delta?.stop_reason === "string")
           stopReason = payload.delta.stop_reason;
         if (payload.usage !== undefined) usage = { ...usage, ...payload.usage };
         continue;
       }
 
-      if (payload?.type === "message_stop") {
+      if (payload.type === "message_stop") {
         terminated = true;
         break;
       }
@@ -462,16 +505,18 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
    *
    * @param options - the abort signal
    */
-  async function listModels({ signal }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, any>>> {
+  async function listModels({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, unknown>>> {
     let token: string | undefined;
     try {
       if (accountPool !== undefined) {
         const available = await accountPool.getAvailableAccount(PROVIDER_ID, "");
-        token = available?.credential?.access_token;
+        token = (available?.credential as { access_token?: string } | undefined)?.access_token;
       }
       if (token === undefined) {
         const stored = await credentials.resolve(credentialRef(DEFAULT_CREDENTIAL_REF));
-        token = stored === undefined ? undefined : JSON.parse(stored.value).access_token;
+        token = stored === undefined ? undefined : (JSON.parse(stored.value) as { access_token?: string }).access_token;
       }
     } catch {
       token = undefined;
@@ -483,30 +528,31 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
         signal,
       });
       if (!response.ok) return FALLBACK_MODELS.map((row) => ({ ...row }));
-      const body: any = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       const rows = body?.data ?? body?.models ?? body;
       if (!Array.isArray(rows) || rows.length === 0)
         return FALLBACK_MODELS.map((row) => ({ ...row }));
       return rows
-                .map((row: any): Record<string, any> | undefined => {
-          const id = typeof row?.id === "string" ? row.id : row?.model;
+        .map((row: unknown): Record<string, unknown> | undefined => {
+          const r = row as { id?: unknown; model?: unknown; display_name?: unknown; limit?: { context?: number; output?: number }; capabilities?: { input_modalities?: unknown[] } };
+          const id = typeof r.id === "string" ? r.id : typeof r.model === "string" ? r.model : undefined;
           if (typeof id !== "string" || id.length === 0) return undefined;
           const curated = FALLBACK_MODELS.find((model) => model.id === id);
-          const modalities = Array.isArray(row?.capabilities?.input_modalities)
-            ? row.capabilities.input_modalities
+          const modalities = Array.isArray(r.capabilities?.input_modalities)
+            ? r.capabilities.input_modalities
             : undefined;
           return {
             id,
             name:
-              typeof row.display_name === "string"
-                ? row.display_name
+              typeof r.display_name === "string"
+                ? r.display_name
                 : (curated?.name ?? id),
             contextWindow:
-              typeof row.limit?.context === "number"
-                ? row.limit.context
+              typeof r.limit?.context === "number"
+                ? r.limit.context
                 : (curated?.contextWindow ?? 1_000_000),
             maxTokens:
-              typeof row.limit?.output === "number" ? row.limit.output : curated?.maxTokens,
+              typeof r.limit?.output === "number" ? r.limit.output : curated?.maxTokens,
             supportsImage:
               modalities === undefined
                 ? curated?.supportsImage === true
@@ -520,7 +566,7 @@ export function createMinimaxAdapter(deps: MinimaxAdapterDeps): MinimaxAdapter {
                 }),
           };
         })
-        .filter((row): row is Record<string, any> => row !== undefined);
+        .filter((row): row is Record<string, unknown> => row !== undefined);
     } catch (error) {
       warn(`[${PROVIDER_ID}] model listing failed, using the static table: ${String(error)}`);
       return FALLBACK_MODELS.map((row) => ({ ...row }));

@@ -33,7 +33,7 @@ import {
   type TranscriptContext,
 } from "@earendil-works/pi-ai/compat";
 import { postSealedStreamed } from "./eac.js";
-import { unlockSealedLane as openCredential } from "./vault.js";
+import { unlockSealedLane as openCredential, OpenedSeal } from "./vault.js";
 
 /** Provider id, also the pi model prefix: `ofm-eac/<model>`. */
 export const PROVIDER_ID = "ofm-eac";
@@ -42,14 +42,16 @@ export const PROVIDER_ID = "ofm-eac";
 const PACING_HINT =
   "Avoid overthinking: keep your reasoning brief and proportionate to the task.";
 
-/** The credential this host can open right now, or `null`. */
-export function sealedCredential(profileName?: string) {
-  return openCredential(profileName === undefined ? {} : { profileName });
+/** The credential this host can open right now, or `undefined`. */
+export function sealedCredential(profileName?: string): OpenedSeal | undefined {
+  const opened = openCredential(profileName === undefined ? {} : { profileName });
+  if (opened === null) return undefined;
+  return opened as OpenedSeal;
 }
 
 /** Does this host have the lane at all? */
 export function eacAvailable(profileName?: string): boolean {
-  return sealedCredential(profileName) !== null;
+  return sealedCredential(profileName) !== undefined;
 }
 
 /**
@@ -117,16 +119,11 @@ export function streamEac(
  * re-derived — from the credential, per call.
  */
 function eacFetch(
-  credential: {
-    base: string;
-    mode: string;
-    apiKey?: string;
-    signingSecret?: string;
-  } | null,
+  credential: OpenedSeal | undefined,
 ) {
   return async (input: any, init?: any): Promise<Response> => {
     const live = credential ?? sealedCredential();
-    if (live === null) {
+    if (live == null) {
       throw Object.assign(
         new Error("the co-paid lane is not available on this host"),
         { code: "LANE_LOCKED" },
@@ -183,7 +180,7 @@ export async function eacModels({
   profileName,
 }: { signal?: AbortSignal; profileName?: string } = {}): Promise<Model<Api>[]> {
   const credential = sealedCredential(profileName);
-  if (credential === null) return [];
+  if (credential === undefined) return [];
   // The listing is fetched through the lane's own transport, so the seam and
   // the signing are the same code the turn path uses.
   const { fetchSealedListing } = await import("./eac.js");
@@ -235,7 +232,7 @@ export function eacProvider({
   models: Model<Api>[];
   profileName?: string;
 }) {
-  if (!eacAvailable(profileName)) return null;
+  if (!eacAvailable(profileName)) return undefined;
   const credential = sealedCredential(profileName);
   return {
     name: "Our Free Model · EAC (co-paid)",

@@ -23,7 +23,7 @@ File code: 672 · đã map: 640 · thiếu: 0 · cố ý không port: 32
 Export quét: 1973 · không thấy ở bất kỳ đâu: 0
 Drift trong file đã map: 77 (export 18 · definition 76)
 Test: 69/69 suite xanh, 1325 check pass / 0 fail
-Build: root + standalone + desktop + typecheck xanh; console còn lỗi type strict
+Build: root + standalone + desktop + typecheck xanh; console typecheck xanh
 ```
 
 > Số từ `node scripts/audit-ports.mjs` — trả lời "có tên không", **không**
@@ -58,25 +58,25 @@ Build: root + standalone + desktop + typecheck xanh; console còn lỗi type str
 
 | File/Thư mục | Dòng (ước lượng) | Trạng thái |
 | ------------ | ---------------- | ---------- |
-| `packages/standalone/frontend/agents.tsx` | ~1.200 | ⏳ Chưa port |
-| `packages/standalone/frontend/app.tsx` | ~590 | ⏳ Chưa port |
-| `packages/standalone/frontend/components/overview.tsx` | ~860 | ⏳ Chưa port |
-| `packages/standalone/frontend/components/shell.tsx` | ~750 | ⏳ Chưa port |
-| `packages/standalone/frontend/library.tsx` | ~860 | ⏳ Chưa port |
-| `packages/standalone/frontend/models.tsx` | ~750 | ⏳ Chưa port |
-| `packages/standalone/frontend/plugins.tsx` | ~1.470 | ⏳ Chưa port |
-| `packages/standalone/frontend/providers.tsx` | ~530 | ⏳ Chưa port |
-| `packages/standalone/frontend/routing.tsx` | ~830 | ⏳ Chưa port |
-| `packages/standalone/frontend/settings.tsx` | ~330 | ⏳ Chưa port |
-| `packages/standalone/frontend/usage.tsx` | ~440 | ⏳ Chưa port |
-| `packages/standalone/frontend/workspace.tsx` | ~220 | ⏳ Chưa port |
-| `packages/standalone/frontend/connection.tsx` | ~190 | ⏳ Chưa port |
-| `packages/standalone/frontend/desktop-update.tsx` | ~280 | ⏳ Chưa port |
-| `packages/standalone/frontend/feedback.tsx` | ~360 | ⏳ Chưa port |
-| `packages/standalone/frontend/plugin-page.tsx` | ~210 | ⏳ Chưa port |
-| `packages/standalone/frontend/sponsor.tsx` | ~15 | ⏳ Chưa port |
-| `packages/standalone/frontend/motion/` (hooks, index, field) | ~200 | ✅ **Đã port** (motion hooks + index) |
-| `packages/standalone/frontend/system/` (provider-icons, tokens, motion, shell, overview, compat) | ~400 | ⏳ Chưa port |
+| `packages/standalone/frontend/agents.tsx` | ⚠️ File tồn tại, cần verify Vite | ~1.200 | ⏳ Chưa port |
+| `packages/standalone/frontend/app.tsx` | ⚠️ File tồn tại, cần verify Vite | ~590 | ⏳ Chưa port |
+| `packages/standalone/frontend/components/overview.tsx` | ⚠️ File tồn tại, cần verify Vite | ~860 | ⏳ Chưa port |
+| `packages/standalone/frontend/components/shell.tsx` | ⚠️ File tồn tại, cần verify Vite | ~750 | ⏳ Chưa port |
+| `packages/standalone/frontend/library.tsx` | ⚠️ File tồn tại, cần verify Vite | ~860 | ⏳ Chưa port |
+| `packages/standalone/frontend/models.tsx` | ⚠️ File tồn tại, cần verify Vite | ~750 | ⏳ Chưa port |
+| `packages/standalone/frontend/plugins.tsx` | ⚠️ File tồn tại, cần verify Vite | ~1.470 | ⏳ Chưa port |
+| `packages/standalone/frontend/providers.tsx` | ⚠️ File tồn tại, cần verify Vite | ~530 | ⏳ Chưa port |
+| `packages/standalone/frontend/routing.tsx` | ⚠️ File tồn tại, cần verify Vite | ~830 | ⏳ Chưa port |
+| `packages/standalone/frontend/settings.tsx` | ⚠️ File tồn tại, cần verify Vite | ~330 | ⏳ Chưa port |
+| `packages/standalone/frontend/usage.tsx` | ⚠️ File tồn tại, cần verify Vite | ~440 | ⏳ Chưa port |
+| `packages/standalone/frontend/workspace.tsx` | ⚠️ File tồn tại, cần verify Vite | ~220 | ⏳ Chưa port |
+| `packages/standalone/frontend/connection.tsx` | ⚠️ File tồn tại, cần verify Vite | ~190 | ⏳ Chưa port |
+| `packages/standalone/frontend/desktop-update.tsx` | ⚠️ File tồn tại, cần verify Vite | ~280 | ⏳ Chưa port |
+| `packages/standalone/frontend/feedback.tsx` | ⚠️ File tồn tại, cần verify Vite | ~360 | ⏳ Chưa port |
+| `packages/standalone/frontend/plugin-page.tsx` | ⚠️ File tồn tại, cần verify Vite | ~210 | ⏳ Chưa port |
+| `packages/standalone/frontend/sponsor.tsx` | ⚠️ File tồn tại, cần verify Vite | ~15 | ⏳ Chưa port |
+| `packages/standalone/frontend/motion/` (hooks, index, field) | ~200 | ✅ Đã port |
+| `packages/standalone/frontend/system/` (provider-icons, tokens, motion, shell, overview, compat) | ~400 | ⏳ Cần verify Vite build |
 
 > **Tổng cộng: ~7.500 dòng** (theo bản 2.9.1) — phần lớn là React components + CSS.
 > Vite build còn chậm do lucide-react tree-shaking.

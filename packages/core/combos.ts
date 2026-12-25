@@ -27,13 +27,75 @@ export const COMBO_STRATEGIES = [
   "smart",
   "usage",
   "pace",
-];
+] as const;
+
+export type ComboStrategy = (typeof COMBO_STRATEGIES)[number];
 
 /** Rotation cursors, keyed by combo id. In-memory on purpose. */
 const rotation = new Map<string, { index: number; used: number }>();
 
-export function isComboEntry(entry: any): boolean {
-  return entry?.channel === COMBO_CHANNEL && Array.isArray(entry.combo);
+/** A raw combo entry from settings, before validation. */
+export interface RawComboEntry {
+  id?: string;
+  name?: string;
+  models?: unknown[];
+  strategy?: string;
+  stickyLimit?: unknown;
+  enabled?: boolean;
+  [key: string]: unknown;
+}
+
+/** A validated combo definition. */
+export interface ComboDefinition {
+  id: string;
+  name: string;
+  models: string[];
+  strategy: ComboStrategy;
+  stickyLimit: number;
+  enabled: boolean;
+}
+
+/** A catalog row (model or combo entry). */
+export interface CatalogRow {
+  id: string;
+  name?: string;
+  channel?: string;
+  vision?: boolean;
+  reasoning?: boolean;
+  contextWindow?: number;
+  maxOutput?: number;
+  canDisableThinking?: boolean;
+  lanes?: string[];
+  combo?: string[];
+  strategy?: ComboStrategy;
+  stickyLimit?: number;
+  [key: string]: unknown;
+}
+
+/** A quota window for one upstream. */
+interface QuotaWindow {
+  kind?: string;
+  windowSeconds?: number;
+  remainingPercent?: number;
+  resetsAt?: string;
+  [key: string]: unknown;
+}
+
+/** A quota record for one model id. */
+interface QuotaRecord {
+  status?: string;
+  checkedAt?: string;
+  windows?: QuotaWindow[];
+  [key: string]: unknown;
+}
+
+/** Options for resolving a combo chain. */
+export interface ComboChainOptions {
+  path?: Set<string>;
+  now?: number;
+  quota?: Map<string, QuotaRecord>;
+  usage?: Map<string, number>;
+  peek?: boolean;
 }
 
 /** `My Fast Chain` -> `combo:my-fast-chain`. */
@@ -57,47 +119,60 @@ function createHash(input: string): string {
   return crypto.createHash("sha256").update(input).digest("hex");
 }
 
+export function isComboEntry(row: CatalogRow): boolean {
+  return row.channel === COMBO_CHANNEL && Array.isArray(row.combo);
+}
+
 /**
  * Coerce the stored settings value into a list of well-formed combos.
  */
-export function normalizeCombos(raw: any): any[] {
+export function normalizeCombos(raw: unknown): ComboDefinition[] {
   const rows = Array.isArray(raw) ? raw : [];
   const seen = new Set<string>();
-  const out: any[] = [];
+  const out: ComboDefinition[] = [];
   for (const row of rows) {
     if (row === null || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
     const id =
-      typeof row.id === "string" && row.id.startsWith(COMBO_PREFIX)
-        ? row.id
-        : comboId(row.name ?? row.id);
+      typeof r.id === "string" && r.id.startsWith(COMBO_PREFIX)
+        ? r.id
+        : comboId(String(r.name ?? r.id ?? ""));
     if (id === "" || seen.has(id)) continue;
     const models = [
       ...new Set(
-        (Array.isArray(row.models) ? row.models : [])
-          .map((value: any) => String(value ?? "").trim())
+        (Array.isArray(r.models) ? r.models : [])
+          .map((value: unknown) => String(value ?? "").trim())
           .filter((value: string) => value !== "" && value !== id),
       ),
     ];
     if (models.length === 0) continue;
+    const strategyRaw = r.strategy;
+    const strategy: ComboStrategy = typeof strategyRaw === "string" &&
+      COMBO_STRATEGIES.includes(strategyRaw as ComboStrategy)
+      ? (strategyRaw as ComboStrategy)
+      : "fallback";
+    const stickyLimitRaw = r.stickyLimit;
+    const stickyLimit =
+      typeof stickyLimitRaw === "number" &&
+      Number.isFinite(stickyLimitRaw) &&
+      stickyLimitRaw > 0
+        ? Math.trunc(stickyLimitRaw)
+        : 1;
+    const enabled = r.enabled !== false;
     seen.add(id);
     out.push({
       id,
-      name: String(row.name ?? "").trim() || id.slice(COMBO_PREFIX.length),
+      name: String(r.name ?? "").trim() || id.slice(COMBO_PREFIX.length),
       models,
-      strategy: COMBO_STRATEGIES.includes(row.strategy)
-        ? row.strategy
-        : "fallback",
-      stickyLimit:
-        Number.isFinite(Number(row.stickyLimit)) && Number(row.stickyLimit) > 0
-          ? Math.trunc(Number(row.stickyLimit))
-          : 1,
-      enabled: row.enabled !== false,
+      strategy,
+      stickyLimit,
+      enabled,
     });
   }
   return out;
 }
 
-function n(value: any): number | undefined {
+function n(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0
     ? Math.trunc(value)
     : undefined;
@@ -106,11 +181,15 @@ function n(value: any): number | undefined {
 /**
  * Build the virtual catalog rows for every enabled combo.
  */
-export function buildComboCatalog(combos: any[], catalog: any[]): any[] {
-  const byId = new Map<string, any>();
-  for (const entry of catalog)
+export function buildComboCatalog(
+  combos: ComboDefinition[],
+  catalog: CatalogRow[],
+): CatalogRow[] {
+  const byId = new Map<string, CatalogRow>();
+  for (const entry of catalog) {
     if (!isComboEntry(entry)) byId.set(entry.id, entry);
-  const definitions = new Map(combos.map((combo: any) => [combo.id, combo]));
+  }
+  const definitions = new Map(combos.map((combo) => [combo.id, combo]));
   const visits = new Map<string, number>();
   const invalid = new Set<string>();
   const cycle = (id: string): boolean => {
@@ -127,16 +206,23 @@ export function buildComboCatalog(combos: any[], catalog: any[]): any[] {
     return bad;
   };
   for (const combo of combos) cycle(combo.id);
-  const built = new Map<string, any>();
-  const resolve = (combo: any, path: Set<string> = new Set()): any => {
-    if (built.has(combo.id)) return built.get(combo.id);
-    if (combo.enabled === false || invalid.has(combo.id) || path.has(combo.id))
+  const built = new Map<string, CatalogRow>();
+  const resolve = (
+    combo: ComboDefinition,
+    path: Set<string> = new Set(),
+  ): CatalogRow | null => {
+    if (built.has(combo.id)) return built.get(combo.id)!;
+    if (
+      combo.enabled === false ||
+      invalid.has(combo.id) ||
+      path.has(combo.id)
+    )
       return null;
     const branch = new Set([...path, combo.id]);
     let cycleFound = false;
-    const members = combo.models
+    const members: CatalogRow[] = combo.models
       .map((id: string) => {
-        if (byId.has(id)) return byId.get(id);
+        if (byId.has(id)) return byId.get(id)!;
         const nested = definitions.get(id);
         if (!nested) return null;
         if (branch.has(id)) {
@@ -152,32 +238,32 @@ export function buildComboCatalog(combos: any[], catalog: any[]): any[] {
           cycleFound = true;
         return child;
       })
-      .filter(Boolean);
+      .filter((row): row is CatalogRow => row !== null);
     if (cycleFound || members.length === 0) return null;
-    const entry = {
+    const entry: CatalogRow = {
       id: combo.id,
       name: combo.name,
       channel: COMBO_CHANNEL,
-      combo: members.map((member: any) => member.id),
+      combo: members.map((member) => member.id),
       strategy: combo.strategy,
       stickyLimit: combo.stickyLimit,
-      vision: members.every((member: any) => member.vision === true),
-      reasoning: members.some((member: any) => member.reasoning === true),
+      vision: members.every((member) => member.vision === true),
+      reasoning: members.some((member) => member.reasoning === true),
       contextWindow: Math.min(
-        ...members.map((member: any) => n(member.contextWindow) ?? 131072),
+        ...members.map((member) => n(member.contextWindow) ?? 131072),
       ),
       maxOutput: Math.min(
-        ...members.map((member: any) => n(member.maxOutput) ?? 32768),
+        ...members.map((member) => n(member.maxOutput) ?? 32768),
       ),
       canDisableThinking: members.every(
-        (member: any) => member.canDisableThinking !== false,
+        (member) => member.canDisableThinking !== false,
       ),
       regionSensitive: false,
       wire: "chat",
       lanes: [
         ...new Set(
           members.flatMap(
-            (member: any) => member.lanes ?? [member.channel ?? "free"],
+            (member) => member.lanes ?? [member.channel ?? "free"],
           ),
         ),
       ],
@@ -185,7 +271,7 @@ export function buildComboCatalog(combos: any[], catalog: any[]): any[] {
     built.set(combo.id, entry);
     return entry;
   };
-  const out: any[] = [];
+  const out: CatalogRow[] = [];
   for (const combo of combos) {
     const entry = resolve(combo);
     if (entry) out.push(entry);
@@ -197,22 +283,18 @@ export function buildComboCatalog(combos: any[], catalog: any[]): any[] {
  * Resolve a combo row into the ordered candidate entries for one turn.
  */
 export function comboChain(
-  entry: any,
-  catalog: any[],
-  options: {
-    path?: Set<string>;
-    now?: number;
-    quota?: Map<string, any>;
-    usage?: Map<string, number>;
-    peek?: boolean;
-  } = {},
-): any[] {
-  const ids = Array.isArray(entry?.combo) ? entry.combo : [];
-  const byId = new Map<string, any>();
+  entry: CatalogRow | undefined,
+  catalog: CatalogRow[],
+  options: ComboChainOptions = {},
+): CatalogRow[] {
+  const e = entry;
+  if (e === undefined) return [];
+  const ids = Array.isArray(e.combo) ? e.combo : [];
+  const byId = new Map<string, CatalogRow>();
   for (const row of catalog) byId.set(row.id, row);
   const path = new Set(options.path ?? []);
-  if (path.has(entry?.id)) return [];
-  path.add(entry?.id);
+  if (path.has(e.id)) return [];
+  path.add(e.id);
   const dedup = new Set<string>();
   const members = ids
     .flatMap((id: string) => {
@@ -223,26 +305,27 @@ export function comboChain(
           : [row]
         : [];
     })
-    .filter((row: any) => {
+    .filter((row: CatalogRow) => {
       if (dedup.has(row.id)) return false;
       dedup.add(row.id);
       return true;
     });
   if (members.length <= 1) return members;
-  if (["smart", "usage", "pace"].includes(entry.strategy)) {
-    const nowVal = typeof options.now === "number" ? options.now : Date.now();
-    const readings = (row: any) => {
+  if (["smart", "usage", "pace"].includes(e.strategy ?? "fallback")) {
+    const nowVal =
+      typeof options.now === "number" ? options.now : Date.now();
+    const readings = (row: CatalogRow) => {
       const quota = options.quota?.get(row.id);
       const checked = Date.parse(quota?.checkedAt ?? "");
       if (
         !quota ||
-        !["ok", "available"].includes(quota.status) ||
+        !["ok", "available"].includes(quota.status ?? "") ||
         !Number.isFinite(checked) ||
         nowVal - checked > 15 * 60_000 ||
         checked > nowVal + 60_000
       )
         return [];
-      return (quota.windows ?? []).filter((window: any) => {
+      return (quota.windows ?? []).filter((window: QuotaWindow) => {
         const reset = Date.parse(window.resetsAt ?? "");
         return (
           typeof window.remainingPercent === "number" &&
@@ -252,19 +335,18 @@ export function comboChain(
         );
       });
     };
-    const score = (row: any, index: number) => {
+    const score = (row: CatalogRow, index: number) => {
       const windows = readings(row);
       const exhausted = windows.some(
-        (window: any) => window.remainingPercent <= 0,
+        (window) => (window.remainingPercent ?? 0) <= 0,
       );
-      const reset = Math.min(
-        ...windows
-          .filter((window: any) => window.remainingPercent > 0)
-          .map((window: any) => Date.parse(window.resetsAt ?? ""))
-          .filter(Number.isFinite),
-      );
+      const resets = windows
+        .filter((window) => (window.remainingPercent ?? 0) > 0)
+        .map((window) => Date.parse(window.resetsAt ?? ""))
+        .filter(Number.isFinite);
+      const reset = resets.length > 0 ? Math.min(...resets) : NaN;
       const weekly = windows.find(
-        (window: any) =>
+        (window) =>
           window.kind === "weekly" || window.windowSeconds === 604800,
       );
       const hours = weekly
@@ -272,7 +354,7 @@ export function comboChain(
         : NaN;
       const pace =
         weekly && Number.isFinite(hours) && hours > 0
-          ? weekly.remainingPercent / Math.max(hours, 1 / 60)
+          ? (weekly.remainingPercent ?? 0) / Math.max(hours, 1 / 60)
           : null;
       const use = options.usage?.get(row.id);
       const usage =
@@ -291,9 +373,10 @@ export function comboChain(
     };
     return members
       .map(score)
-      .sort((left: any, right: any) => {
-        if (left.exhausted !== right.exhausted) return left.exhausted ? 1 : -1;
-        if (entry.strategy === "usage") {
+      .sort((left, right) => {
+        if (left.exhausted !== right.exhausted)
+          return left.exhausted ? 1 : -1;
+        if (e.strategy === "usage") {
           if ((left.usage !== null) !== (right.usage !== null))
             return left.usage !== null ? -1 : 1;
           if (
@@ -302,7 +385,7 @@ export function comboChain(
             left.usage !== right.usage
           )
             return left.usage - right.usage;
-        } else if (entry.strategy === "pace") {
+        } else if (e.strategy === "pace") {
           if ((left.pace !== null) !== (right.pace !== null))
             return left.pace !== null ? -1 : 1;
           if (
@@ -317,21 +400,23 @@ export function comboChain(
         }
         return left.index - right.index;
       })
-      .filter((value: any) => !value.exhausted)
-      .map((value: any) => value.row);
+      .filter((value) => !value.exhausted)
+      .map((value) => value.row);
   }
-  if (entry.strategy !== "round-robin") return members;
+  if (e.strategy !== "round-robin") return members;
   const limit =
-    Number.isFinite(Number(entry.stickyLimit)) && Number(entry.stickyLimit) > 0
-      ? Math.trunc(Number(entry.stickyLimit))
+    typeof e.stickyLimit === "number" &&
+    Number.isFinite(e.stickyLimit) &&
+    e.stickyLimit > 0
+      ? Math.trunc(e.stickyLimit)
       : 1;
-  const cursor = rotation.get(entry.id) ?? { index: 0, used: 0 };
+  const cursor = rotation.get(e.id) ?? { index: 0, used: 0 };
   const index = Math.min(Math.max(cursor.index, 0), members.length - 1);
   const ordered = [...members.slice(index), ...members.slice(0, index)];
   if (options.peek !== true) {
     const used = cursor.used + 1;
     rotation.set(
-      entry.id,
+      e.id,
       used >= limit
         ? { index: (index + 1) % members.length, used: 0 }
         : { index, used },
@@ -341,8 +426,8 @@ export function comboChain(
 }
 
 /** Drop rotation cursors for combos that no longer exist. */
-export function pruneRotation(combos: any[]): void {
-  const live = new Set(combos.map((combo: any) => combo.id));
+export function pruneRotation(combos: ComboDefinition[]): void {
+  const live = new Set(combos.map((combo) => combo.id));
   for (const key of rotation.keys()) if (!live.has(key)) rotation.delete(key);
 }
 

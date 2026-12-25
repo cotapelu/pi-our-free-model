@@ -205,7 +205,7 @@ export function createPickStats({
     ok: false,
     repos: [],
   };
-  let inflight: Promise<PickSnapshot> | null = null;
+  let inflight: Promise<PickSnapshot> | undefined = undefined;
 
   function readDisk(): void {
     if (cacheFile === "") return;
@@ -214,14 +214,15 @@ export function createPickStats({
       if (
         parsed === null ||
         typeof parsed !== "object" ||
-        !Array.isArray((parsed as any).repos)
+        !Array.isArray(Array.isArray((parsed as { repos?: unknown }).repos) ? (parsed as { repos?: unknown }).repos : [])
       )
         return;
-      const at = Number((parsed as any).at);
+      const at = Number((parsed as { at?: unknown }).at);
       if (!Number.isFinite(at) || at <= 0) return;
-      const rows = (parsed as any).repos
-        .map(parseStoredRow)
-        .filter((row: PickRow | undefined) => row !== undefined);
+      const reposRaw = (parsed as { repos?: unknown }).repos;
+      const rows: PickRow[] = Array.isArray(reposRaw)
+        ? reposRaw.map(parseStoredRow).filter((row): row is PickRow => row !== undefined)
+        : [];
       // A cache written for a different roster must not mask the repos the page
       // asks about today, so it only counts when it covers exactly those rows.
       if (
@@ -253,8 +254,8 @@ export function createPickStats({
       );
       restrictPermissions(temp);
       fs.renameSync(temp, cacheFile);
-    } catch (error: any) {
-      log(`pick stats: could not keep the cache (${error?.message ?? error})`);
+    } catch (error) {
+      log(`pick stats: could not keep the cache (${(error as { message?: string } | undefined)?.message ?? String(error)})`);
     }
   }
 
@@ -275,8 +276,8 @@ export function createPickStats({
       const parsed = parseRepo(row.id, row.repo, await response.json());
       if (parsed === undefined) throw new Error("no star count in the answer");
       return parsed;
-    } catch (error: any) {
-      log(`pick stats: ${row.repo} -> ${error?.message ?? error}`);
+    } catch (error) {
+      log(`pick stats: ${row.repo} -> ${(error as { message?: string } | undefined)?.message ?? String(error)}`);
       // Keep this repo's last good numbers rather than blanking its card; the
       // `stale` flag is what the page tells the user instead of a silent lie.
       // A card with no numbers at all is still a card: `stars` is what the page
@@ -294,7 +295,7 @@ export function createPickStats({
   });
 
   function refresh(): Promise<PickSnapshot> {
-    if (inflight !== null) return inflight;
+    if (inflight !== undefined) return inflight;
     const request = Promise.all(wanted.map((row) => fetchOne(row)))
       .then((rows: PickRow[]) => {
         state = {
@@ -306,11 +307,11 @@ export function createPickStats({
         return snapshot();
       })
       .catch((error: any) => {
-        log(`pick stats: refresh failed (${error?.message ?? error})`);
+        log(`pick stats: refresh failed (${(error as { message?: string } | undefined)?.message ?? String(error)})`);
         return snapshot();
       })
       .finally(() => {
-        inflight = null;
+        inflight = undefined;
       });
     inflight = request;
     return request;

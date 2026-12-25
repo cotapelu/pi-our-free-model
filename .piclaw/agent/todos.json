@@ -3,52 +3,32 @@
   "phases": [
     {
       "id": "phase-1",
-      "name": "i18n Tiếng Việt - Phần còn lại (Backend/Desktop)",
+      "name": "Verify build & test after Console UI port",
       "tasks": [
         {
           "id": "task-1",
-          "content": "Desktop splash/error HTML - UI strings user-facing - HOÀN THÀNH",
-          "status": "completed"
-        },
-        {
-          "id": "task-2",
-          "content": "Desktop titlebar.ts - button titles, aria-labels - HOÀN THÀNH",
-          "status": "completed"
-        },
-        {
-          "id": "task-3",
-          "content": "Desktop service-host.ts - error messages - HOÀN THÀNH",
-          "status": "completed"
-        },
-        {
-          "id": "task-4",
-          "content": "Desktop titlebar.css - comments - HOÀN THÀNH",
-          "status": "completed"
-        },
-        {
-          "id": "task-5",
-          "content": "Worker entry.js, node-host.ts, auth-github.ts, dashboard.html",
+          "content": "Chạy npm run build để verify TypeScript + Vite build",
           "status": "in_progress"
         },
         {
-          "id": "task-6",
-          "content": "Standalone management.ts, desktop-update.ts - error messages",
+          "id": "task-2",
+          "content": "Chạy node tests/run-all.mjs để verify 69/69 test xanh",
           "status": "pending"
         },
         {
-          "id": "task-7",
-          "content": "Core disclaimer.ts, sponsor.ts, effort.ts - user-facing strings",
+          "id": "task-3",
+          "content": "Cập nhật docs/TODO.md đánh dấu Console UI đã hoàn thành",
           "status": "pending"
         },
         {
-          "id": "task-8",
-          "content": "Core accounts/providers - error messages",
+          "id": "task-4",
+          "content": "Git commit tất cả thay đổi",
           "status": "pending"
         }
       ]
     }
   ],
-  "nextTaskId": 9,
+  "nextTaskId": 5,
   "nextPhaseId": 2,
-  "updatedAt": "2026-12-08T02:34:32.438Z"
+  "updatedAt": "2026-12-25T10:14:27.548Z"
 }

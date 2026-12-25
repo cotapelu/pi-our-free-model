@@ -12,7 +12,7 @@
  */
 
 import { AccountError, ACCOUNT_ERROR_CODES } from "../../core/errors.js";
-import { createOpenAiChatChannel } from "../../core/openai-chat-channel.js";
+import { createOpenAiChatChannel, type OpenAiChatChannelDeps } from "../../core/openai-chat-channel.js";
 import {
   classifyHttp,
   classifyInBand,
@@ -30,6 +30,21 @@ import {
   resolveModels,
 } from "./product.js";
 
+/** A credential row stored for one account. */
+export interface StoredCredential {
+  access_token?: string;
+  refresh_token?: string;
+  expires_at?: string;
+  [key: string]: unknown;
+}
+
+/** A model row from the remote listing. */
+export interface ModelRow {
+  id?: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
 /** The dependencies {@link createLobsteraiAdapter} needs. */
 export interface LobsteraiAdapterDeps {
   fetch: typeof fetch;
@@ -42,7 +57,7 @@ export interface LobsteraiAdapterDeps {
     getAvailableAccount(
       provider: string,
       model: string,
-    ): Promise<{ entry: Record<string, any>; credential: any } | null | undefined>;
+    ): Promise<{ entry: Record<string, unknown>; credential: unknown } | null | undefined>;
   };
   now?: () => number;
   warn?: (message: string) => void;
@@ -51,8 +66,8 @@ export interface LobsteraiAdapterDeps {
 /** The adapter this module builds. */
 export interface LobsteraiAdapter {
   provider: string;
-  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, any>>>;
-  stream(input: any): AsyncGenerator<Record<string, any>>;
+  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, unknown>>>;
+  stream(input: unknown): AsyncGenerator<Record<string, unknown>>;
   refresh(spec: { accountId?: string }): Promise<void>;
 }
 
@@ -91,7 +106,7 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
         ACCOUNT_ERROR_CODES.AUTH,
       );
     }
-    const parsed = JSON.parse(stored.value);
+    const parsed = JSON.parse(stored.value) as StoredCredential;
     const token = parsed.refresh_token;
     if (typeof token !== "string" || token.length === 0) {
       throw new AccountError(
@@ -111,9 +126,9 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
         { status: response.status },
       );
     }
-    const body: any = await response.json().catch(() => ({}));
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     const next = body?.data ?? body;
-    if (typeof next?.access_token !== "string") {
+    if (typeof (next as { access_token?: unknown }).access_token !== "string") {
       throw new AccountError(
         `${PROVIDER_ID}: credential refresh returned no access token`,
         ACCOUNT_ERROR_CODES.AUTH,
@@ -123,10 +138,12 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
       ref,
       JSON.stringify({
         ...parsed,
-        access_token: next.access_token,
-        ...(typeof next.refresh_token === "string" ? { refresh_token: next.refresh_token } : {}),
-        ...(typeof next.expires_in === "number"
-          ? { expires_at: new Date(now() + next.expires_in * 1000).toISOString() }
+        access_token: (next as { access_token?: string }).access_token,
+        ...(typeof (next as { refresh_token?: unknown }).refresh_token === "string"
+          ? { refresh_token: (next as { refresh_token?: string }).refresh_token }
+          : {}),
+        ...(typeof (next as { expires_in?: unknown }).expires_in === "number"
+          ? { expires_at: new Date(now() + (next as { expires_in?: number }).expires_in! * 1000).toISOString() }
           : {}),
       }),
     );
@@ -136,8 +153,8 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
     provider: PROVIDER_ID,
     chatUrl: `${HOSTS.api}${PATHS.chat}`,
     defaultCredentialRef: DEFAULT_CREDENTIAL_REF,
-    headers: ({ credential }) => ({
-      authorization: `Bearer ${credential.access_token ?? ""}`,
+    headers: ({ credential }: { credential: Record<string, unknown> }) => ({
+      authorization: `Bearer ${(credential as { access_token?: string }).access_token ?? ""}`,
       accept: "text/event-stream, application/json",
       ...CLIENT_HEADERS,
     }),
@@ -149,7 +166,7 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
     maxAttempts: MAX_ATTEMPTS,
     cooldownMs: COOLDOWN_FALLBACK_MS,
     refresh,
-    deps: deps as any,
+    deps: deps as unknown as OpenAiChatChannelDeps,
   });
 
   /**
@@ -157,8 +174,10 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
    *
    * @param options - the abort signal
    */
-  async function listModels({ signal }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, any>>> {
-    let remote: Array<Record<string, any>> | undefined;
+  async function listModels({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, unknown>>> {
+    let remote: Array<Record<string, unknown>> | undefined;
     try {
       const stored =
         accountPool !== undefined
@@ -169,22 +188,24 @@ export function createLobsteraiAdapter(deps: LobsteraiAdapterDeps): LobsteraiAda
       const response = await fetchImpl(`${HOSTS.api}${PATHS.models}`, {
         method: "GET",
         headers: {
-          authorization: `Bearer ${stored?.access_token ?? ""}`,
+          authorization: `Bearer ${(stored as { access_token?: string } | undefined)?.access_token ?? ""}`,
           accept: "application/json",
           ...CLIENT_HEADERS,
         },
         signal,
       });
       if (response.ok) {
-        const body: any = await response.json();
+        const body = (await response.json()) as Record<string, unknown>;
         remote = Array.isArray(body?.data)
-          ? body.data
+          ? body.data as Array<Record<string, unknown>>
           : Array.isArray(body?.models)
-            ? body.models
+            ? body.models as Array<Record<string, unknown>>
             : undefined;
       }
     } catch (error) {
-      warn(`[${PROVIDER_ID}] model listing failed, using the static table: ${String(error)}`);
+      warn(
+        `[${PROVIDER_ID}] model listing failed, using the static table: ${String(error)}`,
+      );
     }
     return resolveModels(remote);
   }

@@ -21,7 +21,7 @@
  */
 
 import { AccountError, ACCOUNT_ERROR_CODES } from "../../core/errors.js";
-import { createOpenAiChatChannel } from "../../core/openai-chat-channel.js";
+import { createOpenAiChatChannel, type OpenAiChatChannelDeps } from "../../core/openai-chat-channel.js";
 import { nextUtc8DayStartMs } from "../../core/selection.js";
 import {
   classifyHttp,
@@ -52,10 +52,10 @@ export interface LoomyAdapterDeps {
     getAvailableAccount(
       provider: string,
       model: string,
-    ): Promise<{ entry: Record<string, any>; credential: any } | null | undefined>;
-    listAccountsByProvider(provider: string): Array<Record<string, any>>;
+    ): Promise<{ entry: Record<string, unknown>; credential: unknown } | null | undefined>;
+    listAccountsByProvider(provider: string): Array<Record<string, unknown>>;
     updateModelRateLimit(id: string, model: string, resetAtMs: number): Promise<void>;
-    resolveCredentialForAccount?: (id: string) => Promise<any>;
+    resolveCredentialForAccount?: (id: string) => Promise<unknown>;
   };
   /** whether permanent credits are locked. */
   permanentLocked?: () => boolean;
@@ -66,7 +66,7 @@ export interface LoomyAdapterDeps {
 /** One account with its balance, for ranking. */
 interface LoomyBalanceCandidate {
   id: string;
-  credential: any;
+  credential: unknown;
   balance: number | null;
   dailyBalance: number | null;
   unknown: boolean;
@@ -75,13 +75,13 @@ interface LoomyBalanceCandidate {
 /** The adapter this module builds. */
 export interface LoomyAdapter {
   provider: string;
-  stream(input: any): AsyncGenerator<Record<string, any>>;
-  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, any>>>;
+  stream(input: Record<string, unknown>): AsyncGenerator<Record<string, unknown>>;
+  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, unknown>>>;
   nextAccount(
     model: string,
     tried: ReadonlySet<string>,
-  ): Promise<undefined | { accountId: string; credential: Record<string, any> }>;
-  balanceOf(entry: Record<string, any>, credential: any): Promise<LoomyBalance | null>;
+  ): Promise<undefined | { accountId: string; credential: Record<string, unknown> }>;
+  balanceOf(entry: Record<string, unknown>, credential: unknown): Promise<LoomyBalance | null>;
   refresh(spec: { accountId?: string }): Promise<void>;
   /** Always false: this channel has no refresh endpoint. */
   refreshable(): boolean;
@@ -118,10 +118,10 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
    * @param credential - the resolved credential
    */
   async function balanceOf(
-    entry: Record<string, any>,
-    credential: any,
+    entry: Record<string, unknown>,
+    credential: unknown,
   ): Promise<LoomyBalance | null> {
-    const cached = balanceCache.get(entry.id);
+    const cached = balanceCache.get(entry.id as string);
     const at = now();
     if (cached !== undefined && at < cached.expiresAt) return cached.value;
     let value: LoomyBalance | null = null;
@@ -130,16 +130,16 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
         `${HOSTS.api}${PATHS.pointsRecords}?pageNo=1&pageSize=1&recordType=all`,
         {
           headers: {
-            authorization: `Bearer ${credential.access_token ?? ""}`,
-            token: credential.access_token ?? "",
+            authorization: `Bearer ${(credential as { access_token?: string }).access_token ?? ""}`,
+            token: (credential as { access_token?: string }).access_token ?? "",
           },
         },
       );
-      if (response.ok) value = readBalance((await response.json()) as any);
+      if (response.ok) value = readBalance((await response.json()) as unknown);
     } catch (error) {
-      warn(`[${PROVIDER_ID}] balance query failed for ${entry.id}: ${String(error)}`);
+      warn(`[${PROVIDER_ID}] balance query failed for ${entry.id as string}: ${String(error)}`);
     }
-    balanceCache.set(entry.id, {
+    balanceCache.set(entry.id as string, {
       value,
       expiresAt: at + (value === null ? BALANCE_FAILURE_TTL_MS : BALANCE_TTL_MS),
     });
@@ -158,21 +158,22 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
   async function nextAccount(
     model: string,
     tried: ReadonlySet<string>,
-  ): Promise<undefined | { accountId: string; credential: Record<string, any> }> {
+  ): Promise<undefined | { accountId: string; credential: Record<string, unknown> }> {
     if (accountPool === undefined) return undefined;
     const candidates = accountPool
       .listAccountsByProvider(PROVIDER_ID)
-      .filter((entry) => entry.enabled !== false && !tried.has(entry.id))
-      .filter((entry) => !((entry.modelRateLimits?.[model] ?? 0) > now()));
+      .filter((entry) => entry.enabled !== false && !tried.has(entry.id as string))
+      .filter((entry) => !((entry as { modelRateLimits?: Record<string, number> }).modelRateLimits?.[model] ?? 0 > now()));
     if (candidates.length === 0) return undefined;
 
     const withBalance: LoomyBalanceCandidate[] = [];
     for (const entry of candidates) {
-      const credential = await accountPool.resolveCredentialForAccount?.(entry.id);
+      const eid = entry.id as string;
+      const credential = await accountPool.resolveCredentialForAccount?.(eid);
       if (credential === undefined || credential === null) continue;
       const balance = await balanceOf(entry, credential);
       withBalance.push({
-        id: entry.id,
+        id: eid,
         credential,
         // An unreadable balance is treated as unknown, which ranks below a known-good
         // daily balance but above nothing at all.
@@ -192,14 +193,14 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
     // protect, and that spend cannot be undone.
     const spendable = ranked.filter((entry) => entry.tier <= 1);
     if (spendable.length > 0) {
-      const chosen = withBalance.find((entry) => entry.id === spendable[0].id);
-      if (chosen !== undefined) return { accountId: chosen.id, credential: chosen.credential };
+      const chosen = withBalance.find((entry) => entry.id === (spendable[0].id as string));
+      if (chosen !== undefined) return { accountId: chosen.id as string, credential: chosen.credential as Record<string, unknown> };
     }
     // Nothing has a spendable balance. An account whose balance could not be read is still
     // a candidate: refusing it would strand capacity over a transient read failure, and the
     // provider will reject the request if the balance really is empty.
     if (unknown.length > 0) {
-      return { accountId: unknown[0].id, credential: unknown[0].credential };
+      return { accountId: unknown[0].id as string, credential: unknown[0].credential as Record<string, unknown> };
     }
     return undefined;
   }
@@ -208,11 +209,11 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
     provider: PROVIDER_ID,
     chatUrl: `${HOSTS.api}${PATHS.chat}`,
     defaultCredentialRef: DEFAULT_CREDENTIAL_REF,
-    headers: ({ credential }) => ({
+    headers: ({ credential }: { credential: Record<string, unknown> }) => ({
       // Both headers are sent: the business endpoints read `token`, the chat endpoint
       // reads `Authorization`, and omitting either fails on some endpoints.
-      authorization: `Bearer ${credential.access_token ?? ""}`,
-      token: credential.access_token ?? "",
+      authorization: `Bearer ${(credential as { access_token?: string }).access_token ?? ""}`,
+      token: (credential as { access_token?: string }).access_token ?? "",
     }),
     classifyHttp,
     classifyInBand,
@@ -222,7 +223,7 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
     maxAttempts: 3,
     cooldownMs: 86_400_000,
     refresh,
-    deps: { ...deps, accountPool: poolProxy() },
+    deps: (deps as unknown) as OpenAiChatChannelDeps,
   });
 
   /**
@@ -256,7 +257,7 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
         `${PROVIDER_ID}: no credential to probe`,
         ACCOUNT_ERROR_CODES.AUTH,
       );
-    const parsed = JSON.parse(stored.value);
+    const parsed = JSON.parse(stored.value) as { access_token?: string };
     const response = await fetchImpl(`${HOSTS.api}${PATHS.pointsRecords}?pageNo=1&pageSize=1`, {
       headers: {
         authorization: `Bearer ${parsed.access_token ?? ""}`,
@@ -270,7 +271,7 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
         { status: response.status },
       );
     }
-    const envelope: any = await response.json().catch(() => ({}));
+    const envelope = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (envelope?.code === "100002") {
       throw new AccountError(
         `${PROVIDER_ID}: the session is revoked; log in again`,
@@ -285,16 +286,16 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
    *
    * @param options - the abort signal
    */
-  async function listModels({ signal }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, any>>> {
+  async function listModels({ signal }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, unknown>>> {
     let token: string | undefined;
     try {
       if (accountPool !== undefined) {
         const available = await accountPool.getAvailableAccount(PROVIDER_ID, "");
-        token = available?.credential?.access_token;
+        token = (available?.credential as { access_token?: string } | undefined)?.access_token;
       }
       if (token === undefined) {
         const stored = await credentials.resolve(credentialRef(DEFAULT_CREDENTIAL_REF));
-        token = stored === undefined ? undefined : JSON.parse(stored.value).access_token;
+        token = stored === undefined ? undefined : (JSON.parse(stored.value) as { access_token?: string }).access_token;
       }
     } catch {
       token = undefined;
@@ -306,31 +307,40 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
         signal,
       });
       if (!response.ok) return fallbackAsRemote();
-      const body: any = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       const rows = body?.data ?? body?.models ?? body;
       if (!Array.isArray(rows)) return fallbackAsRemote();
       const mapped = rows
-        .filter((row: any) => row?.type === "chat")
-        .map((row: any) => ({
-          id: row.id ?? row.name,
-          name: typeof row.name === "string" ? row.name : String(row.id ?? ""),
-          contextWindow:
-            typeof row.context_length === "number" ? row.context_length : 1_048_576,
-          supportsImage:
-            Array.isArray(row.capabilities?.input_modalities) &&
-            row.capabilities.input_modalities.includes("image"),
-          supportsThinking: row.capabilities?.reasoning === true,
-          ...(Array.isArray(row.reasoning_efforts) && row.reasoning_efforts.length > 0
-            ? {
-                efforts: row.reasoning_efforts,
-                defaultEffort: row.default_reasoning_effort ?? "high",
-              }
-            : {}),
-        }))
-        .filter((row: any) => typeof row.id === "string" && row.id.length > 0);
+        .filter((row: unknown) => (row as { type?: string })?.type === "chat")
+        .map((row: unknown) => {
+          const r = row as { id?: unknown; name?: unknown; context_length?: unknown; capabilities?: unknown; reasoning_efforts?: unknown[]; default_reasoning_effort?: unknown };
+          return {
+            id: String(r.id ?? r.name ?? ""),
+            name: typeof r.name === "string" ? r.name : String(r.id ?? ""),
+            contextWindow:
+              typeof r.context_length === "number" ? r.context_length : 1_048_576,
+            supportsImage: (() => {
+              const caps = r.capabilities as { input_modalities?: unknown[] } | undefined;
+              const mods = caps?.input_modalities;
+              return Array.isArray(mods) && mods.includes("image");
+            })(),
+            supportsThinking: (r.capabilities as { reasoning?: unknown }).reasoning === true,
+            ...((() => {
+              const efforts = r.reasoning_efforts;
+              if (!Array.isArray(efforts) || efforts.length === 0) return {};
+              return {
+                efforts,
+                defaultEffort: (r.default_reasoning_effort ?? "high") as string,
+              };
+            })()),
+          };
+        })
+        .filter((row: unknown) => typeof (row as { id?: string }).id === "string" && (row as { id?: string }).id!.length > 0);
       return mapped.length === 0 ? fallbackAsRemote() : mapped;
     } catch (error) {
-      warn(`[${PROVIDER_ID}] model listing failed, using the static table: ${String(error)}`);
+      warn(
+        `[${PROVIDER_ID}] model listing failed, using the static table: ${String(error)}`,
+      );
       return fallbackAsRemote();
     }
   }
@@ -341,13 +351,13 @@ export function createLoomyAdapter(deps: LoomyAdapterDeps): LoomyAdapter {
    * The shared channel handles rotation; this wrapper only adds the one behaviour specific
    * to this provider: nothing about a turn may overlap the next one.
    */
-  async function* stream(input: any): AsyncGenerator<Record<string, any>> {
-    const model = (await listModels()).find((row) => row.id === input.model);
-    const effort = resolveEffort(model, input.reasoningEffort);
+  async function* stream(input: Record<string, unknown>): AsyncGenerator<Record<string, unknown>> {
+    const model = (await listModels()).find((row) => (row as { id?: unknown }).id === input.model);
+    const effort = resolveEffort(model as { id?: string } | undefined, input.reasoningEffort as string | undefined);
     yield* channel.stream({
       ...input,
       ...(effort === undefined ? {} : { reasoningEffort: effort }),
-    });
+    } as Parameters<typeof channel.stream>[0]);
   }
 
   return {

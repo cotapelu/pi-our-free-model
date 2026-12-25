@@ -157,6 +157,7 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
       );
     },
     remove({ id }: { id?: string } = {}) {
+      if (id === undefined) throw fail("缺少路由组 id");
       const rows = normalizeCombos(stores.settings.get().combos);
       if (!rows.some((row) => row.id === id)) throw fail("路由组不存在");
       if (rows.some((row) => row.id !== id && row.models.includes(id)))
@@ -186,7 +187,7 @@ export function createRoutingManagement({ stores, runtime, persist }: any) {
           id,
           name: "preview",
           models,
-          strategy,
+          strategy: strategy as import("@ofm/core/combos").ComboStrategy,
           stickyLimit: 1,
           enabled: true,
         },

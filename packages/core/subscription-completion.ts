@@ -205,12 +205,12 @@ function geminiRequest(
   const system = [];
   const contents = [];
   const names = new Map();
-  for (const message of chat) {
+  for (const message of chat as any[]) {
     if (message.role === "system" || message.role === "developer") {
       system.push({ text: message.content });
       continue;
     }
-    const parts = [];
+    const parts: unknown[] = [];
     if (message.role === "tool") {
       let output;
       try {
@@ -222,7 +222,7 @@ function geminiRequest(
       parts.push({
         functionResponse: {
           id: message.tool_call_id,
-          name: names.get(message.tool_call_id) ?? "tool",
+          name: names.get(String((message as any).tool_call_id ?? "")) ?? "tool",
           response: output,
         },
       });
@@ -244,7 +244,7 @@ function geminiRequest(
         }
       }
       for (const call of message.tool_calls ?? []) {
-        names.set(call.id, call.function.name);
+        names.set(String(call.id ?? ""), String(call.function.name ?? ""));
         let args;
         try {
           args = JSON.parse(call.function.arguments || "{}");
@@ -252,9 +252,9 @@ function geminiRequest(
           throw failure("INVALID_INPUT", "Invalid tool call arguments", 400);
         }
         parts.push({
-          functionCall: { id: call.id, name: call.function.name, args },
+          functionCall: { id: String(call.id ?? ""), name: String(call.function.name ?? ""), args },
           thoughtSignature:
-            signatures.get(call.id) ?? "skip_thought_signature_validator",
+            signatures.get(String(call.id ?? "")) ?? "skip_thought_signature_validator",
         });
       }
     }

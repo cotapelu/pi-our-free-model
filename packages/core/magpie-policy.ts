@@ -40,12 +40,52 @@ const DENIED_TEXT =
 export const POLICY_REFUSED =
   "WorkBuddy and Huawei Cloud are not offered by this build";
 
-/**
- * Whether an account channel is excluded from this build. Both the embedded
- * engine (via the filters below) and the desktop provider directory (via the
- * aggregate registry) answer this same question, so the two surfaces cannot
- * disagree about which channels this product offers.
- */
+/** A JSON object row from the engine. */
+interface JsonRow {
+  id?: string;
+  pid?: string;
+  spec?: string;
+  name?: string;
+  package?: string;
+  owned_by?: string;
+  short?: string;
+  providers?: unknown[];
+  moved?: unknown[];
+  [key: string]: unknown;
+}
+
+/** A usage card from the engine. */
+interface UsageCard {
+  provider?: string;
+  agent?: string;
+}
+
+/** The engine's plugins/state payload shape. */
+interface PluginsState {
+  plugins?: unknown[];
+  movable?: unknown[];
+  presets?: unknown[];
+  providers?: unknown[];
+  unmoved?: unknown[];
+  onPlugins?: string[];
+  movesTo?: Record<string, unknown>;
+}
+
+/** The engine's providers payload shape. */
+interface ProvidersState {
+  presets?: unknown[];
+  providers?: unknown[];
+  plugins?: unknown[];
+  unmoved?: unknown[];
+  onPlugins?: string[];
+  movesTo?: Record<string, unknown>;
+  movable?: unknown[];
+}
+
+/** Whether an account channel is excluded from this build. Both the embedded
+ *  engine (via the filters below) and the desktop provider directory (via the
+ *  aggregate registry) answer this same question, so the two surfaces cannot
+ *  disagree about which channels this product offers. */
 export function isDeniedChannel(id: string, text: string): boolean {
   return deniedId(id) || deniedText(text) || deniedText(id);
 }
@@ -63,63 +103,73 @@ const deniedId = (value: string | undefined): boolean =>
   DENIED_IDS.has(idOf(value));
 const deniedText = (value: string | undefined): boolean =>
   typeof value === "string" && DENIED_TEXT.test(value);
-const deniedAny = (list: any[] | undefined): boolean =>
+const deniedAny = (list: unknown[] | undefined): boolean =>
   Array.isArray(list) &&
-  list.some((value: any) => deniedId(value) || deniedText(value));
-const deniedListing = (listing: any): boolean =>
-  deniedText(listing?.package) || deniedAny(listing?.providers);
-const deniedEntry = (entry: any): boolean =>
+  list.some((value) => typeof value === "string" && (deniedId(value) || deniedText(value)));
+const deniedListing = (listing: JsonRow | undefined): boolean =>
+  deniedText(listing?.package) ||
+  deniedAny(listing?.providers as unknown[] | undefined);
+const deniedEntry = (entry: JsonRow | undefined): boolean =>
   deniedText(entry?.spec) ||
   deniedText(entry?.package) ||
   deniedText(entry?.name) ||
-  deniedAny(entry?.providers) ||
-  deniedAny(entry?.moved);
-const deniedSub = (sub: any): boolean =>
+  deniedAny(entry?.providers as unknown[] | undefined) ||
+  deniedAny(entry?.moved as unknown[] | undefined);
+const deniedSub = (sub: JsonRow | undefined): boolean =>
   deniedId(sub?.pid) ||
   deniedId(sub?.id) ||
   deniedText(sub?.spec) ||
   deniedText(sub?.name);
-const deniedCard = (card: any): boolean =>
+const deniedCard = (card: UsageCard | undefined): boolean =>
   deniedId(card?.provider) || deniedId(card?.agent);
 
-function filterPluginsState(state: any): any {
+function filterPluginsState(state: unknown): unknown {
   if (!state || typeof state !== "object") return state;
-  if (Array.isArray(state.plugins))
-    state.plugins = state.plugins.filter((entry: any) => !deniedEntry(entry));
-  if (Array.isArray(state.movable))
-    state.movable = state.movable.filter((row: any) => !deniedId(row?.id));
+  const s = state as PluginsState;
+  if (Array.isArray(s.plugins))
+    s.plugins = s.plugins.filter(
+      (entry) => !deniedEntry(entry as JsonRow | undefined),
+    );
+  if (Array.isArray(s.movable))
+    s.movable = s.movable.filter(
+      (row) => !deniedId((row as JsonRow | undefined)?.id),
+    );
   return state;
 }
 
-function filterProviders(state: any): any {
+function filterProviders(state: unknown): unknown {
   if (!state || typeof state !== "object") return state;
+  const s = state as ProvidersState;
   // The pinned preset list is where Huawei Cloud's Token Plan would otherwise
   // reappear as an addable vendor; an account already added keeps working and
   // stays listed, so only the way onto the channel is withdrawn.
-  if (Array.isArray(state.presets)) {
-    state.presets = state.presets.filter(
-      (preset: any) =>
-        !deniedId(preset?.id) &&
-        !deniedText(preset?.name) &&
-        !deniedText(preset?.short),
+  if (Array.isArray(s.presets)) {
+    s.presets = s.presets.filter(
+      (preset) =>
+        !deniedId((preset as JsonRow | undefined)?.id) &&
+        !deniedText((preset as JsonRow | undefined)?.name) &&
+        !deniedText((preset as JsonRow | undefined)?.short),
     );
   }
   // An account already signed in keeps working and stays listed; only its way
   // onto the excluded plugin is withdrawn.
-  for (const provider of Array.isArray(state.providers)
-    ? state.providers
-    : []) {
-    if (deniedText(provider?.move?.package)) delete provider.move;
+  for (const provider of Array.isArray(s.providers) ? s.providers : []) {
+    const p = provider as JsonRow | undefined;
+    if (!p) continue;
+    const move = p.move as JsonRow | undefined;
+    if (deniedText(move?.package)) delete p.move;
   }
-  if (Array.isArray(state.plugins))
-    state.plugins = state.plugins.filter((sub: any) => !deniedSub(sub));
-  if (Array.isArray(state.unmoved))
-    state.unmoved = state.unmoved.filter((row: any) => !deniedId(row?.id));
-  if (Array.isArray(state.onPlugins))
-    state.onPlugins = state.onPlugins.filter((id: string) => !deniedId(id));
-  if (state.movesTo && typeof state.movesTo === "object") {
-    for (const id of Object.keys(state.movesTo))
-      if (deniedId(id)) delete state.movesTo[id];
+  if (Array.isArray(s.plugins))
+    s.plugins = s.plugins.filter((sub) => !deniedSub(sub as JsonRow | undefined));
+  if (Array.isArray(s.unmoved))
+    s.unmoved = s.unmoved.filter(
+      (row) => !deniedId((row as JsonRow | undefined)?.id),
+    );
+  if (Array.isArray(s.onPlugins))
+    s.onPlugins = s.onPlugins.filter((id: string) => !deniedId(id));
+  if (s.movesTo && typeof s.movesTo === "object") {
+    for (const id of Object.keys(s.movesTo))
+      if (deniedId(id)) delete s.movesTo[id];
   }
   // state.movable is kept whole on purpose: the page reads it to decide a
   // built-in is deprecated and hidden, so dropping the id would surface the very
@@ -129,16 +179,14 @@ function filterProviders(state: any): any {
 }
 
 /** Vendor-status answers are keyed by provider id, so the excluded id goes too. */
-function filterUpstream(body: any): any {
-  if (
-    !body ||
-    typeof body !== "object" ||
-    !body.providers ||
-    typeof body !== "object"
-  )
-    return body;
-  for (const id of Object.keys(body.providers))
-    if (deniedId(id) || deniedText(id)) delete body.providers[id];
+function filterUpstream(body: unknown): unknown {
+  if (!body || typeof body !== "object") return body;
+  const b = body as Record<string, unknown>;
+  const providers = b.providers;
+  if (!providers || typeof providers !== "object") return body;
+  const providersObj = providers as Record<string, unknown>;
+  for (const id of Object.keys(providersObj))
+    if (deniedId(id) || deniedText(id)) delete providersObj[id];
   return body;
 }
 
@@ -160,7 +208,7 @@ const redactString = (value: string): string =>
         CJK.test(value) ? "某桌面编码工具" : "a desktop coding tool",
       )
     : value;
-function redactExcludedNames(value: any): any {
+function redactExcludedNames(value: unknown): unknown {
   if (typeof value === "string") return redactString(value);
   if (Array.isArray(value)) {
     for (let index = 0; index < value.length; index++)
@@ -168,104 +216,145 @@ function redactExcludedNames(value: any): any {
     return value;
   }
   if (value && typeof value === "object") {
-    for (const key of Object.keys(value))
-      value[key] = redactExcludedNames(value[key]);
+    const obj = value as Record<string, unknown>;
+    for (const key of Object.keys(obj))
+      obj[key] = redactExcludedNames(obj[key]);
     return value;
   }
   return value;
 }
-const redacted = (filter: (body: any) => any) => (body: any) =>
+const redacted = (filter: (body: unknown) => unknown) => (body: unknown) =>
   redactExcludedNames(filter(body));
 
-const RESPONSE_FILTERS: Record<string, (body: any) => any> = {
-  "/api/plugins/listings": redacted((body: any) => {
-    if (Array.isArray(body.listings))
-      body.listings = body.listings.filter(
-        (listing: any) => !deniedListing(listing),
+type ResponseFilter = (body: unknown) => unknown;
+
+const RESPONSE_FILTERS: Record<string, ResponseFilter> = {
+  "/api/plugins/listings": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.listings))
+      b.listings = b.listings.filter(
+        (listing) => !deniedListing(listing as JsonRow | undefined),
       );
     return body;
   }),
-  "/api/plugins/market": redacted((body: any) => {
-    if (Array.isArray(body.listings))
-      body.listings = body.listings.filter(
-        (listing: any) => !deniedListing(listing),
+  "/api/plugins/market": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.listings))
+      b.listings = b.listings.filter(
+        (listing) => !deniedListing(listing as JsonRow | undefined),
       );
-    filterPluginsState(body.state);
+    filterPluginsState(b.state);
     return body;
   }),
-  "/api/plugins": redacted((body: any) => {
-    if (Array.isArray(body.plugins))
-      body.plugins = body.plugins.filter((entry: any) => !deniedEntry(entry));
+  "/api/plugins": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.plugins))
+      b.plugins = b.plugins.filter(
+        (entry) => !deniedEntry(entry as JsonRow | undefined),
+      );
     return body;
   }),
-  "/api/plugins/check": redacted((body: any) => {
-    if (Array.isArray(body.plugins)) {
-      body.plugins = body.plugins.filter(
-        (row: any) => !deniedText(row?.spec) && !deniedText(row?.package),
+  "/api/plugins/check": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.plugins)) {
+      b.plugins = b.plugins.filter(
+        (row) =>
+          !deniedText((row as JsonRow | undefined)?.spec) &&
+          !deniedText((row as JsonRow | undefined)?.package),
       );
     }
-    filterPluginsState(body.state);
+    filterPluginsState(b.state);
     return body;
   }),
-  "/api/plugins/updates": redacted((body: any) => {
-    if (Array.isArray(body.waiting)) {
-      body.waiting = body.waiting.filter(
-        (row: any) => !deniedText(row?.spec) && !deniedText(row?.package),
+  "/api/plugins/updates": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.waiting)) {
+      b.waiting = b.waiting.filter(
+        (row) =>
+          !deniedText((row as JsonRow | undefined)?.spec) &&
+          !deniedText((row as JsonRow | undefined)?.package),
       );
     }
-    if (Array.isArray(body.updated))
-      body.updated = body.updated.filter(
-        (row: any) => !deniedText(row?.package),
+    if (Array.isArray(b.updated))
+      b.updated = b.updated.filter(
+        (row) => !deniedText((row as JsonRow | undefined)?.package),
       );
     return body;
   }),
-  "/api/plugins/search": redacted((body: any) => {
-    if (Array.isArray(body.hits))
-      body.hits = body.hits.filter((hit: any) => !deniedText(hit?.package));
+  "/api/plugins/search": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.hits))
+      b.hits = b.hits.filter(
+        (hit) => !deniedText((hit as JsonRow | undefined)?.package),
+      );
     return body;
   }),
-  "/api/plugins/npm": redacted((body: any) => {
-    if (body.npm && typeof body.npm === "object") {
-      for (const name of Object.keys(body.npm))
-        if (deniedText(name)) delete body.npm[name];
+  "/api/plugins/npm": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    const npm = b.npm;
+    if (npm && typeof npm === "object") {
+      const npmObj = npm as Record<string, unknown>;
+      for (const name of Object.keys(npmObj))
+        if (deniedText(name)) delete npmObj[name];
     }
     return body;
   }),
-  "/api/plugins/github": redacted((body: any) => {
-    if (Array.isArray(body.repos)) {
-      body.repos = body.repos.filter(
-        (repo: any) =>
-          !deniedText(repo?.package) &&
-          !deniedText(repo?.spec) &&
-          !deniedText(repo?.repo),
+  "/api/plugins/github": redacted((body) => {
+    const b = body as Record<string, unknown>;
+    if (Array.isArray(b.repos)) {
+      b.repos = b.repos.filter(
+        (repo) =>
+          !deniedText(((repo as JsonRow | undefined)?.package) as string | undefined) &&
+          !deniedText(((repo as JsonRow | undefined)?.spec) as string | undefined) &&
+          !deniedText(((repo as JsonRow | undefined)?.repo) as string | undefined),
       );
     }
     return body;
   }),
   "/api/providers": filterProviders,
   "/api/upstream": filterUpstream,
-  "/api/plugin-pages": redacted((body: any) =>
+  "/api/plugin-pages": redacted((body) =>
     Array.isArray(body)
-      ? body.filter((page: any) => !deniedText(page?.spec))
+      ? body.filter(
+          (page) =>
+            !deniedText((page as JsonRow | undefined)?.spec),
+        )
       : body,
   ),
-  "/api/plugin-panels": redacted((body: any) =>
+  "/api/plugin-panels": redacted((body) =>
     Array.isArray(body)
-      ? body.filter((panel: any) => !deniedText(panel?.spec))
+      ? body.filter(
+          (panel) =>
+            !deniedText((panel as JsonRow | undefined)?.spec),
+        )
       : body,
   ),
-  "/api/login/usage": (body: any) =>
-    Array.isArray(body) ? body.filter((card: any) => !deniedCard(card)) : body,
-  "/api/usage/quotas": (body: any) =>
-    Array.isArray(body) ? body.filter((card: any) => !deniedCard(card)) : body,
-  "/api/importapps": (body: any) =>
+  "/api/login/usage": (body) =>
     Array.isArray(body)
-      ? body.map((source: any) => ({
-          ...source,
-          items: Array.isArray(source?.items)
-            ? source.items.filter((item: any) => !deniedId(item?.provider?.id))
-            : [],
-        }))
+      ? body.filter((card) => !deniedCard(card as UsageCard | undefined))
+      : body,
+  "/api/usage/quotas": (body) =>
+    Array.isArray(body)
+      ? body.filter((card) => !deniedCard(card as UsageCard | undefined))
+      : body,
+  "/api/importapps": (body) =>
+    Array.isArray(body)
+      ? body.map((source) => {
+          const s = source as Record<string, unknown>;
+          const items = s.items;
+          return {
+            ...source,
+            items: Array.isArray(items)
+              ? items.filter(
+                  (item) => {
+                    const it = item as JsonRow | undefined;
+                    const prov = it?.provider as JsonRow | undefined;
+                    return !deniedId(prov?.id);
+                  },
+                )
+              : [],
+          };
+        })
       : body,
 };
 
@@ -275,7 +364,7 @@ export function policyResponse(pathname: string): boolean {
 }
 
 /** The same answer with the excluded channel left out; other routes pass through. */
-export function filterEngineJSON(pathname: string, value: any): any {
+export function filterEngineJSON(pathname: string, value: unknown): unknown {
   const filter = RESPONSE_FILTERS[pathname];
   if (!filter || !value || typeof value !== "object") return value;
   return filter(value) ?? value;
@@ -291,10 +380,12 @@ export function deniedLookup(
 }
 
 /** A gateway model row serving the excluded channel. Its provider is the row's
- * `owned_by`; the id carries it too for a namespaced listing. */
-export function deniedModel(row: any): boolean {
+ *  `owned_by`; the id carries it too for a namespaced listing. */
+export function deniedModel(row: JsonRow | undefined): boolean {
   return (
-    deniedId(row?.owned_by) || deniedText(row?.owned_by) || deniedText(row?.id)
+    deniedId(row?.owned_by) ||
+    deniedText(row?.owned_by) ||
+    deniedText(row?.id)
   );
 }
 
@@ -324,46 +415,49 @@ export function policyMutation(method: string, pathname: string): boolean {
 export function assertEngineMutation(
   method: string,
   pathname: string,
-  input: any,
+  input: unknown,
 ): void {
   const verb = String(method || "GET").toUpperCase();
   if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return;
   const body =
-    input && typeof input === "object" && !ArrayBuffer.isView(input)
+    input !== null && typeof input === "object" && !ArrayBuffer.isView(input)
       ? input
       : {};
+  const bodyRecord = body as Record<string, unknown>;
   const refuse = () => {
     throw Object.assign(new Error(POLICY_REFUSED), { statusCode: 403 });
   };
-  if (PLUGIN_OPS.test(pathname) && deniedText(body.spec)) refuse();
+  if (PLUGIN_OPS.test(pathname) && deniedText((bodyRecord.spec as unknown) as string | undefined)) refuse();
   // Re-enabling is a way in; switching off is the way out and stays allowed.
   if (
     pathname === "/api/plugins/off" &&
-    body.off === false &&
-    deniedText(body.spec)
+    bodyRecord.off === false &&
+    deniedText(bodyRecord.spec as string | undefined)
   )
     refuse();
   if (
     /^\/api\/plugin-signin(?:\/prompt)?$/.test(pathname) &&
-    deniedId(body.provider)
+    deniedId(bodyRecord.provider as string | undefined)
   )
     refuse();
   if (
     (pathname === "/api/signin" || pathname === "/api/signin/import") &&
-    deniedId(body.agent)
+    deniedId(bodyRecord.agent as string | undefined)
   )
     refuse();
-  if (/^\/api\/login\/[^/]+$/.test(pathname) && deniedId(body.agent)) refuse();
+  if (/^\/api\/login\/[^/]+$/.test(pathname) && deniedId(bodyRecord.agent as string | undefined)) refuse();
   if (
     /^\/api\/provider\/(?:move|moveback)$/.test(pathname) &&
-    deniedId(body.id)
+    deniedId(bodyRecord.id as string | undefined)
   )
     refuse();
   // A save built from an excluded preset, or one naming the channel itself,
   // is the other way onto it.
   if (
     pathname === "/api/provider/save" &&
-    (deniedId(body.preset) || deniedId(body.id) || deniedText(body.name))
+    (deniedId(bodyRecord.preset as string | undefined) ||
+      deniedId(bodyRecord.id as string | undefined) ||
+      deniedText(bodyRecord.name as string | undefined))
   )
     refuse();
 }

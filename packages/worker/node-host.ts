@@ -88,7 +88,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 export interface GatewayHostOptions {
   /** The GitHub transport the authorization gate uses; production leaves it unset. */
-  authFetch?: any;
+  authFetch?: (input: string | Request | URL, init?: RequestInit) => Promise<Response>;
   /** Log line sink; defaults to stdout as JSON, like the Worker host. */
   log?: (message: string) => void;
 }
@@ -861,7 +861,10 @@ export const poolProbe: { fetchImpl: typeof fetch | null } = {
   fetchImpl: null,
 };
 
-export function resetAnalytics(server: http.Server): void {
+interface AnalyticsServer extends http.Server {
+  analytics?: AnalyticsApi;
+}
+export function resetAnalytics(server: AnalyticsServer): void {
   const analytics = (server as any).analytics;
   if (analytics !== undefined && typeof analytics.reset === "function")
     analytics.reset();

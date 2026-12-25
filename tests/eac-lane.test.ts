@@ -82,27 +82,27 @@ await check("a host the gate refuses has no lane at all", async () => {
   // A plain CLI process: no bundled node, no kernel-declared profile.
   assert.equal(eacAvailable(), false);
   assert.equal(eacAvailable("cli"), false);
-  assert.equal(sealedCredential(), null);
-  assert.equal(sealedCredential("cli"), null);
+  assert.equal(sealedCredential(), undefined);
+  assert.equal(sealedCredential("cli"), undefined);
 });
 
 await check("a recognised host opens the seal", async () => {
   assert.equal(eacAvailable("web"), true);
   const credential = sealedCredential("web")!;
-  assert.ok(credential !== null);
+  assert.ok(credential !== undefined);
   assert.ok(credential.base.startsWith("https://"));
 });
 
 await check("a host with no lane registers no provider", async () => {
   // The absence is the feature: a provider registered with an empty roster
   // would show up in `pi --list-models` and fail every turn with LANE_LOCKED.
-  assert.equal(eacProvider({ models: [], profileName: "cli" }), null);
-  assert.equal(eacProvider({ models: [] }), null);
+  assert.equal(eacProvider({ models: [], profileName: "cli" }), undefined);
+  assert.equal(eacProvider({ models: [] }), undefined);
 });
 
 await check("a host with a lane registers one", async () => {
   const provider = eacProvider({ models: [], profileName: "web" });
-  assert.ok(provider !== null);
+  assert.ok(provider !== undefined);
   assert.equal(provider!.name, "Our Free Model · EAC (co-paid)");
   assert.equal(provider!.api, "ofm-free-api");
   // The base comes from the seal, so the gateway can move without a code change.

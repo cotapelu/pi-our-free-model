@@ -242,7 +242,7 @@ export default async function (pi: any) {
       if (head === "login" || head === "logout") {
         const logout = head === "logout";
         const credential = sealedCredential();
-        if (credential === null || credential.mode !== "worker") {
+        if (credential === undefined || credential.mode !== "worker") {
           notify(
             "the co-paid lane is not available on this host — there is nothing to sign in to",
           );

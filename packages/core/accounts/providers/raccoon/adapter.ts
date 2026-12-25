@@ -15,7 +15,7 @@
  */
 
 import { AccountError, ACCOUNT_ERROR_CODES } from "../../core/errors.js";
-import { createOpenAiChatChannel } from "../../core/openai-chat-channel.js";
+import { createOpenAiChatChannel, type OpenAiChatChannelDeps } from "../../core/openai-chat-channel.js";
 import { nextUtc8DayStartMs } from "../../core/selection.js";
 import {
   classifyHttp,
@@ -42,6 +42,24 @@ const CLIENT_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "X-Client-Platform": "desktop",
 });
 
+/** A credential row stored for one account. */
+export interface StoredCredential {
+  access_token?: string;
+  refresh_token?: string;
+  org_code?: string;
+  [key: string]: unknown;
+}
+
+/** A model row from the remote listing. */
+export interface ModelRow {
+  id?: string;
+  name?: string;
+  context_length?: number;
+  max_tokens?: number;
+  tags?: unknown[];
+  [key: string]: unknown;
+}
+
 /** The dependencies {@link createRaccoonAdapter} needs. */
 export interface RaccoonAdapterDeps {
   fetch: typeof fetch;
@@ -54,7 +72,7 @@ export interface RaccoonAdapterDeps {
     getAvailableAccount(
       provider: string,
       model: string,
-    ): Promise<{ entry: Record<string, any>; credential: any } | null | undefined>;
+    ): Promise<{ entry: Record<string, unknown>; credential: unknown } | null | undefined>;
     updateModelRateLimit(id: string, model: string, resetAtMs: number): Promise<void>;
   };
   now?: () => number;
@@ -64,9 +82,9 @@ export interface RaccoonAdapterDeps {
 /** One turn's input. */
 export interface RaccoonStreamInput {
   model: string;
-  messages: readonly any[];
+  messages: readonly Record<string, unknown>[];
   signal?: AbortSignal;
-  tools?: readonly any[];
+  tools?: readonly Record<string, unknown>[];
   maxTokens?: number;
   temperature?: number;
   stop?: string[];
@@ -77,8 +95,8 @@ export interface RaccoonStreamInput {
 /** The adapter this module builds. */
 export interface RaccoonAdapter {
   provider: string;
-  stream(input: RaccoonStreamInput): AsyncGenerator<Record<string, any>>;
-  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, any>>>;
+  stream(input: RaccoonStreamInput): AsyncGenerator<Record<string, unknown>>;
+  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, unknown>>>;
   balance(options?: { signal?: AbortSignal }): Promise<{ points: number; exhausted: boolean }>;
   refresh(spec: { accountId?: string }): Promise<void>;
   refreshWindowMs: number;
@@ -121,7 +139,7 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
         `${PROVIDER_ID}: no credential to refresh`,
         ACCOUNT_ERROR_CODES.AUTH,
       );
-    const parsed = JSON.parse(stored.value);
+    const parsed = JSON.parse(stored.value) as StoredCredential;
     if (!isRefreshable(parsed)) {
       throw new AccountError(
         `${PROVIDER_ID}: the credential has no refresh token; log in again`,
@@ -133,7 +151,7 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
       headers: { "content-type": "application/json", ...CLIENT_HEADERS },
       body: JSON.stringify({ refresh_token: parsed.refresh_token }),
     });
-    const body: any = await response.json().catch(() => ({}));
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     if (!response.ok || String(body?.code ?? "") === "200003") {
       throw new AccountError(
         `${PROVIDER_ID}: refresh rejected; log in again`,
@@ -142,7 +160,8 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
       );
     }
     const next = body?.data ?? body;
-    const access = next?.access_token ?? next?.token;
+    const n = next as { access_token?: string; token?: string };
+    const access = n.access_token ?? n.token;
     if (typeof access !== "string" || access.length === 0) {
       throw new AccountError(
         `${PROVIDER_ID}: refresh returned no access token`,
@@ -153,13 +172,13 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
       ref,
       JSON.stringify({
         ...parsed,
-        access_token: access,
+        access_token: access!,
         // Preserve the old refresh token when the response omits it.
-        ...(typeof next.refresh_token === "string" && next.refresh_token.length > 0
-          ? { refresh_token: next.refresh_token }
+        ...(typeof (next as { refresh_token?: unknown }).refresh_token === "string" && ((next as { refresh_token?: string }).refresh_token ?? "").length > 0
+          ? { refresh_token: (next as { refresh_token?: string }).refresh_token }
           : {}),
-        ...(typeof next.expires_in === "number"
-          ? { expires_at: new Date(now() + next.expires_in * 1000).toISOString() }
+        ...(typeof (next as { expires_in?: unknown }).expires_in === "number"
+          ? { expires_at: new Date(now() + (next as { expires_in?: number }).expires_in! * 1000).toISOString() }
           : {}),
       }),
     );
@@ -169,13 +188,17 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
     provider: PROVIDER_ID,
     chatUrl: `${HOSTS.api}${PATHS.chat}`,
     defaultCredentialRef: DEFAULT_CREDENTIAL_REF,
-    headers: ({ credential }) => ({
-      authorization: `Bearer ${credential.access_token ?? ""}`,
-      ...(typeof credential.org_code === "string" && credential.org_code.length > 0
-        ? { "X-Org-Code": credential.org_code }
-        : {}),
-      ...CLIENT_HEADERS,
-    }),
+    headers: ({ credential }) => {
+      const c = credential as { access_token?: string; org_code?: string };
+      const headers: Record<string, string> = {
+        authorization: `Bearer ${c.access_token ?? ""}`,
+        ...CLIENT_HEADERS,
+      };
+      if (typeof c.org_code === "string" && c.org_code.length > 0) {
+        headers["X-Org-Code"] = c.org_code;
+      }
+      return headers;
+    },
     classifyHttp,
     classifyInBand,
     shouldRotate,
@@ -184,7 +207,7 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
     maxAttempts: 3,
     cooldownMs: 86_400_000,
     refresh,
-    deps: { ...deps, accountPool: poolProxy() } as any,
+    deps: { ...deps, accountPool: poolProxy() } as unknown as OpenAiChatChannelDeps,
   });
 
   /** Cool a spent model to the next UTC+8 day, matching the provider's daily settlement. */
@@ -209,7 +232,7 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
    * Thinking rides `extra_body` rather than a top-level field: the provider reads it there,
    * and a top-level `thinking` would be ignored.
    */
-  async function* stream(input: RaccoonStreamInput): AsyncGenerator<Record<string, any>> {
+  async function* stream(input: RaccoonStreamInput): AsyncGenerator<Record<string, unknown>> {
     const thinking = input.thinking ?? DEFAULT_THINKING;
     yield* channel.stream({
       ...input,
@@ -217,7 +240,7 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
         ...(input.extra ?? {}),
         extra_body: { thinking: { type: thinkingType(thinking) } },
       },
-    } as any);
+    } as unknown as Parameters<typeof channel.stream>[0]);
   }
 
   /**
@@ -225,16 +248,18 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
    *
    * @param options - the abort signal
    */
-  async function listModels({ signal }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, any>>> {
+  async function listModels({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, unknown>>> {
     let token: string | undefined;
     try {
       if (accountPool !== undefined) {
         const available = await accountPool.getAvailableAccount(PROVIDER_ID, "");
-        token = available?.credential?.access_token;
+        token = (available?.credential as { access_token?: string } | undefined)?.access_token;
       }
       if (token === undefined) {
         const stored = await credentials.resolve(credentialRef(DEFAULT_CREDENTIAL_REF));
-        token = stored === undefined ? undefined : JSON.parse(stored.value).access_token;
+        token = stored === undefined ? undefined : (JSON.parse(stored.value) as { access_token?: string }).access_token;
       }
     } catch {
       token = undefined;
@@ -251,33 +276,36 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
         // The catalog is a small listing; a long wait here would stall the picker.
       });
       if (!response.ok) return FALLBACK_MODELS.map((row) => ({ ...row }));
-      const body: any = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       const rows = body?.data ?? body?.models ?? body;
       if (!Array.isArray(rows) || rows.length === 0)
         return FALLBACK_MODELS.map((row) => ({ ...row }));
       return rows
-                .map((row: any): Record<string, any> | undefined => {
-          const id = typeof row?.id === "string" ? row.id : row?.model;
+        .map((row: unknown): Record<string, unknown> | undefined => {
+          const r = row as ModelRow;
+          const id = typeof r.id === "string" ? r.id : r.model;
           if (typeof id !== "string" || id.length === 0) return undefined;
           const curated = FALLBACK_MODELS.find((model) => model.id === id);
           return {
             id,
-            name: typeof row.name === "string" ? row.name : (curated?.name ?? id),
+            name: typeof r.name === "string" ? r.name : (curated?.name ?? id),
             contextWindow:
-              typeof row.context_length === "number"
-                ? row.context_length
+              typeof r.context_length === "number"
+                ? r.context_length
                 : (curated?.contextWindow ?? 1_000_000),
             maxTokens:
-              typeof row.max_tokens === "number" ? row.max_tokens : curated?.maxTokens,
+              typeof r.max_tokens === "number" ? r.max_tokens : curated?.maxTokens,
             supportsImage: resolveImageCapability({
               id,
-              tags: Array.isArray(row.tags) ? row.tags : undefined,
+              tags: Array.isArray(r.tags) ? (r.tags as string[]) : undefined,
             }),
           };
         })
-        .filter((row): row is Record<string, any> => row !== undefined);
+        .filter((row): row is Record<string, unknown> => row !== undefined);
     } catch (error) {
-      warn(`[${PROVIDER_ID}] model catalog failed, using the static table: ${String(error)}`);
+      warn(
+        `[${PROVIDER_ID}] model catalog failed, using the static table: ${String(error)}`,
+      );
       return FALLBACK_MODELS.map((row) => ({ ...row }));
     }
   }
@@ -311,11 +339,13 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
         { status: response.status },
       );
     }
-    const body: any = await response.json();
+    const body = (await response.json()) as Record<string, unknown>;
     if (isQuotaError(body)) return { points: 0, exhausted: true };
     const data = body?.data ?? body;
     return {
-      points: typeof data?.points === "number" ? data.points : 0,
+      points: typeof (data as { points?: number }).points === "number"
+        ? (data as { points?: number }).points!
+        : 0,
       exhausted: false,
     };
   }
@@ -326,10 +356,10 @@ export function createRaccoonAdapter(deps: RaccoonAdapterDeps): RaccoonAdapter {
       if (accountPool !== undefined) {
         const available = await accountPool.getAvailableAccount(PROVIDER_ID, "");
         if (available !== null && available !== undefined)
-          return available.credential.access_token;
+          return (available.credential as { access_token?: string }).access_token;
       }
       const stored = await credentials.resolve(credentialRef(DEFAULT_CREDENTIAL_REF));
-      return stored === undefined ? undefined : JSON.parse(stored.value).access_token;
+      return stored === undefined ? undefined : (JSON.parse(stored.value) as { access_token?: string }).access_token;
     } catch {
       return undefined;
     }

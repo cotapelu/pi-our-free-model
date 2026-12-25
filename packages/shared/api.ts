@@ -6,16 +6,29 @@
  * @module pi-extension/client/api.js
  */
 
+import type { Result } from "@ofm/core/result";
+
 /** The console's mount prefix; the entry sets it before the first call. */
 export let apiBase = "/api/management";
 export function setApiBase(value: string) {
   apiBase = value;
 }
 
-export async function api(path: string, options: Record<string, any> = {}) {
-  const { timeout = 8000, ...fetchOptions } = options ?? {};
+/** Classified API failure carried as a Result error instead of thrown. */
+export interface ApiError {
+  message: string;
+  status?: number;
+}
+
+/** Fetch with timeout, returning a Result instead of throwing on HTTP failure. */
+export async function api(
+  path: string,
+  options: Record<string, unknown> = {},
+): Promise<Result<unknown, ApiError>> {
+  const timeoutMs = typeof options.timeout === "number" ? options.timeout : 8000;
+  const { timeout: _timeout, ...fetchOptions } = options ?? {};
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeout);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const response = await fetch(`${apiBase}${path}`, {
       ...fetchOptions,
@@ -23,15 +36,21 @@ export async function api(path: string, options: Record<string, any> = {}) {
       signal: ctrl.signal,
     });
     const text = await response.text();
-    let payload;
+    let payload: unknown;
     try {
       payload = text === "" ? {} : JSON.parse(text);
     } catch {
       payload = { error: text.slice(0, 200) };
     }
-    if (!response.ok)
-      throw new Error(payload?.error ?? `HTTP ${response.status}`);
-    return payload;
+    if (!response.ok) {
+      const errMessage =
+        typeof payload === "object" && payload !== null &&
+        "error" in payload && typeof (payload as { error: unknown }).error === "string"
+          ? (payload as { error: string }).error
+          : `HTTP ${response.status}`;
+      return { ok: false, error: { message: errMessage, status: response.status } };
+    }
+    return { ok: true, value: payload };
   } finally {
     clearTimeout(timer);
   }
@@ -39,7 +58,7 @@ export async function api(path: string, options: Record<string, any> = {}) {
 
 /** 1.2K / 3.4M, and nothing else: a count the console shows is rounded once. */
 export function kilo(value: unknown): string {
-  const n = Math.round(Number(value) || 0);
+  const n = Math.round(Number(String(value)) || 0);
   if (n >= 1_000_000)
     return `${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1)}M`;
   if (n >= 1000) return `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}K`;
@@ -48,10 +67,11 @@ export function kilo(value: unknown): string {
 
 /** "3 分钟前" / "3m ago", from the shell's own locale tag. */
 export function ago(ts: unknown, locale?: string): string {
-  if (!ts) return "—";
+  if (!ts || (typeof ts !== "number" && typeof ts !== "string")) return "—";
+  const num = typeof ts === "string" ? Number(ts) : ts;
   const seconds = Math.max(
     1,
-    Math.round((Date.now() - Number(ts || 0)) / 1000),
+    Math.round((Date.now() - num) / 1000),
   );
   const zh = String(locale ?? "")
     .toLowerCase()
@@ -69,9 +89,9 @@ export function ago(ts: unknown, locale?: string): string {
 /** POST helper with the same timeout semantics. */
 export async function post(
   path: string,
-  body: any,
+  body: unknown,
   timeoutMs = 30_000,
-): Promise<any> {
+): Promise<Result<unknown, ApiError>> {
   return api(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

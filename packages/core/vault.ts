@@ -43,6 +43,23 @@ export const FLAVOR_AIO = "aio";
 export const FLAVOR_HARNESS = "harness";
 export const FLAVOR_WEB = "web";
 
+export type SealFlavor = typeof FLAVOR_AIO | typeof FLAVOR_HARNESS | typeof FLAVOR_WEB;
+
+interface DirectSeal {
+  mode: "direct";
+  base: string;
+  apiKey: string;
+}
+
+interface WorkerSeal {
+  mode: "worker";
+  base: string;
+  signingSecret: string;
+}
+
+export type OpenedSeal = DirectSeal | WorkerSeal;
+export type OpenedSealWithFlavor = OpenedSeal & { flavor: SealFlavor };
+
 /**
  * Which shell this process is running inside, or null.
  *

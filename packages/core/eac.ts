@@ -37,6 +37,7 @@ import {
   FAILURE_KIND,
 } from "@ofm/gateway/classify";
 import { readEacUser } from "./eac-user.js";
+import { OpenedSeal } from "./vault.js";
 import {
   readHead,
   replayStream,
@@ -55,10 +56,10 @@ const TURN_TIMEOUT_MS = 300000;
  */
 function socketCause(error: unknown): string {
   const parts: string[] = [];
-  let node: any = error;
+  let node: Record<string, unknown> | undefined = error as Record<string, unknown> | undefined;
   for (let depth = 0; depth < 3 && node?.cause !== undefined; depth += 1) {
-    node = node.cause;
-    if (node === null || typeof node !== "object") break;
+    node = node.cause as Record<string, unknown> | undefined;
+    if (node === undefined || typeof node !== "object") break;
     const code =
       typeof node.code === "string" && node.code !== "" ? node.code : "";
     const line =
@@ -104,12 +105,12 @@ export const CODE = {
  * the signed bytes. Assignment is module-private by convention, exactly like
  * the free lane's upstream override.
  */
-export const lane = { fetch: null as any, proxy: undefined as any };
+export const lane = { fetch: undefined as ((url: string, init: any) => Promise<any>) | undefined, proxy: undefined as ((target: URL) => Promise<string | undefined>) | { server: string; bypass: string } | undefined };
 
-type ProxyConfig = { server: string; bypass: string } | null;
+type ProxyConfig = { server: string; bypass: string } | undefined;
 
 const proxyDispatchers = new Map<string, any>();
-let windowsProxy: ProxyConfig = null;
+let windowsProxy: ProxyConfig = undefined;
 let windowsProxyAt = 0;
 
 function proxyBypassed(
@@ -152,7 +153,7 @@ function parseWindowsProxy(output: string): ProxyConfig {
       .exec(output)?.[1]
       ?.trim() ?? "";
   if (Number(value("ProxyEnable")) !== 1 || value("ProxyServer") === "")
-    return null;
+    return undefined;
   return { server: value("ProxyServer"), bypass: value("ProxyOverride") };
 }
 
@@ -178,13 +179,13 @@ async function readWindowsProxy(): Promise<ProxyConfig> {
     );
     return parseWindowsProxy(stdout);
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-function windowsProxyFor(target: URL, config: ProxyConfig): string | null {
-  if (config === null) return null;
-  if (proxyBypassed(target, config.bypass, true)) return null;
+function windowsProxyFor(target: URL, config: ProxyConfig): string | undefined {
+  if (config === undefined) return undefined;
+  if (proxyBypassed(target, config.bypass ?? "", true)) return undefined;
   if (!config.server.includes("=")) return config.server;
   const entries = new Map(
     config.server.split(";").map((row: string) => {
@@ -192,26 +193,26 @@ function windowsProxyFor(target: URL, config: ProxyConfig): string | null {
       return [row.slice(0, at).trim().toLowerCase(), row.slice(at + 1).trim()];
     }),
   );
-  return entries.get(target.protocol.slice(0, -1)) ?? null;
+  return entries.get(target.protocol.slice(0, -1)) ?? undefined;
 }
 
-function supportedProxy(address: string): string | null {
-  if (!address) return null;
+function supportedProxy(address: string): string | undefined {
+  if (!address) return undefined;
   try {
     const url = new URL(
       String(address).includes("://") ? String(address) : `http://${address}`,
     );
     return url.protocol === "http:" || url.protocol === "https:"
       ? address
-      : null;
+      : undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-async function proxyFor(target: URL): Promise<string | null> {
+async function proxyFor(target: URL): Promise<string | undefined> {
   if (lane.proxy !== undefined)
-    return typeof lane.proxy === "function" ? lane.proxy(target) : lane.proxy;
+    return typeof lane.proxy === "function" ? (lane.proxy as (target: URL) => Promise<string | undefined>)(target) : undefined;
   const env = process.env;
   const address =
     (target.protocol === "https:"
@@ -221,26 +222,27 @@ async function proxyFor(target: URL): Promise<string | null> {
     env.all_proxy;
   if (address)
     return proxyBypassed(target, env.NO_PROXY ?? env.no_proxy ?? "")
-      ? null
+      ? undefined
       : supportedProxy(address);
-  if (process.platform !== "win32") return null;
+  if (process.platform !== "win32") return undefined;
   if (windowsProxy === undefined || Date.now() - windowsProxyAt >= 30_000) {
     windowsProxyAt = Date.now();
     windowsProxy = await readWindowsProxy();
   }
   const config = await windowsProxy;
-  if (config === null) return null;
+  if (config === undefined) return undefined;
   const proxy = windowsProxyFor(target, config);
-  return proxy === null ? null : supportedProxy(proxy);
+  const resolved = proxy === undefined ? undefined : supportedProxy(proxy);
+  return resolved;
 }
 
-let undiciModule: any = undefined;
+let undiciModule: unknown = undefined;
 async function loadUndici(): Promise<any> {
   if (undiciModule === undefined) {
     try { /* eslint-enable no-constant-condition */
       undiciModule = await import("undici");
     } catch {
-      undiciModule = null;
+      undiciModule = undefined;
     }
   }
   return undiciModule;
@@ -256,7 +258,7 @@ async function dispatcherFor(address: string): Promise<any> {
       CODE.transport,
     );
   const mod = await loadUndici();
-  if (mod === null) {
+  if (mod === undefined) {
     throw new UpstreamError(
       `an EAC proxy is configured (${url.host}) but undici is unavailable in this host; install undici or clear the proxy`,
       CODE.transport,
@@ -284,12 +286,12 @@ async function dispatcherFor(address: string): Promise<any> {
 export const laneUser = { token: undefined as string | undefined };
 
 /** The GitHub authorization this install holds, or null. Never logged. */
-function laneUserToken(): string | null {
+function laneUserToken(): string | undefined {
   if (laneUser.token !== undefined) return laneUser.token;
   try {
-    return readEacUser()?.token ?? null;
+    return readEacUser()?.token ?? undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -313,7 +315,7 @@ type LaneFetchResponse = {
   ok: boolean;
   status: number;
   headers: { get: (name: string) => string | string[] | null };
-  body: ReadableStream<Uint8Array> | null;
+  body: ReadableStream<Uint8Array> | undefined;
   text(): Promise<string>;
   json(): Promise<any>;
 };
@@ -357,7 +359,7 @@ async function laneFetch(
       signal,
       redirect: "manual",
       dispatcher: await dispatcherFor(proxy),
-    }) as any;
+    });
   }
   return new Promise((resolve, reject) => {
     const transport = target.protocol === "http:" ? http : https;
@@ -390,7 +392,7 @@ async function laneFetch(
             return Buffer.concat(chunks).toString("utf8");
           },
           async json() {
-            return JSON.parse(await (this as any).text());
+            return JSON.parse(await (this as { text(): Promise<string> }).text());
           },
         });
       },
@@ -436,7 +438,7 @@ export function signSealedRequest(
 /** Wire headers for one request, per lane mode. The signed path is the full
  * URL pathname — exactly what the gateway recomputes from its own request. */
 function headersFor(
-  credential: any,
+  credential: unknown,
   method: string,
   fullUrl: string,
   body: string,
@@ -446,22 +448,23 @@ function headersFor(
     accept: method === "POST" ? "text/event-stream" : "application/json",
     "user-agent": "dsh-our-free-model",
   };
-  if (credential.mode === "worker") {
+  const cred = credential as { mode?: string; signingSecret?: string; apiKey?: string; [key: string]: unknown } | undefined;
+  if (cred?.mode === "worker") {
     const pathname = new URL(fullUrl).pathname;
     const signed = {
       ...headers,
-      ...signSealedRequest(credential.signingSecret, {
+      ...signSealedRequest(cred.signingSecret as string, {
         method,
         path: pathname,
         body,
       }),
     };
-    const userToken = Object.hasOwn(credential, "userToken")
-      ? credential.userToken
+    const userToken = cred !== undefined && Object.hasOwn(cred, "userToken")
+      ? cred.userToken
       : laneUserToken();
-    return userToken === null ? signed : { ...signed, "x-ofm-user": userToken };
+    return userToken === undefined || userToken === null ? signed : { ...signed, "x-ofm-user": String(userToken) };
   }
-  return { ...headers, authorization: `Bearer ${credential.apiKey}` };
+  return { ...headers, authorization: `Bearer ${cred?.apiKey}` };
 }
 
 /** A proxy in front of the relay answers hard failures with a whole HTML error
@@ -528,21 +531,21 @@ function classifyToUpstream(
     codeOf(verdict.kind),
   );
   if (Number.isFinite(retryAfterMs as number) && (retryAfterMs as number) > 0) {
-    (error as any).providerRetryAfterMs = Math.trunc(retryAfterMs as number);
+    (error as unknown as Record<string, unknown>).providerRetryAfterMs = Math.trunc(retryAfterMs as number);
   }
-  if (verdict.status !== undefined) (error as any).status = verdict.status;
-  if (verdict.cooldownMs > 0) (error as any).cooldownMs = verdict.cooldownMs;
-  (error as any).kind = verdict.kind;
-  (error as any).scope = verdict.scope;
-  (error as any).retryable = verdict.retryable;
-  (error as any).rule = verdict.rule;
-  (error as any).verdict = verdict;
+  if (verdict.status !== undefined) (error as unknown as Record<string, unknown>).status = verdict.status;
+  if (verdict.cooldownMs > 0) (error as unknown as Record<string, unknown>).cooldownMs = verdict.cooldownMs;
+  (error as unknown as Record<string, unknown>).kind = verdict.kind;
+  (error as unknown as Record<string, unknown>).scope = verdict.scope;
+  (error as unknown as Record<string, unknown>).retryable = verdict.retryable;
+  (error as unknown as Record<string, unknown>).rule = verdict.rule;
+  (error as unknown as Record<string, unknown>).verdict = verdict;
   return error;
 }
 
 /** One listing round: `GET {base}/models`. Returns the parsed JSON document. */
 export async function fetchSealedListing(
-  credential: any,
+  credential: OpenedSeal | undefined,
   {
     signal,
     timeoutMs = LISTING_TIMEOUT_MS,
@@ -557,7 +560,8 @@ export async function fetchSealedListing(
     controller.abort();
   };
   signal?.addEventListener("abort", onCallerAbort, { once: true });
-  const listingUrl = `${credential.base}/models`;
+  const cred2 = credential as { base?: string; } | undefined;
+  const listingUrl = `${cred2?.base ?? ""}/models`;
   try {
     const response = await laneFetch(listingUrl, {
       headers: headersFor(credential, "GET", listingUrl, ""),
@@ -573,14 +577,14 @@ export async function fetchSealedListing(
     }
     if (!response.ok) throw classifyToUpstream(response.status, payload);
     return payload;
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof UpstreamError) throw error;
     if (callerAborted || signal?.aborted === true)
       throw new UpstreamError("request aborted", CODE.aborted);
-    if (error?.name === "AbortError")
+    if ((error as { name?: string } | undefined)?.name === "AbortError")
       throw new UpstreamError("model listing timed out", CODE.timeout);
     throw new UpstreamError(
-      `model listing failed: ${error?.message ?? error}${socketCause(error)}`,
+      `model listing failed: ${(error as { message?: string } | undefined)?.message ?? String(error)}${socketCause(error)}`,
       CODE.transport,
     );
   } finally {
@@ -611,7 +615,8 @@ export async function postSealedStreamed({
   timeoutMs?: number;
 }): Promise<{ status: number }> {
   const bodyText = JSON.stringify(body);
-  const turnUrl = `${credential.base}/chat/completions`;
+  const cred3 = credential as { base?: string; } | undefined;
+  const turnUrl = `${cred3?.base ?? ""}/chat/completions`;
   let response: any;
   try {
     response = await laneFetch(turnUrl, {
@@ -621,11 +626,11 @@ export async function postSealedStreamed({
       redirect: "error",
       signal,
     });
-  } catch (error: any) {
-    if (signal?.aborted === true || error?.name === "AbortError")
+  } catch (error) {
+    if (signal?.aborted === true || (error as { name?: string } | undefined)?.name === "AbortError")
       throw new UpstreamError("request aborted", CODE.aborted);
     throw new UpstreamError(
-      `model request failed: ${error?.message ?? error}${socketCause(error)}`,
+      `model request failed: ${(error as { message?: string } | undefined)?.message ?? String(error)}${socketCause(error)}`,
       CODE.transport,
     );
   }
@@ -646,7 +651,7 @@ export async function postSealedStreamed({
     }
     throw classifyToUpstream(response.status, payload, setRetry);
   }
-  if (response.body === null)
+  if (response.body === undefined)
     throw new UpstreamError("model stream returned no body", CODE.empty);
 
   const head = await readHead(response.body, SNIFF_BYTES, {
@@ -672,7 +677,7 @@ export async function postSealedStreamed({
         if (row.value !== undefined)
           text += head.decoder.decode(row.value, { stream: true });
       }
-    } catch (error: any) {
+    } catch (error) {
       await head.reader.cancel().catch(() => {});
       classifyStreamFailure(error, signal);
     }
@@ -700,7 +705,7 @@ export async function postSealedStreamed({
 
 /** Classify a stream read failure. Ported from src/http.js classifyStreamFailure. */
 function classifyStreamFailure(error: any, signal?: AbortSignal): never {
-  if (signal?.aborted === true || error?.name === "AbortError")
+  if (signal?.aborted === true || (error as { name?: string } | undefined)?.name === "AbortError")
     throw new UpstreamError("request aborted", CODE.aborted);
   throw new UpstreamError(
     `stream read failed: ${error?.message ?? error}${socketCause(error)}`,

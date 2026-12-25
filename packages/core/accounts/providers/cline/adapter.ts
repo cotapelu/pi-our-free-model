@@ -28,7 +28,7 @@
  */
 
 import { AccountError, ACCOUNT_ERROR_CODES } from "../../core/errors.js";
-import { createOpenAiChatChannel } from "../../core/openai-chat-channel.js";
+import { createOpenAiChatChannel, type OpenAiChatChannelDeps } from "../../core/openai-chat-channel.js";
 import {
   classifyHttp,
   classifyInBand,
@@ -65,6 +65,15 @@ export interface ClineRequestLogRow {
   at: string;
 }
 
+/** A credential row stored for one account. */
+export interface StoredCredential {
+  access_token?: string;
+  refresh_token?: string;
+  refreshToken?: string;
+  accessToken?: string;
+  [key: string]: unknown;
+}
+
 /** The dependencies {@link createClineAdapter} needs. */
 export interface ClineAdapterDeps {
   fetch: typeof fetch;
@@ -77,7 +86,7 @@ export interface ClineAdapterDeps {
     getAvailableAccount(
       provider: string,
       model: string,
-    ): Promise<{ entry: Record<string, any>; credential: any } | null | undefined>;
+    ): Promise<{ entry: Record<string, unknown>; credential: unknown } | null | undefined>;
   };
   now?: () => number;
   warn?: (message: string) => void;
@@ -86,9 +95,9 @@ export interface ClineAdapterDeps {
 /** The adapter this module builds. */
 export interface ClineAdapter {
   provider: string;
-  stream(input: any): AsyncGenerator<Record<string, any>>;
-  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, any>>>;
-  planUsage(options?: { signal?: AbortSignal }): Promise<Array<Record<string, any>>>;
+  stream(input: Record<string, unknown>): AsyncGenerator<Record<string, unknown>>;
+  listModels(options?: { signal?: AbortSignal }): Promise<Array<Record<string, unknown>>>;
+  planUsage(options?: { signal?: AbortSignal }): Promise<Array<Record<string, unknown>>>;
   requestLogSnapshot(): ClineRequestLogRow[];
   refresh(spec: { accountId?: string }): Promise<void>;
   maxOutputTokens: number;
@@ -130,7 +139,7 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         `${PROVIDER_ID}: no credential to refresh`,
         ACCOUNT_ERROR_CODES.AUTH,
       );
-    const parsed = JSON.parse(stored.value);
+    const parsed = JSON.parse(stored.value) as StoredCredential;
     const token = parsed.refresh_token ?? parsed.access_token;
     if (typeof token !== "string" || token.length === 0) {
       throw new AccountError(
@@ -150,9 +159,9 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         { status: response.status },
       );
     }
-    const body: any = await response.json().catch(() => ({}));
+    const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
     const next = body?.data ?? body;
-    const access = next?.accessToken ?? next?.access_token;
+    const access = (next as { accessToken?: string; access_token?: string }).accessToken ?? (next as { accessToken?: string; access_token?: string }).access_token;
     if (typeof access !== "string") {
       throw new AccountError(
         `${PROVIDER_ID}: credential refresh returned no token`,
@@ -164,8 +173,8 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
       JSON.stringify({
         ...parsed,
         access_token: access,
-        ...(typeof next?.refreshToken === "string"
-          ? { refresh_token: next.refreshToken }
+        ...(typeof (next as { refreshToken?: string }).refreshToken === "string"
+          ? { refresh_token: (next as { refreshToken?: string }).refreshToken }
           : {}),
       }),
     );
@@ -175,10 +184,10 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
     provider: PROVIDER_ID,
     chatUrl: `${HOSTS.api}${PATHS.chat}`,
     defaultCredentialRef: DEFAULT_CREDENTIAL_REF,
-    headers: ({ credential }) => ({
+    headers: ({ credential }: { credential: Record<string, unknown> }) => ({
       // The provider's own SDK sends `Bearer workos:<jwt>`; the prefix is part of the
       // token, so it is preserved rather than re-added here.
-      authorization: `Bearer ${credential.access_token ?? ""}`,
+      authorization: `Bearer ${(credential as { access_token?: string }).access_token ?? ""}`,
       ...CLIENT_HEADERS,
     }),
     classifyHttp,
@@ -189,7 +198,7 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
     maxAttempts: 3,
     cooldownMs: 3_600_000,
     refresh,
-    deps: deps as any,
+    deps: (deps as unknown) as OpenAiChatChannelDeps,
   });
 
   /**
@@ -199,22 +208,22 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
    * timings, because those are the two things the provider's own usage endpoint cannot
    * tell you.
    */
-  async function* stream(input: any): AsyncGenerator<Record<string, any>> {
+  async function* stream(input: Record<string, unknown>): AsyncGenerator<Record<string, unknown>> {
     const startedAt = now();
     let ttftMs: number | undefined;
     let ttfcMs: number | undefined;
-    let usage: Record<string, any> | undefined;
-    let error: any;
+    let usage: Record<string, unknown> | undefined;
+    let error: unknown;
     try {
-      for await (const chunk of channel.stream(input)) {
+      for await (const chunk of channel.stream((input as unknown) as Parameters<typeof channel.stream>[0])) {
         if (ttftMs === undefined) ttftMs = now() - startedAt;
         if (
           ttfcMs === undefined &&
-          (chunk.type === "text-delta" || chunk.type === "tool-call-delta")
+          ((chunk as { type?: string }).type === "text-delta" || (chunk as { type?: string }).type === "tool-call-delta")
         ) {
           ttfcMs = now() - startedAt;
         }
-        if (chunk.type === "usage") usage = chunk;
+        if ((chunk as { type?: string }).type === "usage") usage = chunk as Record<string, unknown>;
         yield chunk;
       }
     } catch (caught) {
@@ -222,7 +231,7 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
       throw caught;
     } finally {
       record({
-        model: input.model,
+        model: String((input as { model?: unknown }).model ?? ""),
         startedAt,
         latencyMs: now() - startedAt,
         ttftMs,
@@ -231,8 +240,11 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         usageReported: usage !== undefined,
         ...(usage === undefined
           ? {}
-          : { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }),
-        errorCode: error === undefined ? undefined : error?.code,
+          : {
+              inputTokens: (usage as { inputTokens?: number }).inputTokens,
+              outputTokens: (usage as { outputTokens?: number }).outputTokens,
+            }),
+        errorCode: error === undefined ? undefined : (error as { code?: string }).code,
       });
     }
   }
@@ -252,7 +264,9 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
    *
    * @param options - the abort signal
    */
-  async function listModels({ signal }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, any>>> {
+  async function listModels({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, unknown>>> {
     const token = await resolveToken();
     const [freeIds, recommended, allIds] = await Promise.all([
       fetchRecommended(signal),
@@ -263,7 +277,7 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
       remoteFreeIds: freeIds,
       remoteRecommended: recommended,
       remoteAllIds: allIds,
-    });
+    } as Parameters<typeof mergeClineModels>[0]);
   }
 
   /** Best-effort token for the account-scoped listing. */
@@ -272,10 +286,10 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
       if (accountPool !== undefined) {
         const available = await accountPool.getAvailableAccount(PROVIDER_ID, "");
         if (available !== null && available !== undefined)
-          return available.credential.access_token;
+          return (available.credential as { access_token?: string }).access_token;
       }
       const stored = await credentials.resolve(credentialRef(DEFAULT_CREDENTIAL_REF));
-      return stored === undefined ? undefined : JSON.parse(stored.value).access_token;
+      return stored === undefined ? undefined : (JSON.parse(stored.value) as { access_token?: string }).access_token;
     } catch {
       return undefined;
     }
@@ -289,12 +303,13 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         signal,
       });
       if (!response.ok) return [];
-      const body: any = await response.json();
-      const rows = body?.data?.free ?? body?.free;
+      const body = (await response.json()) as Record<string, unknown>;
+      const data = (body as { data?: { free?: unknown } }).data;
+      const rows = data?.free ?? (body as { free?: unknown }).free;
       return Array.isArray(rows)
         ? rows
-            .map((row: any) => (typeof row === "string" ? row : row?.id))
-            .filter((id: any): id is string => typeof id === "string")
+            .map((row: unknown) => (typeof row === "string" ? row : (row as { id?: unknown }).id))
+            .filter((id: unknown): id is string => typeof id === "string")
         : [];
     } catch (error) {
       warn(`[${PROVIDER_ID}] recommended listing failed: ${String(error)}`);
@@ -310,14 +325,14 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         signal,
       });
       if (!response.ok) return [];
-      const body: any = await response.json();
-      const rows = [
-        ...(body?.data?.recommended ?? body?.recommended ?? []),
-        ...(body?.data?.clinePass ?? body?.clinePass ?? []),
-      ];
+      const body = (await response.json()) as Record<string, unknown>;
+      const data = (body as { data?: { recommended?: unknown; clinePass?: unknown } }).data;
+      const recommended: unknown[] = Array.isArray(data?.recommended) ? data?.recommended as unknown[] : Array.isArray((body as { recommended?: unknown }).recommended) ? (body as { recommended?: unknown }).recommended as unknown[] : [];
+      const clinePass: unknown[] = Array.isArray(data?.clinePass) ? data?.clinePass as unknown[] : Array.isArray((body as { clinePass?: unknown }).clinePass) ? (body as { clinePass?: unknown }).clinePass as unknown[] : [];
+      const rows = [...recommended, ...clinePass];
       return rows
-        .map((row: any) => (typeof row === "string" ? row : row?.id))
-        .filter((id: any): id is string => typeof id === "string");
+        .map((row: unknown) => (typeof row === "string" ? row : (row as { id?: unknown }).id))
+        .filter((id: unknown): id is string => typeof id === "string");
     } catch {
       return [];
     }
@@ -336,12 +351,12 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         signal,
       });
       if (!response.ok) return [];
-      const body: any = await response.json();
+      const body = (await response.json()) as Record<string, unknown>;
       const rows = body?.data ?? body?.models ?? body;
       return Array.isArray(rows)
         ? rows
-            .map((row: any) => (typeof row === "string" ? row : row?.id))
-            .filter((id: any): id is string => typeof id === "string")
+            .map((row: unknown) => (typeof row === "string" ? row : (row as { id?: unknown }).id))
+            .filter((id: unknown): id is string => typeof id === "string")
         : [];
     } catch (error) {
       warn(`[${PROVIDER_ID}] model listing failed: ${String(error)}`);
@@ -356,7 +371,7 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
    */
   async function planUsage({
     signal,
-  }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, any>>> {
+  }: { signal?: AbortSignal } = {}): Promise<Array<Record<string, unknown>>> {
     const token = await resolveToken();
     if (token === undefined)
       throw new AccountError(
@@ -374,14 +389,18 @@ export function createClineAdapter(deps: ClineAdapterDeps): ClineAdapter {
         { status: response.status },
       );
     }
-    const body: any = await response.json();
-    const limits = body?.data?.limits ?? body?.limits ?? [];
+    const body = (await response.json()) as Record<string, unknown>;
+    const data = (body as { data?: { limits?: unknown } }).data;
+    const limits = data?.limits ?? (body as { limits?: unknown }).limits ?? [];
     return Array.isArray(limits)
-      ? limits.map((limit: any) => ({
-          window: limit?.type,
-          percentUsed: limit?.percentUsed,
-          resetsAt: limit?.resetsAt,
-        }))
+      ? limits.map((limit: unknown) => {
+          const l = limit as { type?: unknown; percentUsed?: unknown; resetsAt?: unknown };
+          return {
+            window: l.type,
+            percentUsed: l.percentUsed,
+            resetsAt: l.resetsAt,
+          };
+        })
       : [];
   }
 

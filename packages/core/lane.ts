@@ -49,8 +49,8 @@ export function restoreAliases(
   }: { onEvent?: (event: any) => void; scrubDsml?: boolean } = {},
 ) {
   const outer = createAssistantMessageEventStream();
-  const scrubber = scrubDsml ? createDsmlScrubber() : null;
-  let lastText = null;
+  const scrubber = scrubDsml ? createDsmlScrubber() : undefined;
+  let lastText: any = undefined;
   // The provider appends every delta to the message's text block as it goes,
   // and it can be ahead of this wrapper (the SDK pushes without waiting for us),
   // so the block is written from this accumulator rather than by editing out a
@@ -72,7 +72,7 @@ export function restoreAliases(
             event.toolCall.name = aliases.get(event.toolCall.name);
         }
         if (
-          scrubber !== null &&
+          scrubber !== undefined &&
           event?.type === "text_delta" &&
           typeof event.delta === "string"
         ) {
@@ -89,7 +89,7 @@ export function restoreAliases(
       }
       // A held tail that never resolved into a markup opening is spare text; it
       // rides the last text block, the only one that can carry it.
-      if (scrubber !== null && lastText !== null) {
+      if (scrubber !== undefined && lastText !== null) {
         const tail = scrubber.flush();
         if (tail !== "") {
           cleanSoFar += tail;
@@ -208,7 +208,7 @@ export function fetchWithoutHeader(
 export function sseGuard(next: typeof fetch) {
   return async (input: any, init?: any) => {
     const response = await next(input, init);
-    if (!response.ok || response.body === null) return response;
+    if (!response.ok || response.body == null) return response;
     const guarded = (stream: ReadableStream<Uint8Array> | null) => {
       const body = withIdleTimeout(stream, IDLE_MS);
       return body === stream
@@ -222,14 +222,14 @@ export function sseGuard(next: typeof fetch) {
     const type = String(
       response.headers.get("content-type") ?? "",
     ).toLowerCase();
-    if (type.includes("text/event-stream")) return guarded(response.body);
+    if (type.includes("text/event-stream")) return guarded(response.body as any);
     // Not labelled SSE: sniff only a head, so a live SSE stream is not buffered
     // to its end before the first token (issue #6). The head bytes are replayed
     // in front of the still-live reader; a non-stream body is finished and read.
     // The head-sniff deadline is independent of the idle watchdog: disabling the
     // watchdog (OFM_STREAM_IDLE_MS=0) must not make the first-bytes deadline
     // expire immediately and break every turn that lands here.
-    const head = await readHead(response.body, SNIFF_BYTES, {
+    const head = await readHead(response.body as ReadableStream<Uint8Array>, SNIFF_BYTES, {
       signal: init?.signal,
       timeoutMs: IDLE_MS || 30000,
     });

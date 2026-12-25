@@ -31,6 +31,23 @@
  * @module pi-extension/effort.js
  */
 
+/** A model entry as seen by the effort subsystem; all provider-specific fields
+ *  are captured by the index signature so callers can pass raw catalog rows
+ *  without casting through `any`. */
+export interface EffortModel {
+  reasoning?: boolean;
+  efforts?: string[];
+  effortDefault?: string;
+  effortPatch?: unknown;
+  effortOffPatch?: unknown;
+  maxOutput?: number;
+  canDisableThinking?: boolean;
+  [key: string]: unknown;
+}
+
+/** A JSON-serialisable patch body sent upstream for a thinking menu. */
+export type EffortPatch = unknown;
+
 /** Ordered for display: the array order is the picker's order. */
 export const LEVELS = [
   {
@@ -65,7 +82,7 @@ export const ALWAYS_THINKING_FACTOR = 2;
 export const MIN_BUDGET = 512;
 
 /** Does this model expose an effort menu at all? */
-export function supportsEffort(model: any): boolean {
+export function supportsEffort(model: EffortModel | undefined): boolean {
   return model?.reasoning === true;
 }
 
@@ -103,19 +120,20 @@ export function normalizeLevel(level: string | undefined): string | undefined {
  */
 export function resolveLevel(
   level: string | undefined,
-  model: any,
+  model: EffortModel | undefined,
 ): { id: string } | undefined {
+  if (model === undefined) return undefined;
   if (hasDeclaredEffortMenu(model)) {
-    const chosen = (model.efforts as string[]).includes(level!)
-      ? level
-      : eacDefaultLevel(model);
-    return { id: chosen! };
+    const efforts = model.efforts ?? [];
+    const chosen = efforts.includes(level ?? "") ? level : eacDefaultLevel(model);
+    return { id: chosen ?? DEFAULT_LEVEL };
   }
   if (!supportsEffort(model)) return undefined;
   const wanted = normalizeLevel(level);
   return (
     (LEVELS.find((candidate) => candidate.id === wanted) as
-      { id: string } | undefined) ??
+      | { id: string }
+      | undefined) ??
     (LEVELS.find((candidate) => candidate.id === DEFAULT_LEVEL) as {
       id: string;
     })
@@ -125,17 +143,20 @@ export function resolveLevel(
 /** The ceiling one rung carries on one model, before capacity is applied. */
 function ceilingOf(
   entry: { ceiling?: number } | undefined,
-  model: any,
+  model: EffortModel | undefined,
 ): number | undefined {
   if (entry === undefined || entry.ceiling === undefined) return undefined;
-  return model?.canDisableThinking === false
-    ? entry.ceiling * ALWAYS_THINKING_FACTOR
-    : entry.ceiling;
+  if (model !== undefined && model.canDisableThinking === false) {
+    return entry.ceiling * ALWAYS_THINKING_FACTOR;
+  }
+  return entry.ceiling;
 }
 
 /** A caller-supplied token ceiling, or "none" when it is not a positive number. */
-function usableTokens(value: any): number {
-  return Number.isFinite(value) && value > 0 ? value : Number.POSITIVE_INFINITY;
+function usableTokens(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -149,12 +170,12 @@ function usableTokens(value: any): number {
  */
 export function budgetFor(
   level: string | undefined,
-  model: any,
+  model: EffortModel | undefined,
   requested: number | undefined,
   fallback: number | undefined,
 ): number {
   const capacity = Math.min(
-    model?.maxOutput ?? 32768,
+    model === undefined ? 32768 : model.maxOutput ?? 32768,
     usableTokens(requested),
     usableTokens(fallback),
   );
@@ -162,7 +183,14 @@ export function budgetFor(
   // on the wire, so its ceiling is the model capacity regardless of level.
   if (hasDeclaredEffortMenu(model))
     return Math.max(MIN_BUDGET, Math.trunc(capacity));
-  const ceiling = ceilingOf(resolveLevel(level, model) as any, model);
+  const resolved = resolveLevel(level, model);
+  const entry =
+    resolved === undefined
+      ? undefined
+      : (LEVELS.find((candidate) => candidate.id === resolved.id) as
+          | { ceiling?: number }
+          | undefined);
+  const ceiling = ceilingOf(entry, model);
   if (ceiling === undefined) return Math.max(MIN_BUDGET, Math.trunc(capacity));
   return Math.max(MIN_BUDGET, Math.trunc(Math.min(ceiling, capacity)));
 }
@@ -172,7 +200,7 @@ export function budgetFor(
  * to show the user the number that will actually go out on the wire.
  */
 export function budgetLadder(
-  model: any,
+  model: EffortModel | undefined,
   requested: number | undefined,
   fallback: number | undefined,
 ) {
@@ -192,13 +220,14 @@ function kilos(tokens: number): string {
 /**
  * Deep-clone a declared patch and substitute the selected level for `$effort`.
  */
-function instantiatePatch(patch: any, effort: string): any {
-  const walk = (value: any): any => {
+function instantiatePatch(patch: unknown, effort: string): unknown {
+  const walk = (value: unknown): unknown => {
     if (typeof value === "string") return value === "$effort" ? effort : value;
     if (Array.isArray(value)) return value.map(walk);
     if (value !== null && typeof value === "object") {
-      const out: Record<string, any> = {};
-      for (const [key, inner] of Object.entries(value)) out[key] = walk(inner);
+      const out: Record<string, unknown> = {};
+      for (const [key, inner] of Object.entries(value as Record<string, unknown>))
+        out[key] = walk(inner);
       return out;
     }
     return value;
@@ -209,7 +238,7 @@ function instantiatePatch(patch: any, effort: string): any {
 /**
  * The thinking menu a model declares: the model's own level list.
  */
-function declaredEffortsFor(model: any) {
+function declaredEffortsFor(model: EffortModel | undefined) {
   const levels = Array.isArray(model?.efforts) ? model.efforts : undefined;
   if (levels === undefined || levels.length === 0) return undefined;
   const names: Record<string, string> = {
@@ -232,40 +261,45 @@ function declaredEffortsFor(model: any) {
 }
 
 /** The declared default level id for a menu model, or its first level. */
-export function eacDefaultLevel(model: any): string | undefined {
+export function eacDefaultLevel(model: EffortModel | undefined): string | undefined {
   const levels = Array.isArray(model?.efforts) ? model.efforts : [];
   if (levels.length === 0) return undefined;
-  return levels.includes(model.effortDefault) ? model.effortDefault : levels[0];
+  const defaultId = model?.effortDefault ?? "";
+  return levels.includes(defaultId) ? defaultId : levels[0];
 }
 
 /**
  * The request-body patch a level turns into, or null when the model declares
  * no thinking menu at all.
  */
-export function effortPatchFor(level: string | undefined, model: any): any {
-  if (!Array.isArray(model?.efforts) || model.efforts.length === 0) return null;
-  const chosen =
-    typeof level === "string" && (model.efforts as string[]).includes(level)
+export function effortPatchFor(
+  level: string | undefined,
+  model: EffortModel | undefined,
+): EffortPatch | null {
+  if (model === undefined || !Array.isArray(model.efforts) || model.efforts.length === 0)
+    return null;
+  const chosen: string =
+    typeof level === "string" && model.efforts.includes(level)
       ? level
-      : eacDefaultLevel(model);
+      : eacDefaultLevel(model) ?? DEFAULT_LEVEL;
   if (chosen === "disabled" && model.effortOffPatch !== undefined) {
-    return instantiatePatch(model.effortOffPatch, chosen!);
+    return instantiatePatch(model.effortOffPatch, chosen);
   }
   if (model.effortPatch === undefined) return null;
-  return instantiatePatch(model.effortPatch, chosen!);
+  return instantiatePatch(model.effortPatch, chosen);
 }
 
 /** Does this entry carry a declared thinking menu (its own effort field is
  *  the control on the wire)? Absorbed channels' entries and the free lane's
  *  menu ids do; a plain free-lane id never does. */
-export function hasDeclaredEffortMenu(model: any): boolean {
+export function hasDeclaredEffortMenu(model: EffortModel | undefined): boolean {
   return Array.isArray(model?.efforts) && model.efforts.length > 0;
 }
 
 /**
  * The effort id the harness should treat as this model's default.
  */
-export function defaultEffortFor(model: any): string {
+export function defaultEffortFor(model: EffortModel | undefined): string {
   if (hasDeclaredEffortMenu(model))
     return eacDefaultLevel(model) ?? DEFAULT_LEVEL;
   return DEFAULT_LEVEL;
@@ -275,7 +309,7 @@ export function defaultEffortFor(model: any): string {
  * The declared effort list for one model, in picker order.
  */
 export function effortsFor(
-  model: any,
+  model: EffortModel | undefined,
   requested: number | undefined,
   fallback: number | undefined,
 ) {
@@ -286,7 +320,7 @@ export function effortsFor(
     name: row.name,
     description:
       `${kilos(row.tokens)} output ceiling, shared by thinking and the answer` +
-      (model.canDisableThinking === false
+      (model !== undefined && model.canDisableThinking === false
         ? " (thinking cannot be switched off on this model)"
         : "") +
       `: ${LEVELS.find((level) => level.id === row.id)?.hint ?? ""}`,
