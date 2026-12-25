@@ -6,7 +6,6 @@
     "moduleResolution": "bundler",
     "rootDir": ".",
     "outDir": "dist",
-    "baseUrl": ".",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": false,
@@ -20,14 +19,14 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node"],
     "paths": {
-      "@ofm/core/*": ["packages/core/*"],
-      "@ofm/gateway/*": ["packages/gateway/*"],
-      "@ofm/provider/*": ["packages/provider/*"],
-      "@ofm/standalone/*": ["packages/standalone/*"],
-      "@ofm/console/*": ["packages/console/*"],
-      "@ofm/shared/*": ["packages/shared/*"],
-      "@ofm/desktop/*": ["packages/desktop/*"],
-      "@ofm/worker/*": ["packages/worker/*"]
+      "@ofm/core/*": ["./packages/core/*"],
+      "@ofm/gateway/*": ["./packages/gateway/*"],
+      "@ofm/provider/*": ["./packages/provider/*"],
+      "@ofm/standalone/*": ["./packages/standalone/*"],
+      "@ofm/console/*": ["./packages/console/*"],
+      "@ofm/shared/*": ["./packages/shared/*"],
+      "@ofm/desktop/*": ["./packages/desktop/*"],
+      "@ofm/worker/*": ["./packages/worker/*"]
     }
   },
   "include": ["packages/**/*.ts", "apps/**/*.ts", "config/**/*.ts"],
