@@ -161,7 +161,7 @@ Tất cả 20 file frontend đã được port và verify qua `npm run build` (V
 
 | Task | Mô tả |
 |------|-------|
-| Sync `vendor/channel-pack/src/` từ v2.8.9 → v2.9.1 | 22 file đang ở bản 2.8.9, upstream đã 2.9.1. Non-blocking. |
+| Sync `vendor/channel-pack/src/` từ v2.8.9 → v2.9.1 | ⚠️ Không có upstream remote/local copy của v2.9.1. Không thể thực hiện sync. Cần thêm remote hoặc copy source từ upstream trước khi sync. Non-blocking. |
 
 ### C. CI/CD — ⏳ THẤP
 
