@@ -24,17 +24,17 @@
     ]
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-registry.mjs && node scripts/fix-dist-imports.mjs",
-    "build:console": "tsc -p packages/console/tsconfig.json",
-    "build:server": "tsc -p tsconfig.json && node scripts/copy-registry.mjs",
-    "build:standalone": "tsc -p tsconfig.json && tsc -p packages/standalone/tsconfig.json && node scripts/copy-registry.mjs && node scripts/build-standalone-ui.mjs",
-    "build:desktop": "tsc -p packages/desktop/tsconfig.json",
+    "build": "tsrs -p tsconfig.json && node scripts/copy-registry.mjs && node scripts/fix-dist-imports.mjs",
+    "build:console": "tsrs -p packages/console/tsconfig.json",
+    "build:server": "tsrs -p tsconfig.json && node scripts/copy-registry.mjs",
+    "build:standalone": "tsrs -p tsconfig.json && tsrs -p packages/standalone/tsconfig.json && node scripts/copy-registry.mjs && node scripts/build-standalone-ui.mjs",
+    "build:desktop": "tsrs -p packages/desktop/tsconfig.json",
     "build:all": "npm run build && npm run build:standalone && npm run build:desktop",
     "prepare": "npm run build",
     "install": "npm run build && node scripts/install-local.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "test": "node tests/run-all.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsrs --noEmit -p tsconfig.json",
     "test:pi-extension": "npm run build && node tests/run-all.mjs",
     "verify:upstream": "node scripts/reverify-upstream.ts",
     "start": "node dist/apps/standalone/main.js",
@@ -42,7 +42,7 @@
     "start:standalone": "node dist/apps/standalone/main.js",
     "audit": "node scripts/audit-ports.mjs",
     "format": "prettier --write .",
-    "lint": "tsc --noEmit && eslint .",
+    "lint": "tsrs --noEmit && eslint .",
     "check": "npm run build && npm run test && npm run lint",
     "ftm": "npm run format && npm run lint"
   },
@@ -51,9 +51,9 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "dependencies": {
-    "zod": "^3.22.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zod": "^3.22.0"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "^1.4.0",
@@ -61,12 +61,13 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^5.9.2",
-    "zod": "^3.22.0",
-    "prettier": "^3.0.0",
-    "eslint": "^8.57.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
-    "@typescript-eslint/parser": "^7.0.0"
+    "@typescript-eslint/parser": "^7.0.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.0.0",
+    "tsrs": "^7.1.0",
+    "typescript": "^5.9.2",
+    "zod": "^3.22.0"
   },
   "overrides": {
     "undici": "^8.12.3",
