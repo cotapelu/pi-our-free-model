@@ -496,7 +496,7 @@ export async function startStandalone({
         ];
         return rows.map((row: any) => {
           const id = String(row.id ?? "");
-          const prefixed = /^ofm-/.test(id) ? id : `ofm-opencode/${id}`;
+          const prefixed = /^ofm-/.test(id) ? id : `ofm-${row.channel ?? 'opencode'}/${id}`;
           return {
             ...row,
             id: prefixed,

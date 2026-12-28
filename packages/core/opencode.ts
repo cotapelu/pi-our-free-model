@@ -1,14 +1,11 @@
 /**
- * The OpenCode anonymous free lane, as a pi provider.
+ * The OpenCode lane, as a pi provider.
  *
- * Upstream serves a free tier behind a *pooled public* credential
- * (`Authorization: Bearer public`) and a client fingerprint (see
- * ./fingerprint.js). No account, no key, no login — the secret is public and the
- * gate is the fingerprint. This module borrows pi's own OpenAI-Completions
- * implementation (message conversion, tool-call assembly, usage accounting,
- * cancellation) and only rewrites what the gate fingerprints: headers, the
- * outgoing payload, and the response-side un-aliasing of the caller's tools the
- * fingerprint had to rename out of the gate slots.
+ * Uses a per-user API key stored in the console settings (under the
+ * `opencode_zen` / `opencode_go` provider entries) instead of the pooled public
+ * credential and the client fingerprint gate. With a key, OpenCode does not
+ * require the fake CLI fingerprint, so we can call it directly with a normal
+ * Authorization header.
  *
  * @module pi-extension/opencode.js
  */
@@ -19,18 +16,17 @@ import {
   type SimpleStreamOptions,
   type TranscriptContext,
 } from "@earendil-works/pi-ai/compat";
-import { applyFingerprint, gatewayHeaders, sessionFor } from "./fingerprint.js";
 import {
   OPENECODE_CHAT_BASE,
   fetchOpencodeListing,
   opencodeModel,
   staticOpencodeModels,
 } from "@ofm/core/catalog";
+import { aggregateSettings } from "@ofm/core/aggregate-store";
 import {
   composeFetches,
   restoreAliases,
   rotateOnQuota,
-  sessionSeedOf,
   sseGuard,
 } from "@ofm/core/lane";
 import { compressRequest } from "@ofm/core/token-saver/index";
@@ -43,28 +39,44 @@ export const PROVIDER_ID = "ofm-opencode";
 /** DeepSeek v4 sometimes leaks DSML control markup into visible text. */
 const DSML_FAMILY = /deepseek/i;
 
+/** Read the OpenCode API key from saved console settings. */
+function opencodeApiKey(): string {
+  const settings = aggregateSettings();
+  const providers = settings?.providers ?? {};
+  const key =
+    providers.opencode_zen?.apiKey ??
+    providers.opencode_go?.apiKey ??
+    "";
+  if (!key || key.trim() === "") {
+    throw new Error(
+      "OpenCode API key is not set. Open the console (api/management), go to Providers, add opencode_zen or opencode_go with your API key, then retry.",
+    );
+  }
+  return key.trim();
+}
+
+/** Standard headers for the OpenCode lane when a real API key is present. */
+function opencodeHeaders(stream: boolean): Record<string, string> {
+  return {
+    authorization: `Bearer ${opencodeApiKey()}`,
+    "content-type": "application/json",
+    accept: stream ? "text/event-stream" : "*/*",
+  };
+}
+
 /**
- * One turn on the free lane.
+ * One turn on the OpenCode lane with a real API key.
  *
- * Four adaptations, all upstream-mandated:
- *  - the fingerprint headers (v2 UA, four session headers, `Bearer public`);
- *  - the payload fingerprint (verbatim `read`/`shell` tools, the `<env>` block,
- *    the identity-metered tool renames, no `tool_choice: 'none'`);
- *  - the response-side un-aliasing (and the DSML scrub for DeepSeek v4);
- *  - the transport guard that reads a mislabelled or non-SSE 200 body by shape
- *    instead of dropping the turn;
- *  - the token saver, when the user switched it on: tool results are compacted
- *    *after* the fingerprint, so the bytes counted describe the body that
- *    actually ships (and the fingerprint's rename map still matches it).
+ * No fingerprint, no session minting, no `read`/`shell` tool aliasing. Just a
+ * normal bearer key and the standard transport guards.
  */
 export function streamOpencode(
   model: Model<Api>,
   context: TranscriptContext,
   options?: SimpleStreamOptions,
 ) {
-  const seed = sessionSeedOf(options);
   const aliases = new Map();
-  const headers = gatewayHeaders({ session: sessionFor(seed), stream: true });
+  const headers = opencodeHeaders(true);
   const inner = openAICompletionsApi().streamSimple(
     {
       ...model,
@@ -78,10 +90,8 @@ export function streamOpencode(
       fetch: composeFetches(options?.fetch ?? fetch, sseGuard),
       onPayload: async (params, current) => {
         const replaced = await options?.onPayload?.(params, current);
-        const body: any = applyFingerprint(replaced ?? params, { aliases });
+        const body: any = replaced ?? params;
         if (!readSaver().rtk) return body;
-        // pi-ai builds an OpenAI Chat body, so the wire is `chat`; tool results
-        // are `{role:'tool'}` messages and nothing else is touched.
         recordSavings(
           PROVIDER_ID,
           compressRequest(body, "chat", { enabled: true }).stats,
@@ -91,7 +101,7 @@ export function streamOpencode(
     },
   );
   return restoreAliases(inner, aliases, {
-    onEvent: (event) => rotateOnQuota(event, seed),
+    onEvent: (event) => rotateOnQuota(event, "opencode-key"),
     scrubDsml: DSML_FAMILY.test(String(model.id)),
   });
 }
@@ -116,8 +126,7 @@ export function opencodeProvider({ models }: { models: Model<Api>[] }) {
     name: "Our Free Model · OpenCode",
     baseUrl: OPENECODE_CHAT_BASE,
     api: "ofm-free-api",
-    // The pooled public credential this lane publishes; not a per-user secret.
-    apiKey: "public",
+    apiKey: "console-settings",
     models,
     refreshModels: async (context: { signal?: AbortSignal }) =>
       opencodeModels({ signal: context?.signal }),

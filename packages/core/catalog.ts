@@ -13,7 +13,6 @@
  *
  * @module pi-extension/catalog.js
  */
-import { gatewayHeaders, sessionFor } from "./fingerprint.js";
 import { ROUTE_MAIN, ROUTE_REGION } from "./adapter.js";
 
 export { ROUTE_MAIN, ROUTE_REGION };
@@ -234,15 +233,14 @@ async function getJson(
   return payload;
 }
 
-/** Fetch the OpenCode free lane's listing, wearing the client fingerprint. */
+/** Fetch the OpenCode lane's listing, using the per-user API key if set. */
 export function fetchOpencodeListing(signal?: AbortSignal) {
-  return getJson(OPENECODE_LISTING, {
-    headers: gatewayHeaders({
-      session: sessionFor("listing"),
-      accept: "application/json",
-    }),
-    signal,
-  });
+  const key = process.env.OPENCODE_API_KEY;
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (key && key.trim() !== "") {
+    headers.authorization = `Bearer ${key}`;
+  }
+  return getJson(OPENECODE_LISTING, { headers, signal });
 }
 
 /** Fetch Kilo's public listing. No credential at all: the free pool is anonymous. */

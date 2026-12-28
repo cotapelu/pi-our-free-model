@@ -249,13 +249,15 @@ function App({ t }: { t: (key: string, options?: any) => string }) {
 
   useEffect(() => {
     const token = new URLSearchParams(location.hash.slice(1)).get('login')
-    if (token) history.replaceState(null, '', location.pathname + location.search)
+    const queryKey = new URLSearchParams(location.search).get('key')
+    const loginToken = queryKey ?? token
+    if (loginToken) history.replaceState(null, '', location.pathname + location.search)
     void (async () => {
       try {
-        if (token) await request('/session', { bootstrapToken: token })
+        if (loginToken) await request('/session', { key: loginToken })
         await loadData()
       } catch (reason) {
-        enterLogin((reason as any)?.status === 401 && !token ? '' : messageOf(reason))
+        enterLogin((reason as any)?.status === 401 && !loginToken ? '' : messageOf(reason))
       }
     })()
   }, [])

@@ -58,7 +58,10 @@ import {
 } from "./upstream.js";
 import { DEFAULT_LEVEL, defaultEffortFor, effortsFor } from "@ofm/core/effort";
 import { fetchSealedListing } from "@ofm/core/eac-lane";
-import { fetchKiloListing } from "@ofm/core/catalog";
+import {
+  fetchKiloListing,
+  OPENECODE_LISTING,
+} from "@ofm/core/catalog";
 import { createForwardCompletion, publicModelRows } from "./completion.js";
 import { computeMembership } from "./runtime.js";
 import { runModelTest } from "@ofm/core/model-test";
@@ -367,7 +370,7 @@ export function createModelRuntime({
   async function fetchListing() {
     if (disposed) return { data: [] };
     const started = Date.now();
-    const listing = await getJson("/inference/v1/models", {
+    const listing = await getJson(OPENECODE_LISTING, {
       session: sessionForConversation("catalog:our-free-model"),
       attributionUserAgent,
       signal: lifetime.signal,

@@ -368,6 +368,13 @@ export async function startForwardServer({
       json(res, 200, health());
       return;
     }
+    // Model listing is public: any local client (browser, agent, script) can
+    // discover what this gateway serves without a key — same as the upstream
+    // free lanes expose their own rosters openly.
+    if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {
+      json(res, 200, { object: "list", data: modelRows() });
+      return;
+    }
     const googleKey =
       req.headers["x-goog-api-key"] ?? url.searchParams.get("key");
     const googleAuthorized =
@@ -397,10 +404,6 @@ export async function startForwardServer({
         heartbeatMs,
         trace,
       );
-      return;
-    }
-    if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {
-      json(res, 200, { object: "list", data: modelRows() });
       return;
     }
     if (

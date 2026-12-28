@@ -6,6 +6,8 @@
  *                                     [--lan|--no-lan] [--lan-port N] [--help]
  */
 
+import fs from "node:fs";
+import path from "node:path";
 import { startStandalone } from "../../packages/standalone/service.js";
 
 const usage = `Our Free Model Dịch vụ cục bộ độc lập
@@ -60,10 +62,21 @@ async function main() {
 
   try {
     const service = await startStandalone(options);
+    // Read management key from settings.json to build a one-click login link
+    let loginLink = service.managementUrl;
+    try {
+      const settings = JSON.parse(fs.readFileSync(path.join(service.dataDir, "settings.json"), "utf8"));
+      if (settings.managementKey) {
+        loginLink = `${service.managementUrl}?key=${settings.managementKey}`;
+      }
+    } catch {
+      /* ignore: link will be shown without key */
+    }
     console.log(`
 🚀 Our Free Model Standalone started`);
     console.log(`   API:      ${service.url}`);
     console.log(`   Console:  ${service.managementUrl}`);
+    console.log(`   Login:    ${loginLink}`);
     console.log(`   Data dir: ${service.dataDir}`);
     console.log(`   Key file: ${service.keyFile}`);
     console.log(`

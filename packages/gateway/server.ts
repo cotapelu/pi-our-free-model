@@ -179,6 +179,23 @@ export async function startGateway(
       json(res, 200, { ok: true, service: "our-free-model" });
       return;
     }
+    // Model listing is public: any local client (browser, agent, script) can
+    // discover what this gateway serves without a key — same as the upstream
+    // free lanes expose their own rosters openly.
+    if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {
+      const rows = [...modelRows(deps.models())];
+      for (const chain of deps.chains?.() ?? []) {
+        if (chain.enabled === false) continue;
+        rows.push({
+          id: `${CHAIN_PROVIDER}/${chain.id.slice(CHAIN_PREFIX.length)}`,
+          object: "model",
+          created: 0,
+          owned_by: CHAIN_PROVIDER,
+        });
+      }
+      json(res, 200, { object: "list", data: rows });
+      return;
+    }
     if (
       bearerOf(req as never) === "" ||
       !keyMatches(bearerOf(req as never), current.key)
@@ -192,20 +209,6 @@ export async function startGateway(
           "ofm_unauthorized",
         ),
       );
-      return;
-    }
-    if (req.method === "GET" && (path === "/v1/models" || path === "/models")) {
-      const rows = [...modelRows(deps.models())];
-      for (const chain of deps.chains?.() ?? []) {
-        if (chain.enabled === false) continue;
-        rows.push({
-          id: `${CHAIN_PROVIDER}/${chain.id.slice(CHAIN_PREFIX.length)}`,
-          object: "model",
-          created: 0,
-          owned_by: CHAIN_PROVIDER,
-        });
-      }
-      json(res, 200, { object: "list", data: rows });
       return;
     }
     // Announcements are behind the same key fence as every other route: the

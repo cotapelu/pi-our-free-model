@@ -575,13 +575,14 @@ export async function postStreamed(
         signal?: AbortSignal;
         timeoutMs?: number;
         onData?: (payload: string) => void;
+        apiKey?: string;
       },
   body?: any,
-  options: RequestInit = {},
+  options: RequestInit & { apiKey?: string } = {},
 ): Promise<Response> {
   let url: string;
   let requestBody: any;
-  let requestOptions: RequestInit = {};
+  let requestOptions: RequestInit & { apiKey?: string } = {};
 
   if (typeof urlOrOptions === "string") {
     url = urlOrOptions;
@@ -595,12 +596,25 @@ export async function postStreamed(
       headers: urlOrOptions.attributionUserAgent
         ? { "user-agent": urlOrOptions.attributionUserAgent }
         : undefined,
-    } as RequestInit;
+      apiKey: urlOrOptions.apiKey,
+    } as RequestInit & { apiKey?: string };
+  }
+
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (requestOptions.headers) {
+    if (typeof requestOptions.headers === "object" && !Array.isArray(requestOptions.headers)) {
+      for (const [k, v] of Object.entries(requestOptions.headers as Record<string, string>)) {
+        headers[k] = v;
+      }
+    }
+  }
+  if (requestOptions.apiKey) {
+    headers.authorization = `Bearer ${requestOptions.apiKey}`;
   }
 
   return fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...requestOptions.headers },
+    headers,
     body: JSON.stringify(requestBody),
     signal: requestOptions.signal,
   });

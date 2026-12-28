@@ -60,7 +60,7 @@ const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "content-security-policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
 function fail(statusCode: number, message: string) {
@@ -191,7 +191,17 @@ function createManagementCore({
 
   async function handleRequest(req: any, res: any): Promise<void> {
     const origin = req.headers.origin;
-    if (!originAllowed(origin)) {
+    const clientIp = req.socket?.remoteAddress ?? "";
+    const isLoopback =
+      clientIp === "127.0.0.1" ||
+      clientIp === "::1" ||
+      clientIp === "::ffff:127.0.0.1" ||
+      clientIp === "localhost";
+    // Direct navigation (typing the URL in the browser) does not send an Origin
+    // header. Allow it when the request comes from the loopback interface, so
+    // opening http://127.0.0.1:18900/api/management in a browser just works.
+    const originOk = originAllowed(origin) || (!origin && isLoopback);
+    if (!originOk) {
       return json(res, 403, { error: "Management API only allows local same-origin access" });
     }
     const url = new URL("http://127.0.0.1" + (req.url ?? "/"));
@@ -205,8 +215,40 @@ function createManagementCore({
       bootstrap !== null &&
       bootstrap.until > Date.now() &&
       matches(url.searchParams.get("bootstrap"), bootstrap.token);
+
+    // ── login: POST /session with the management key sets a session cookie ──
+    if (method === "POST" && route === "/session") {
+      const body = await readBody(req);
+      const key = typeof body.key === "string" ? body.key.trim() : "";
+      const token =
+        typeof body.bootstrapToken === "string" ? body.bootstrapToken : "";
+      const bootstrapOk =
+        bootstrap !== null &&
+        bootstrap.until > Date.now() &&
+        matches(token, bootstrap.token);
+      if (!matches(key, managementKey) && !bootstrapOk)
+        return json(res, 401, { error: "Wrong management key" });
+      if (bootstrapOk) bootstrap = null;
+      const sid = crypto.randomBytes(16).toString("hex");
+      sessions.set(sid, {
+        privileged: true,
+        expires: Date.now() + SESSION_MS,
+      });
+      res.setHeader(
+        "set-cookie",
+        `ofm_session=${sid}; Path=/; HttpOnly; SameSite=Strict`,
+      );
+      json(res, 200, { ok: true, session: sid });
+      return;
+    }
+
+    // The browser console keeps its session in an HttpOnly cookie; every other
+    // route reads it when no explicit ?session= was supplied.
+    const cookieSession = /(?:^|;\s*)ofm_session=([0-9a-f]{32})\b/.exec(
+      String(req.headers.cookie ?? ""),
+    )?.[1];
     const isManagementKey = matches(url.searchParams.get("key"), managementKey);
-    let sessionId = url.searchParams.get("session");
+    let sessionId = url.searchParams.get("session") ?? cookieSession;
     let validSession = false;
     let privilegedSession = false;
     if (sessionId) {
@@ -247,6 +289,17 @@ function createManagementCore({
       }
       return true;
     };
+
+    // ── logout ──
+    if (method === "POST" && route === "/logout") {
+      if (sessionId !== undefined && sessionId !== null) sessions.delete(sessionId);
+      res.setHeader(
+        "set-cookie",
+        "ofm_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0",
+      );
+      json(res, 200, { ok: true });
+      return;
+    }
 
     // ── settings ──
     if (method === "GET" && route === "/settings") {
@@ -719,6 +772,116 @@ function createManagementCore({
 
     // ── static assets ──
     if (method === "GET" && (route === "/" || route === "/index.html")) {
+      // A one-click login link (?key=...) opens a session cookie and redirects
+      // to the clean URL, so the key leaves the address bar and the session
+      // survives reloads.
+      if (isManagementKey && !validSession) {
+        const sid = crypto.randomBytes(16).toString("hex");
+        sessions.set(sid, {
+          privileged: true,
+          expires: Date.now() + SESSION_MS,
+        });
+        res.setHeader(
+          "set-cookie",
+          `ofm_session=${sid}; Path=/; HttpOnly; SameSite=Strict`,
+        );
+        res.writeHead(302, { location: "/api/management" });
+        res.end();
+        return;
+      }
+      // Already logged in: show a small dashboard instead of the login box.
+      if (validSession && privilegedSession) {
+        const dashHtml = `<!doctype html>
+<html lang="vi-VN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Free Model · Console</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.5 system-ui, -apple-system, sans-serif; background: #f5f5f5; min-height: 100vh; padding: 40px 16px; }
+  .box { background: white; padding: 32px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 20px; margin-bottom: 16px; color: #1a1a1a; }
+  h2 { font-size: 15px; margin: 20px 0 8px; color: #333; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; word-break: break-all; }
+  td:first-child { color: #666; white-space: nowrap; width: 130px; }
+  button { padding: 10px 16px; background: #0066cc; color: white; border: none; border-radius: 6px; font-size: 13px; cursor: pointer; margin-top: 20px; }
+  button:hover { background: #0052a3; }
+  .ok { color: #0a7d32; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>🚀 Our Free Model · Console <span class="ok">✓ đã đăng nhập</span></h1>
+  <h2>Thông tin</h2>
+  <table id="info"><tr><td>Đang tải...</td></tr></table>
+  <h2>Actions</h2>
+  <table>
+    <tr><td>Danh sách models</td><td><a href="/v1/models" target="_blank">/v1/models</a> (cần Bearer key)</td></tr>
+    <tr><td>API provider</td><td><code id="apiurl"></code></td></tr>
+  </table>
+  <h2>OpenCode API key (lane ofm-opencode)</h2>
+  <table>
+    <tr><td>Trạng thái</td><td id="oc-status">...</td></tr>
+    <tr><td>Key mới</td><td><input type="password" id="oc-key" placeholder="dán API key từ opencode.ai/auth" style="width:100%;padding:8px;border:1px solid #ddd;border-radius:6px"></td></tr>
+  </table>
+  <button onclick="saveOc()">Lưu OpenCode key</button>
+  <button onclick="logout()" style="background:#666">Đăng xuất</button>
+  <p id="oc-msg" style="margin-top:12px;font-size:13px"></p>
+</div>
+<script>
+  async function load() {
+    try {
+      const s = await (await fetch('/api/management/settings')).json();
+      const sum = await (await fetch('/api/management/summary')).json();
+      const models = sum?.catalog ?? [];
+      document.getElementById('info').innerHTML =
+        '<tr><td>API key (forward)</td><td><code>' + (s.settings?.forwardKey ?? '?') + '</code></td></tr>' +
+        '<tr><td>Số models</td><td>' + (Array.isArray(models) ? models.length : '?') + '</td></tr>' +
+        '<tr><td>Data dir</td><td><code>' + (s.dataDir ?? '?') + '</code></td></tr>';
+      document.getElementById('apiurl').textContent = location.origin + '/v1';
+    } catch (e) {
+      document.getElementById('info').innerHTML = '<tr><td>Lỗi tải thông tin</td></tr>';
+    }
+    try {
+      const p = await (await fetch('/api/management/providers')).json();
+      const oc = (p.providers ?? {})['opencode_zen'] ?? (p.providers ?? {})['opencode_go'];
+      document.getElementById('oc-status').innerHTML =
+        oc?.hasKey ? '<span class="ok">✓ đã có key (' + (oc.keyHint ?? '') + ')</span>' : 'chưa có key';
+    } catch (e) {
+      document.getElementById('oc-status').textContent = '?';
+    }
+  }
+  async function saveOc() {
+    const key = document.getElementById('oc-key').value.trim();
+    const msg = document.getElementById('oc-msg');
+    if (!key) { msg.textContent = 'Nhập key trước đã'; return; }
+    try {
+      const res = await fetch('/api/management/providers', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'add', providerId: 'opencode_zen', apiKey: key, enabled: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      msg.innerHTML = res.ok ? '<span class="ok">✓ Đã lưu OpenCode key</span>' : ('Lỗi: ' + (data.error ?? res.status));
+      if (res.ok) { document.getElementById('oc-key').value = ''; load(); }
+    } catch (e) {
+      msg.textContent = 'Lỗi kết nối: ' + e.message;
+    }
+  }
+  async function logout() {
+    await fetch('/api/management/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    location.reload();
+  }
+  load();
+</script>
+</body>
+</html>`;
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS });
+        res.end(dashHtml);
+        return;
+      }
       const indexHtml = `
 <!doctype html>
 <html lang="vi-VN">
@@ -754,10 +917,13 @@ function createManagementCore({
     const token = document.getElementById('token').value.trim();
     if (!token) return;
     try {
-      const res = await fetch('/api/management?key=' + encodeURIComponent(token));
+      const res = await fetch('/api/management/session', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ key: token }),
+      });
       if (res.ok) {
-        const data = await res.json();
-        window.location.href = '/?session=' + data.session;
+        window.location.reload();
       } else {
         alert('Invalid token');
       }
@@ -765,6 +931,9 @@ function createManagementCore({
       alert('Connection failed');
     }
   }
+  document.getElementById('token').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') enter();
+  });
 </script>
 </body>
 </html>

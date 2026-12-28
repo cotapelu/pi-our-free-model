@@ -768,6 +768,10 @@ export class FreeModelAdapter {
                   session,
                   attributionUserAgent: snapshot.attributionUserAgent,
                   signal: controller.signal,
+                  apiKey:
+                    settings?.aggregate?.providers?.opencode_zen?.apiKey ??
+                    settings?.aggregate?.providers?.opencode_go?.apiKey ??
+                    "",
                   onData: (value) => channel.push(value),
                 })
       )

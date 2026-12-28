@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.2",
   "type": "module",
-  "description": "API provider LLM \u0111\u1ed9c l\u1eadp: ch\u1ea1y node dist/apps/server/main.js l\u00e0 c\u00f3 ngay endpoint OpenAI/Anthropic/Gemini/Responses-compatible. C\u0169ng ch\u1ea1y \u0111\u01b0\u1ee3c nh\u01b0 pi extension (pi install .) v\u00e0 standalone service (node dist/apps/standalone/main.js).",
+  "description": "API provider LLM độc lập: chạy node dist/apps/server/main.js là có ngay endpoint OpenAI/Anthropic/Gemini/Responses-compatible. Cũng chạy được như pi extension (pi install .) và standalone service (node dist/apps/standalone/main.js).",
   "main": "./dist/apps/extension/main.js",
   "types": "./dist/apps/extension/main.d.ts",
   "exports": {
@@ -37,7 +37,7 @@
     "typecheck": "tsrs --noEmit -p tsconfig.json",
     "test:pi-extension": "npm run build && node tests/run-all.mjs",
     "verify:upstream": "node scripts/reverify-upstream.ts",
-    "start": "npm run start:server && node dist/apps/standalone/main.js",
+    "start": "node dist/apps/standalone/main.js",
     "start:server": "node dist/apps/server/main.js",
     "start:standalone": "node dist/apps/standalone/main.js",
     "audit": "node scripts/audit-ports.mjs",
@@ -52,6 +52,7 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "dependencies": {
+    "@opencode/ai": "^2.6.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zod": "^3.22.0"
