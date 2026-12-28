@@ -67,8 +67,16 @@ export function publicModelRows(
         undefined,
         snapshot.settings?.defaultMaxTokens,
       );
+      const lanePrefix =
+        entry.channel === "kilo"
+          ? "ofm-kilo"
+          : entry.channel === "eac"
+            ? "ofm-eac"
+            : entry.channel === "extension"
+              ? "ofm-ext"
+              : "ofm-opencode";
       return {
-        id: entry.id,
+        id: `${lanePrefix}/${entry.id}`,
         object: "model",
         created: Math.floor(Date.now() / 1000),
         owned_by: "our-free-model",

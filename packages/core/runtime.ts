@@ -94,6 +94,7 @@ export function createRuntimeStores({
   // matches the reader.
   if (stats.get().version !== STATS_VERSION) stats.edit(migrateStats);
   return {
+    dataDir,
     settings,
     stats,
     availability,

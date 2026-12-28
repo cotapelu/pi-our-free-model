@@ -489,14 +489,29 @@ export async function startStandalone({
         ...core.state(),
         catalog: [...core.catalog, ...channels.publicModelRows()],
       }),
-      publicModelRows: () => [
-        ...core.publicModelRows(),
-        ...channels.publicModelRows(),
-      ],
-      complete: (request: any, onChunk: any) =>
-        channels.handles(request.model)
+      publicModelRows: () => {
+        const rows = [
+          ...core.publicModelRows(),
+          ...channels.publicModelRows(),
+        ];
+        return rows.map((row: any) => {
+          const id = String(row.id ?? "");
+          const prefixed = /^ofm-/.test(id) ? id : `ofm-opencode/${id}`;
+          return {
+            ...row,
+            id: prefixed,
+            owned_by: "our-free-model",
+          };
+        });
+      },
+      complete: (request: any, onChunk: any) => {
+        const model = String(request.model ?? "");
+        const m = /^ofm-(kilo|opencode|eac|ext)\//.exec(model);
+        if (m) request.model = model.slice(m[0].length);
+        return channels.handles(request.model)
           ? channels.complete(request, onChunk)
-          : core.complete(request, onChunk),
+          : core.complete(request, onChunk);
+      },
       async refreshCatalog(options: any) {
         if (stopped) return;
         const [result, channelResult] = await Promise.all([
@@ -573,7 +588,12 @@ export async function startStandalone({
           webUi: true,
         },
       }),
-      handleRequest: management.handleRequest,
+      handleRequest: async (req: any, res: any): Promise<boolean> => {
+        const url = new URL(req.url ?? "/", "http://localhost");
+        if (!url.pathname.startsWith("/api/management")) return false;
+        await management.handleRequest(req, res);
+        return true;
+      },
       log: (message: string) =>
         logger.warn?.(`our-free-model standalone: ${message}`),
     });
